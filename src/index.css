@@ -1,0 +1,20 @@
+@import "tailwindcss";
+@theme {
+  --font-display: "Cinzel", serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-grotesk: "Space Grotesk", sans-serif;
+}
+html { scroll-behavior: smooth; }
+body { background:#02040a; color:#e8ecf4; font-family: var(--font-body); overflow-x:hidden; }
+::-webkit-scrollbar { width:8px; height:8px } ::-webkit-scrollbar-track{background:#060a14} ::-webkit-scrollbar-thumb{background:#22304a;border-radius:99px}
+.glass { background:rgba(10,16,30,.62); backdrop-filter:blur(16px) saturate(140%); border:1px solid rgba(150,180,230,.16); box-shadow:0 18px 50px rgba(0,0,0,.5) }
+.glass-soft { background:rgba(10,16,30,.45); backdrop-filter:blur(12px); border:1px solid rgba(150,180,230,.12) }
+.text-glow { text-shadow:0 0 24px rgba(140,180,255,.45) }
+.gold { color:#e8c87a }
+.eyebrow { letter-spacing:.35em; font-size:.65rem; text-transform:uppercase; color:#8fb4e8 }
+th,td { padding:.55rem .7rem }
+canvas { touch-action:none }
+@keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+.floaty{animation:floaty 5s ease-in-out infinite}
+input[type=range]{accent-color:#e8c87a}
+select option { background:#0a101e }

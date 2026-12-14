@@ -1,0 +1,12 @@
+export interface SatelliteInfo {
+  id: string; name: string; org: string; purpose: string; orbit: string; status: string; launched: string; destination: 'earth' | 'mars';
+}
+export const SATELLITES: SatelliteInfo[] = [
+  { id:'iss', name:'International Space Station', org:'NASA · ESA · Roscosmos · JAXA · CSA', purpose:'A permanently crewed orbital laboratory studying microgravity, Earth observation, biology and materials science. Continuously occupied since November 2000.', orbit:'Low Earth orbit · ~408 km altitude · 51.6° inclination · 92.8 min period', status:'Operational (crewed)', launched:'1998 — assembly ongoing', destination:'earth' },
+  { id:'hubble', name:'Hubble Space Telescope', org:'NASA · ESA', purpose:'Revolutionised astronomy with sharp visible/UV imagery — measured cosmic expansion, imaged the Deep Fields and exoplanet atmospheres.', orbit:'Low Earth orbit · ~547 km · 28.5° inclination · ~95 min', status:'Operational', launched:'24 April 1990', destination:'earth' },
+  { id:'jwst', name:'James Webb Space Telescope', org:'NASA · ESA · CSA', purpose:'Largest space telescope ever flown: a 6.5 m segmented gold mirror observing the first galaxies and exoplanet atmospheres in infrared.', orbit:'Halo orbit around Sun–Earth L2 · 1.5 million km from Earth', status:'Operational', launched:'25 December 2021', destination:'earth' },
+  { id:'gps1', name:'GPS Satellite (Navstar)', org:'U.S. Space Force', purpose:'One of 24+ satellites providing global positioning, navigation and timing signals used by billions of devices.', orbit:'Medium Earth orbit · 20,180 km · 55° inclination · 11 h 58 min', status:'Operational constellation', launched:'Constellation since 1978', destination:'earth' },
+  { id:'weather1', name:'Weather Satellite (GOES-class)', org:'NOAA / EUMETSAT class', purpose:'Geostationary weather imaging of storms, cloud systems and severe weather every few minutes.', orbit:'Geostationary · 35,786 km over equator · 23 h 56 min', status:'Operational class', launched:'GOES series since 1975', destination:'earth' },
+  { id:'marsorbiter', name:'Mars Orbiter (MRO-class)', org:'NASA class', purpose:'Relay orbiter imaging the Martian surface at high resolution and beaming rover data back to Earth.', orbit:'Mars reconnaissance orbit · ~255–320 km periapsis', status:'Operational class', launched:'Mars Global Surveyor era onwards', destination:'mars' },
+];
+export const satById = (id: string) => SATELLITES.find(s => s.id === id);
