@@ -51,6 +51,10 @@ function relightUnlit(scene: THREE.Object3D) {
       return new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
+        // Preserve authored vertex colours (2026-12-16): the columnar cactus
+        // carries its green in COLOR_0 over a near-grey atlas — dropping the
+        // flag rendered it washed white in the Sahara.
+        vertexColors: mat.vertexColors,
         roughness: 0.9,
         metalness: 0.0,
         envMapIntensity: 0.6,
