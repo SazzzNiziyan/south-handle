@@ -213,32 +213,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 2,715,960 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animations preserved) to 598,796 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Creator notes it is a stylized-but-detailed representation, ',
   },
   {
-    key: 'animal:dolphin',
-    uid: 'eb60f5a0288241e0acc8f83bed37d1e8',
-    title: 'Amazon River Dolphin',
-    creator: 'ShinGoji729',
-    sourceUrl: 'https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/animals/dolphin.glb',
-    // PINK REPAIR (2026-12-15 quality improvement): vertex colours are
-    // genuinely pink (accessor bounds R .17-.94 / G .18-.69 / B .19-.83,
-    // alpha 0) but rendered white-clay: metallicFactor 0.5 washed them
-    // out. Blender repair: saturated vertex colours toward boto pink
-    // (R×1.13, G×0.70, B×0.95 cumulative), alpha→1, metallic 0,
-    // roughness 0.55; re-exported + re-optimized. Raw backup:
-    // .sketchfab-staging/blender-work/dolphin-raw-backup.glb.
-    sha256: '57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0',
-    sizeBytes: 148836,
-    faceCount: 30083,
-    // SCALE FIX (2026-12-15): height-fit made it 4.67 units long; length-fit
-    // targets real boto length 2.3 m × 0.823 ≈ 1.9 (height then ≈0.45).
-    targetHeight: 1.9,
-    fitMode: 'length',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,278,248 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 148,192 bytes. Vertex-coloured source (no image textures). Blender pink repair 2026-12-15 (see sha comment); re-optimized to 148,836 bytes, 30,083 tris.',
-  },
-  {
     key: 'plant:datepalm',
     uid: 'f59f6acc24bd42e5a5d59fc0a5ec686b',
     title: 'Realistic HD Date palm (13/78)',
@@ -545,6 +519,83 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 0.08,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
+  },
+  {
+    // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
+    // Puddled Ground PBR material from .arthur's texture model (its preview
+    // planes are 129k-tri subdivisions — only the PBR texture set is used).
+    // Textures downscaled 1024→512. Placed as instanced forest-floor puddles.
+    key: 'plant:puddle-a',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc A, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-a.glb',
+    sha256: '5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f',
+    sizeBytes: 1344604,
+    faceCount: 28,
+    // Flat disc: targetHeight is used as footprint diameter by the
+    // instance layer's flat-asset fit (2 × authored radius 1.3).
+    targetHeight: 2.6,
+    modifications: 'Derived disc (r=1.3) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,604 bytes.',
+  },
+  {
+    key: 'plant:puddle-b',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc B, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-b.glb',
+    sha256: '0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284',
+    sizeBytes: 1344780,
+    faceCount: 28,
+    targetHeight: 4.0,
+    modifications: 'Derived irregular disc (r=2.0) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,780 bytes.',
+  },
+  {
+    key: 'plant:wet-ground',
+    uid: 'b17c3653480542a587121ebf04229697',
+    title: 'Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/wet-ground.glb',
+    sha256: '814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92',
+    sizeBytes: 1408976,
+    faceCount: 28,
+    targetHeight: 3.8,
+    modifications: 'Derived irregular disc (r=1.9) with wet-leaves PBR material from GLB 31,640,192 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,408,976 bytes.',
+  },
+  {
+    // SOLE FOREST FOUNDATION (2026-12-15 final Amazon decision): the whole
+    // user-approved Dirt Road model, scaled 0.35 in Blender (trees ~9-12 m
+    // at scene scale), centre-levelled, with the existing river channel
+    // (main + west tributary + pools) carved into its Terrain_Far mesh and
+    // textures capped at 1024. Replaces the procedural AmazonTerrain and
+    // the previous extracted-instance forest layers (superseded). One GLB
+    // at every distance; no LOD switching.
+    key: 'plant:forest-model',
+    uid: 'c4676cdf7715484382400ff63faffd45',
+    title: '[UPDATE] Dirt Road Through Forest (integrated Amazon foundation)',
+    creator: '99.Miles',
+    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/forest-model.glb',
+    sha256: 'c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943',
+    sizeBytes: 17823496,
+    faceCount: 287688,
+    targetHeight: 10,
+    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding. REMOVED per user direction (2026-12-15): BLEND decal/leaf sheet meshes Puddle_Streaks, Dirt_Road (overlay), Rock_Decal, Dirt_Road_Trails, Road_Edge_Gravel_Dusty (translucent decal sheets; opaque Dirt_Road_Bare road bed retained). Fallen_Generic_Leaves + Fallen_Maple_Leaves meshes RETAINED per user direction (leaves stay). Aerial_Grass green plane mesh removed per user direction (2026-12-15 consolidated task). Re-optimized: 287,688 tris, 17,823,496 bytes.',
   },
 ];
 
