@@ -42,7 +42,7 @@ uniform sampler2D tHalation;
 uniform sampler2D tFlareBlur;
 uniform vec2 uResolution;
 uniform float uTime;
-uniform float uGlobal;
+uniform float uExposure;
 uniform float uGrainOn, uGrainDensity, uGrainSize, uGrainSpeed, uGrainIntensity;
 uniform float uHazeOn, uHazeStrength;
 uniform vec3 uHazeColor;
@@ -117,23 +117,29 @@ void main() {
     col *= 1.0 - vig * uVigIntensity * 0.85;
   }
 
+  /* --- expose exactly like the direct renderer (per-canvas toneMappingExposure) --- */
+  col = clamp(col * uExposure, 0.0, 32.0);
+  const float A = 2.51, B = 0.03, C = 2.43, D = 0.59, E = 0.14;
+  col = clamp((col * (A * col + B)) / (col * (C * col + D) + E), 0.0, 1.0);
+  col = pow(col, vec3(0.4545));
+
+  /* --- film grain: applied AFTER tonemapping in display space.
+         Zero-mean symmetric noise with INDEPENDENT value/mask hashes:
+         it cannot bias brightness (no Jensen darkening through ACES)
+         and the density mask is uncorrelated with the signal. --- */
   if (uGrainOn > 0.5) {
     float cell = mix(1.0, 4.5, uGrainSize);
     vec2 gUv = floor(vUv * uResolution / cell);
     float stepRate = mix(0.5, 30.0, uGrainSpeed);
     float frame = floor(uTime * stepRate);
-    float n1 = hash12(gUv + vec2(frame * 17.0, frame * 29.0));
-    float n2 = hash12(gUv * 1.7 + vec2(frame * 41.0, frame * 7.0));
-    float grain = (n1 * 0.7 + n2 * 0.3 - 0.5);
-    float shadowBoost = 1.0 + (1.0 - clamp(lum2, 0.0, 1.0)) * 0.9;
-    float densityMask = smoothstep(1.0 - uGrainDensity, 1.05 - uGrainDensity, n2 + 0.25);
-    col += grain * uGrainIntensity * shadowBoost * densityMask * 0.22;
+    float cellHash = hash12(gUv + vec2(frame * 17.0, frame * 29.0));
+    float maskHash = hash12(gUv * 1.31 + vec2(frame * 83.0, frame * 53.0) + 911.0);
+    float grain = (cellHash - 0.5) * 2.0;
+    float lumD = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    float shadowBoost = 0.85 + (1.0 - clamp(lumD, 0.0, 1.0)) * 0.45;
+    float densityMask = smoothstep(1.0 - uGrainDensity, 1.15 - uGrainDensity, maskHash + 0.3);
+    col += grain * uGrainIntensity * shadowBoost * densityMask * 0.045;
+    col = clamp(col, 0.0, 1.0);
   }
-
-  col *= uGlobal;
-  col = clamp(col, 0.0, 32.0);
-  const float A = 2.51, B = 0.03, C = 2.43, D = 0.59, E = 0.14;
-  col = clamp((col * (A * col + B)) / (col * (C * col + D) + E), 0.0, 1.0);
-  col = pow(col, vec3(0.4545));
   gl_FragColor = vec4(col, 1.0);
 }`;

@@ -1,1 +1,13 @@
 node_modules
+
+# Secrets — never commit Sketchfab/API credentials
+.env
+.env.local
+.env.*.local
+*.local.env
+
+# Local Sketchfab download staging (only optimized, attributed GLBs are committed)
+.sketchfab-staging/
+downloads/
+*.sketchfab.zip
+blender_mcp-v1.0.3
