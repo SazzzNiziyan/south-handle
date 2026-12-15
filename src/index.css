@@ -29,7 +29,7 @@ select option { background:#0a101e }
    on the wrapper (see FilmGrain.tsx), so deep space reads grainier while
    bright desert stays almost clean. Everything is pointer-events:none. */
 .film-wrap{
-  position:absolute; inset:0; pointer-events:none; overflow:hidden;
+  position:absolute; inset:0; z-index:6; pointer-events:none; overflow:hidden;
   --grain:.16;            /* overlay opacity of the grain layer            */
   --vig:.34;              /* vignette strength                            */
   --grade-warm:.10;       /* warm highlight wash                          */

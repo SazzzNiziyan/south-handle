@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 
 /* Environment-adaptive cinematic film pass.
    Rendered inside each 3D stage (position:relative parent) above the Canvas
@@ -23,13 +23,31 @@ const PRESETS: Record<Exclude<FilmPreset, 'none'>, { grain: number; vig: number;
   'globe':        { grain: 0.14, vig: 0.32, warm: 0.08, cool: 0.10 },
 };
 
-/* Global toggle state (App-level) — persisted so the preference sticks. */
+/* Global toggle state — single source of truth shared by App and every
+   lazily-mounted view (Sahara/Amazon/Earth/India). Previously those views
+   called filmEnabledDefault() during render, which read localStorage once
+   and never updated, so the App Film button appeared dead outside the
+   solar stage. useFilmEnabled() now subscribes to both `storage` (other
+   tabs) and a custom `solaris:film` event (same tab) for live updates. */
 const KEY = 'solaris-film';
+export const FILM_EVENT = 'solaris:film';
 export function filmEnabledDefault(): boolean {
   try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; }
 }
 export function persistFilm(on: boolean) {
   try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ }
+  try { window.dispatchEvent(new CustomEvent(FILM_EVENT, { detail: on })); } catch { /* non-DOM */ }
+}
+export function useFilmEnabled(): boolean {
+  const [on, setOn] = useState<boolean>(() => filmEnabledDefault());
+  useEffect(() => {
+    const onCustom = (e: Event) => setOn((e as CustomEvent<boolean>).detail ?? filmEnabledDefault());
+    const onStorage = (e: StorageEvent) => { if (!e.key || e.key === KEY) setOn(filmEnabledDefault()); };
+    window.addEventListener(FILM_EVENT, onCustom);
+    window.addEventListener('storage', onStorage);
+    return () => { window.removeEventListener(FILM_EVENT, onCustom); window.removeEventListener('storage', onStorage); };
+  }, []);
+  return on;
 }
 
 export default function FilmGrain({ preset = 'deep-space', enabled = true }: { preset?: FilmPreset; enabled?: boolean }) {
