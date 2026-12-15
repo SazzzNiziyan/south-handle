@@ -1,20 +1,19 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
-/* Progressive LOD wrapper:
-   - The lightweight representation (procedural fallback passed as children)
-     renders instantly.
-   - When the camera comes within `asset.lodDistance`, the optimized GLB is
-     requested in the background (useGLTF cache + Suspense boundary inside).
-   - When it arrives, the GLB cross-swaps in (normalized: grounded, centred,
-     scaled to targetHeight) while the fallback unmounts.
-   - Beyond lodDistance × 1.25 (hysteresis), the fallback returns and the
-     GLB scene is disposed to release GPU memory.
-   - Any load error falls back to the procedural model permanently for that
-     asset — the scene never blanks. */
+/* Single-model wrapper (distance-based LOD switching removed 2026-12-15):
+   - When a registry asset exists, the subject ALWAYS renders its one
+     selected GLB — close, medium, or far. There is no low/medium/high-poly
+     tier system and no camera-distance model replacement anywhere.
+   - While the GLB streams in, nothing is rendered for that subject (no
+     procedural placeholder); useGLTF preloads at module scope below.
+   - `children` (procedural fallback) renders ONLY when the subject has no
+     registered GLB asset at all, or if the GLB fails to load (error state,
+     never a distance decision).
+   - Normalization (grounded, centred, targetHeight/fitMode scale, shadows,
+     unlit->PBR conversion) and GPU disposal on unmount are unchanged. */
 
 function normalizeScene(scene: THREE.Object3D, asset: SketchfabAsset) {
   scene.traverse(o => {
@@ -99,35 +98,19 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
 }
 
 export default function LODModel({ asset, children }: { asset: SketchfabAsset | undefined; children: React.ReactNode }) {
-  const camera = useThree(s => s.camera);
-  const group = useRef<THREE.Group>(null!);
-  const [near, setNear] = useState(false);
-  const nearRef = useRef(false);
-  const tmp = useMemo(() => new THREE.Vector3(), []);
-
-  useFrame(() => {
-    if (!asset || !group.current) return;
-    group.current.getWorldPosition(tmp);
-    const d = camera.position.distanceTo(tmp);
-    const enter = asset.lodDistance;
-    const exit = asset.lodDistance * 1.25;
-    if (!nearRef.current && d < enter) { nearRef.current = true; setNear(true); }
-    else if (nearRef.current && d > exit) { nearRef.current = false; setNear(false); }
-  });
+  useEffect(() => {
+    if (asset) useGLTF.preload(asset.glbPath);
+  }, [asset]);
 
   if (!asset) return <>{children}</>;
 
+  // One model at every distance: GLB always; nothing while it loads;
+  // procedural children only if loading actually errors.
   return (
-    <group ref={group}>
-      {near ? (
-        <GLBErrorBoundary fallback={<>{children}</>}>
-          <Suspense fallback={<>{children}</>}>
-            <GLBContent asset={asset} />
-          </Suspense>
-        </GLBErrorBoundary>
-      ) : (
-        <>{children}</>
-      )}
-    </group>
+    <GLBErrorBoundary fallback={<>{children}</>}>
+      <Suspense fallback={null}>
+        <GLBContent asset={asset} />
+      </Suspense>
+    </GLBErrorBoundary>
   );
 }
