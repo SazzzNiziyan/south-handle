@@ -10,6 +10,7 @@ import LODModel from './LODModel'
 import { sketchfabAssetForPlant } from '../data/sketchfabAssets'
 import { Sun, Moon, X, Sprout, PawPrint, Home } from 'lucide-react'
 import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
+import { FOREST_HEIGHTS, FOREST_GRID_MIN, FOREST_GRID_STEP, FOREST_GRID_SIZE } from '../data/forestHeight'
 import { AnimatePresence } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 
@@ -820,18 +821,46 @@ function westTribDist(x: number, z: number) {
   return best;
 }
 function amazonGroundH(x: number, z: number) {
-  const dR = Math.abs(x - riverXAt(z));
-  const carve = THREE.MathUtils.clamp((dR - (2.2 + poolWidenAt(z))) / 5, 0, 1);
-  const terra = (fbm(x * 0.09, z * 0.09, 4) - 0.35) * 2.4;
-  const micro = (fbm(x * 0.6, z * 0.6, 3) - 0.5) * 0.45;
-  let h = -1.6 + carve * (1.6 + terra) + micro * carve;
-  // west tributary channel carve (blended near the path)
-  const carveW = THREE.MathUtils.clamp((westTribDist(x, z) - 1.3) / 3.5, 0, 1);
-  if (carveW < 1) {
-    const tribH = -1.5 + carveW * (1.5 + terra * 0.4);
-    h = tribH * (1 - carveW) + h * carveW;
-  }
-  return h;
+  // Baked heightfield from the integrated Dirt Road forest model (river
+  // channel already carved into the sampled heights in Blender).
+  const gx = THREE.MathUtils.clamp((x - FOREST_GRID_MIN) / FOREST_GRID_STEP, 0, FOREST_GRID_SIZE - 1.001);
+  const gz = THREE.MathUtils.clamp((z - FOREST_GRID_MIN) / FOREST_GRID_STEP, 0, FOREST_GRID_SIZE - 1.001);
+  const x0 = Math.floor(gx), z0 = Math.floor(gz);
+  const fx = gx - x0, fz = gz - z0;
+  const S = FOREST_GRID_SIZE;
+  const h00 = FOREST_HEIGHTS[z0 * S + x0], h10 = FOREST_HEIGHTS[z0 * S + x0 + 1];
+  const h01 = FOREST_HEIGHTS[(z0 + 1) * S + x0], h11 = FOREST_HEIGHTS[(z0 + 1) * S + x0 + 1];
+  // +0.22: ground-cover decal meshes sit above the Terrain_Far base surface
+  // the heightfield was sampled from (verified in browser: jaguar/frog sunk
+  // without the lift).
+  return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz + 0.22;
+}
+/* Integrated forest-model foundation (99.Miles Dirt Road model, scaled and
+   river-carved in Blender; see plant:forest-model registry entry). The model
+   terrain/vegetation/roads are the environment ground — the previous
+   procedural AmazonTerrain plane is no longer used (kept below for reference
+   but unmounted). A dark underlay disc prevents see-through gaps beyond the
+   model edge while/where the model is absent. */
+function ModelForest() {
+  const asset = sketchfabAssetForPlant('forest-model');
+  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/plants/forest-model.glb');
+  const scene = useMemo(() => {
+    const s = gltf.scene.clone(true);
+    s.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+    });
+    return s;
+  }, [gltf]);
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.85, 0]}>
+        <circleGeometry args={[85, 40]} />
+        <meshStandardMaterial color="#24351f" roughness={1} />
+      </mesh>
+      <primitive object={scene} />
+    </group>
+  );
 }
 function AmazonTerrain() {
   const litter = useMemo(() => rockTexture(10), []);
@@ -997,13 +1026,7 @@ function StoneBridge() {
   const slabGeos = useMemo(() => [displacedRockGeo(0.95, 5), displacedRockGeo(0.9, 19), displacedRockGeo(0.85, 31)], []);
   const cx = riverXAt(2);
   const yaw = Math.atan2(7 * 0.12 * Math.cos(0.24), 1); // +X maps across the flow
-  const abutments = useMemo<InstancePlacement[]>(() => {
-    const dir = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-    const mk = (side: number, s: number, rot: number): InstancePlacement => ({
-      x: cx + dir.x * 5.6 * side, z: 2 + dir.z * 5.6 * side, s, rot,
-    });
-    return [mk(-1, 3.2, 0.4), mk(1, 2.8, 2.2)];
-  }, [cx, yaw]);
+  const abutGeo = useMemo(() => [displacedRockGeo(1.5, 41), displacedRockGeo(1.3, 53)], []);
   return (
     <>
       <group position={[cx, 0, 2]} rotation={[0, yaw, 0]}>
@@ -1033,8 +1056,11 @@ function StoneBridge() {
           </mesh>
         ))}
       </group>
-      <GLBInstanceLayer assetKey="forest-rock-a" placements={[abutments[0]]} sink={0.5} receiveShadow />
-      <GLBInstanceLayer assetKey="forest-rock-b" placements={[abutments[1]]} sink={0.5} receiveShadow />
+      {[-5.5, 5.5].map((lx, i) => (
+        <mesh key={i} geometry={abutGeo[i]} position={[lx, -0.55, 0]} rotation={[0, i * 1.7, 0]} scale={[2.1, 1.15, 1.7]} castShadow receiveShadow>
+          <meshStandardMaterial map={rock.map} bumpMap={rock.bump} bumpScale={0.9} color="#8a8474" roughness={1} />
+        </mesh>
+      ))}
     </>
   );
 }
@@ -1186,119 +1212,6 @@ function GLBInstanceLayer({ assetKey, placements, sink = 0.2, castShadow = true,
 function seededRnd(seed: number) {
   let s = seed;
   return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-}
-
-/* Canopy layer: mahogany instances at the curated backdrop positions plus a
-   sparse mid ring for depth. Heights come from treePositions (h in world
-   units; forest-mahogany targetHeight is 6). */
-function ForestInstances({ trees }: { trees: [number, number, number][] }) {
-  const placements = useMemo<InstancePlacement[]>(() => {
-    const out: InstancePlacement[] = trees.map(([x, z, h], i) => ({ x, z, s: h / 6, rot: (i * 2.399963) % (Math.PI * 2) }));
-    const rnd = seededRnd(2024);
-    let placed = 0, guard = 0;
-    while (placed < 16 && guard++ < 600) {
-      const ang = rnd() * Math.PI * 2;
-      const rad = 18 + rnd() * 9;
-      const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
-      if (Math.abs(x - riverXAt(z)) < 4.5) continue;
-      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 3.4)) continue;
-      out.push({ x, z, s: 0.75 + rnd() * 0.45, rot: rnd() * Math.PI * 2 });
-      placed++;
-    }
-    return out;
-  }, [trees]);
-  return <GLBInstanceLayer assetKey="forest-mahogany" placements={placements} sink={0.35} receiveShadow />;
-}
-
-/* Understory: extracted bush clusters + grass tufts (species-neutral ground
-   cover from the Dirt Road model). Replaces the crossed fern-card planes. */
-function Undergrowth({ count = 420 }: { count?: number }) {
-  const { bushesA, bushesB, tufts } = useMemo(() => {
-    const rnd = seededRnd(555);
-    const a: InstancePlacement[] = [], b: InstancePlacement[] = [], t: InstancePlacement[] = [];
-    const scatter = (n: number, minDR: number, sMin: number, sMax: number) => {
-      const res: InstancePlacement[] = [];
-      let placed = 0, guard = 0;
-      while (placed < n && guard++ < n * 20) {
-        const x = (rnd() - 0.5) * 76, z = (rnd() - 0.5) * 76;
-        if (Math.hypot(x, z) > 40) continue;
-        if (Math.abs(x - riverXAt(z)) < minDR) continue;
-        if (westTribDist(x, z) < 2.2) continue;
-        const s = sMin + rnd() * (sMax - sMin);
-        res.push({ x, z, s, rot: rnd() * Math.PI * 2 });
-        placed++;
-      }
-      return res;
-    };
-    const bushCount = Math.round(count * 0.36);
-    scatter(bushCount, 3.3, 0.8, 1.9).forEach((pl, i) => (i % 2 === 0 ? a : b).push(pl));
-    scatter(count - bushCount, 3.0, 0.7, 1.7).forEach((pl) => t.push(pl));
-    // shoreline reeds: taller tufts right at the waterline (both channels)
-    {
-      let placed = 0, guard = 0;
-      while (placed < 80 && guard++ < 1600) {
-        const west = rnd() < 0.35;
-        let x: number, z: number;
-        if (west) {
-          const si = Math.min(WEST_TRIB_PATH.length - 2, Math.floor(rnd() * (WEST_TRIB_PATH.length - 1)));
-          const [ax, az] = WEST_TRIB_PATH[si], [bx, bz] = WEST_TRIB_PATH[si + 1];
-          const tt = rnd();
-          const px = ax + (bx - ax) * tt, pz = az + (bz - az) * tt;
-          const side = rnd() < 0.5 ? -1 : 1;
-          const off = 1.5 + rnd() * 1.1;
-          const dx = bx - ax, dz = bz - az, dl = Math.hypot(dx, dz) || 1;
-          x = px + (-dz / dl) * off * side; z = pz + (dx / dl) * off * side;
-        } else {
-          z = (rnd() - 0.5) * 68;
-          const side = rnd() < 0.5 ? -1 : 1;
-          x = riverXAt(z) + side * (2.3 + poolWidenAt(z) * 0.7 + rnd() * 1.1);
-        }
-        if (Math.hypot(x, z) > 40) continue;
-        t.push({ x, z, s: 1.3 + rnd() * 0.9, rot: rnd() * Math.PI * 2 });
-        placed++;
-      }
-    }
-    return { bushesA: a, bushesB: b, tufts: t };
-  }, [count]);
-  return (
-    <>
-      <GLBInstanceLayer assetKey="forest-bush-a" placements={bushesA} sink={0.12} alphaCutout={0.45} />
-      <GLBInstanceLayer assetKey="forest-bush-b" placements={bushesB} sink={0.12} alphaCutout={0.45} />
-      <GLBInstanceLayer assetKey="forest-tuft" placements={tufts} sink={0.05} castShadow={false} alphaCutout={0.45} />
-    </>
-  );
-}
-
-/* Riverbank rocks: extracted Broken_Rocks clusters, biased to the waterline
-   (dR 3.2–7 from the centreline) plus general forest-floor scatter. */
-function ForestRocks() {
-  const { rocksA, rocksB } = useMemo(() => {
-    const rnd = seededRnd(777);
-    const a: InstancePlacement[] = [], b: InstancePlacement[] = [];
-    let placed = 0, guard = 0;
-    while (placed < 36 && guard++ < 800) {
-      let x: number, z: number;
-      if (rnd() < 0.6) {
-        z = (rnd() - 0.5) * 60;
-        const side = rnd() < 0.5 ? -1 : 1;
-        x = riverXAt(z) + side * (3.2 + rnd() * 3.8);
-      } else {
-        x = (rnd() - 0.5) * 72; z = (rnd() - 0.5) * 72;
-        if (Math.abs(x - riverXAt(z)) < 3.4) continue;
-      }
-      if (Math.hypot(x, z) > 38) continue;
-      const pl = { x, z, s: 0.7 + rnd() * 1.7, rot: rnd() * Math.PI * 2 };
-      (placed % 2 === 0 ? a : b).push(pl);
-      placed++;
-    }
-    return { rocksA: a, rocksB: b };
-  }, []);
-  return (
-    <>
-      <GLBInstanceLayer assetKey="forest-rock-a" placements={rocksA} sink={0.3} receiveShadow />
-      <GLBInstanceLayer assetKey="forest-rock-b" placements={rocksB} sink={0.3} receiveShadow />
-    </>
-  );
 }
 
 function Waterfall({ pos }: { pos: [number, number, number] }) {
@@ -1599,33 +1512,61 @@ export function AmazonExplorer() {
     focusEpoch.current++;
     setFocus({ pos, dist, epoch: focusEpoch.current, cam });
   };
+  // Actual GLB bounding-box sizes (reported by LODModel on load) drive the
+  // 60%-occupancy camera fit below — no fixed per-species distances.
+  const animalSizes = useRef(new Map<string, THREE.Vector3>());
+  const fitDistance = (id: string, fallback: number) => {
+    const size = animalSizes.current.get(id);
+    if (!size) return fallback;
+    const fov = (50 * Math.PI) / 180;
+    const aspect = Math.max(0.5, window.innerWidth / Math.max(1, window.innerHeight));
+    const occ = 0.6;
+    const t = Math.tan(fov / 2);
+    const d = Math.max(
+      size.y / 2 / (t * occ),
+      size.x / 2 / (t * aspect * occ),
+      size.z / 2 / (t * aspect * occ),
+    ) * 1.18;
+    // near-plane (0.1) floor: smallest animals (frog) frame as close as
+    // geometrically safe instead of the exact 60% (would clip).
+    return THREE.MathUtils.clamp(d, 0.16, 40);
+  };
   const pickAnimal = (s: Species) => {
     setAnimal(s); setPlant(null);
     const spot = AMAZON_SPOTS[s.id] ?? [0, 0, 0, 0];
-    // FOCUS FIXES (2026-12-15 quality improvement): FocusRig's default
-    // camera direction derives from the CURRENT camera position, so after
-    // orbiting, focus shots could land inside trees/trunks (dolphin and
-    // kapok screenshots showed bark interiors) or miss tiny true-scale
-    // subjects (frog at 3 units from a target floating 0.6 above it was a
-    // speck at the frame edge). Dolphin gets an explicit over-river cam;
-    // frog gets point-blank distance on its exact spot; snake tightens.
+    const size = animalSizes.current.get(s.id);
+    const cy = size ? size.y / 2 : 0.6;
+    const fallbackDist = s.kind === 'snake' ? 3.4 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
+    const dist = fitDistance(s.id, fallbackDist);
+    // FOCUS FIXES (2026-12-15): explicit viewpoints where the inherited
+    // camera direction lands inside trees/trunks (dolphin over-river,
+    // jaguar river-side); distance/target now from the actual GLB bbox
+    // (60% viewport occupancy) instead of fixed per-kind distances.
     if (s.id === 'dolphin') {
-      focusOn([riverXAt(-4), -0.35, -4], 6.4, [riverXAt(-4) + 4.2, 1.8, 1.2]);
+      const ty = -0.62 + cy;
+      const dir = new THREE.Vector3(4.2, 2.15, 5.2).normalize();
+      const cam = new THREE.Vector3(riverXAt(-4), ty, -4).add(dir.multiplyScalar(dist));
+      focusOn([riverXAt(-4), ty, -4], dist, [cam.x, cam.y, cam.z]);
       return;
     }
     if (s.id === 'frog') {
-      focusOn([spot[0], spot[1] + 0.05, spot[2]], 1.4);
+      // explicit SE-above cam: inherited direction can dive under the slope
+      const fy = amazonGroundH(spot[0], spot[2]) + cy;
+      const dir = new THREE.Vector3(2.5, 1.7, 3.0).normalize();
+      const cam = new THREE.Vector3(spot[0], fy, spot[2]).add(dir.multiplyScalar(dist));
+      focusOn([spot[0], fy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
     if (s.id === 'jaguar') {
-      // explicit river-side cam: inherited direction lands inside the trunk
-      // of a backdrop tree at this spot (verified in browser 2026-12-15).
-      focusOn([spot[0], amazonGroundH(spot[0], spot[2]) + 0.6, spot[2]], 6.5, [spot[0] - 7.5, amazonGroundH(spot[0], spot[2]) + 2.0, spot[2] + 3.0]);
+      const gy = amazonGroundH(spot[0], spot[2]);
+      const dir = new THREE.Vector3(-7.5, 4.2, 3.0).normalize();
+      const cam = new THREE.Vector3(spot[0], gy + cy, spot[2]).add(dir.multiplyScalar(dist));
+      focusOn([spot[0], gy + cy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
-    const dist = s.kind === 'snake' ? 3.4 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
     const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw';
-    focusOn([spot[0], (canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2])) + 0.6, spot[2]], dist);
+    const baseY = canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2]);
+    focusOn([spot[0], baseY + cy, spot[2]], dist);
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
     setPlant(p); setAnimal(null);
@@ -1676,14 +1617,13 @@ export function AmazonExplorer() {
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
         <Environment preset="forest" resolution={64} background={false} />
-        <AmazonTerrain />
+        <React.Suspense fallback={null}>
+          <ModelForest />
+        </React.Suspense>
         <River />
         <Mist />
         <LightShafts />
         <React.Suspense fallback={null}>
-          <ForestInstances trees={treePositions} />
-          <Undergrowth />
-          <ForestRocks />
           <StoneBridge />
           <RiverPuddles />
         </React.Suspense>
@@ -1707,15 +1647,15 @@ export function AmazonExplorer() {
           // Ground animals sit on the terrain (was: fixed Y float/sink);
           // aquatic kinds ride the waterline (−0.55); canopy kinds keep spot Y.
           const canopyKind = sp.kind === 'sloth' || sp.kind === 'monkey' || sp.kind === 'toucan' || sp.kind === 'macaw' || sp.kind === 'frog';
-          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
+          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
           const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
             <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>
-              <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} />
+              <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} onSize={(sz) => { animalSizes.current.set(sp.id, sz); }} />
             </group>
           );
         })}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={1.2} maxDistance={75} target={[0, 1.5, 0]} />
+        <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
         <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
         <FilmPass/>
       </Canvas>

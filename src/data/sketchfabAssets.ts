@@ -547,114 +547,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
-    // FOREST INSTANCE TREE (2026-12-15 Amazon rebuild): decimated derivative
-    // of plant:mahogany (same source model/uid) for instanced mid-canopy
-    // layers — the 356k-tri hero file stays for the featured tree. Geometry
-    // decimated 356,736→33,227 tris (meshoptimizer, error 0.02); textures
-    // preserved unchanged. Instanced in Biomes ForestGLB layer.
-    key: 'plant:forest-mahogany',
-    uid: '49c224f1a46f46b48462b5c0c13022df',
-    title: 'Mahogany tree model (forest-instance decimation)',
-    creator: 'Maskable',
-    sourceUrl: 'https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-mahogany.glb',
-    sha256: 'debd676e6e1af47d317231014be9ad0cf627f47c5feec1981a92780fd73333ba',
-    sizeBytes: 1838080,
-    faceCount: 33227,
-    targetHeight: 6.0,
-    modifications: 'Derived from plant:mahogany (GLB 28,474,472 bytes): @gltf-transform prune/dedup/flatten/join/quantize + meshoptimizer simplify (ratio 0.08, error 0.02) + Meshopt → 33,227 tris, 1,838,080 bytes. Textures unchanged.',
-  },
-  {
-    // FOREST UNDERSTORY (2026-12-15 Amazon rebuild): bush cluster spatially
-    // cropped from the user-provided Dirt Road Through Forest model
-    // (99.Miles) — Forest_Bush material faces within 5 units of a dense
-    // cluster centre, centred/grounded in Blender, then optimized. The
-    // road model's conifer canopy/trunks were evaluated and rejected for
-    // Amazon (temperate species); only species-neutral ground cover
-    // (bush/grass/rock) is integrated from it.
-    key: 'plant:forest-bush-a',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest — Forest_Bush cluster A (extracted)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-bush-a.glb',
-    sha256: '73926cb0a78192413f598cec9a826ab6118256dbb7e1d0f76ce641e34fc68e11',
-    sizeBytes: 91816,
-    faceCount: 259,
-    targetHeight: 1.1,
-    modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Forest_Bush faces (radius 5), centred/grounded; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 91,816 bytes.',
-  },
-  {
-    key: 'plant:forest-bush-b',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest — Forest_Bush cluster B (extracted)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-bush-b.glb',
-    sha256: 'deeb1f26489c81ab8ff0218757de4190528875566b7b4dedfc10476423838a61',
-    sizeBytes: 91196,
-    faceCount: 213,
-    targetHeight: 1.1,
-    modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Forest_Bush faces (radius 5), centred/grounded; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 91,196 bytes.',
-  },
-  {
-    key: 'plant:forest-tuft',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest — Grass_Vegetation_Green tuft (extracted)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-tuft.glb',
-    sha256: '8971ff167a51b57f401a70b107029fb9d04a883d8ce7d2d549efa2770a2873b9',
-    sizeBytes: 159880,
-    faceCount: 186,
-    targetHeight: 0.5,
-    modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Grass_Vegetation_Green faces (radius 3), centred/grounded; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 159,880 bytes.',
-  },
-  {
-    key: 'plant:forest-rock-a',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest — Broken_Rocks cluster A (extracted)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-rock-a.glb',
-    sha256: '446f11dab4596ffd82571786cf15a2a4933b6ad24949e1339aaa1e11c4085740',
-    sizeBytes: 471468,
-    faceCount: 363,
-    targetHeight: 0.7,
-    modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Broken_Rocks faces (radius 5), centred/grounded, textures downscaled 1024→512; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 471,468 bytes.',
-  },
-  {
-    key: 'plant:forest-rock-b',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest — Broken_Rocks cluster B (extracted)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-rock-b.glb',
-    sha256: '087a6cbda22bf551c3b5ecb78b1bc106bded669d9217e704c1fb055482e8b452',
-    sizeBytes: 466056,
-    faceCount: 242,
-    targetHeight: 0.7,
-    modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Broken_Rocks faces (radius 5), centred/grounded, textures downscaled 1024→512; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 466,056 bytes.',
-  },
-  {
     // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
     // Puddled Ground PBR material from .arthur's texture model (its preview
     // planes are 129k-tri subdivisions — only the PBR texture set is used).
@@ -707,6 +599,29 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     faceCount: 28,
     targetHeight: 3.8,
     modifications: 'Derived irregular disc (r=1.9) with wet-leaves PBR material from GLB 31,640,192 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,408,976 bytes.',
+  },
+  {
+    // SOLE FOREST FOUNDATION (2026-12-15 final Amazon decision): the whole
+    // user-approved Dirt Road model, scaled 0.35 in Blender (trees ~9-12 m
+    // at scene scale), centre-levelled, with the existing river channel
+    // (main + west tributary + pools) carved into its Terrain_Far mesh and
+    // textures capped at 1024. Replaces the procedural AmazonTerrain and
+    // the previous extracted-instance forest layers (superseded). One GLB
+    // at every distance; no LOD switching.
+    key: 'plant:forest-model',
+    uid: 'c4676cdf7715484382400ff63faffd45',
+    title: '[UPDATE] Dirt Road Through Forest (integrated Amazon foundation)',
+    creator: '99.Miles',
+    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/forest-model.glb',
+    sha256: 'caefb8b52ce411ad8dae7e1c563a65bebc65d4721df3c9cb7da45709dd0a8375',
+    sizeBytes: 23898088,
+    faceCount: 341109,
+    targetHeight: 10,
+    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding.',
   },
 ];
 
