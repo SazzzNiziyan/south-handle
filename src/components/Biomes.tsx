@@ -8,7 +8,7 @@ import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
 import { sketchfabAssetForPlant } from '../data/sketchfabAssets'
-import { Sun, Moon, X, Sprout, PawPrint, Home } from 'lucide-react'
+import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff } from 'lucide-react'
 import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { FOREST_HEIGHTS, FOREST_GRID_MIN, FOREST_GRID_STEP, FOREST_GRID_SIZE } from '../data/forestHeight'
 import { AnimatePresence } from 'framer-motion'
@@ -174,11 +174,25 @@ function FocusRig({ focus, homePos, homeTarget }: { focus: FocusTarget | null; h
   });
   return null;
 }
-function ResetViewButton({ onReset }: { onReset: () => void }) {
+/* Bottom-left control stack: options toggle directly above Reset view.
+   Both buttons share the same pill styling; the toggle swaps Eye/EyeOff and
+   gains the amber active border while the wildlife/plant index is open. */
+function ViewControls({ onReset, optionsOpen, onToggleOptions }: { onReset: () => void; optionsOpen: boolean; onToggleOptions: () => void }) {
   return (
-    <button onClick={onReset} className="absolute bottom-4 left-4 z-30 glass-soft rounded-full px-3.5 py-2 text-xs flex items-center gap-2 text-slate-100 hover:border-amber-300/50">
-      <Home size={13} /> Reset view
-    </button>
+    <div className="absolute bottom-4 left-4 z-30 flex flex-col items-start gap-2">
+      <button
+        onClick={(e) => { e.stopPropagation(); onToggleOptions(); }}
+        aria-expanded={optionsOpen}
+        aria-label={optionsOpen ? 'Hide wildlife and plant options' : 'Show wildlife and plant options'}
+        title={optionsOpen ? 'Hide wildlife and plant options' : 'Show wildlife and plant options'}
+        className={`glass-soft rounded-full px-3.5 py-2 text-xs flex items-center gap-2 hover:border-amber-300/50 ${optionsOpen ? 'border-amber-300/60 text-amber-100' : 'text-slate-100'}`}
+      >
+        {optionsOpen ? <EyeOff size={13} /> : <Eye size={13} />} Options
+      </button>
+      <button onClick={onReset} className="glass-soft rounded-full px-3.5 py-2 text-xs flex items-center gap-2 text-slate-100 hover:border-amber-300/50">
+        <Home size={13} /> Reset view
+      </button>
+    </div>
   );
 }
 function markerHtml(label: string) {
@@ -684,6 +698,7 @@ export function SaharaExplorer() {
   }, []);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
+  const [showOptions, setShowOptions] = useState(false);
   const SAH_HOME_POS = useMemo(() => new THREE.Vector3(16, 12, 20), []);
   const SAH_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const goHome = useCallback(() => {
@@ -779,15 +794,15 @@ export function SaharaExplorer() {
       <button onClick={() => setNight(n => !n)} className="absolute top-4 right-4 z-30 glass-soft rounded-full px-4 py-2 text-xs flex items-center gap-2 text-amber-100 hover:border-amber-300/50">
         {night ? <Sun size={14} /> : <Moon size={14} />} {night ? 'Desert day' : 'Desert night'}
       </button>
-      <Picker animals={SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id))} plants={SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id))} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />
-      <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
+      {showOptions && <Picker animals={SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id))} plants={SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id))} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />}
+      {showOptions && <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
         {[...SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id)).map(a => a.common), ...SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id)).map(p => p.common)].map(label => {
           const a = SAHARA_ANIMALS.find(x => x.common === label);
           const p = SAHARA_PLANTS.find(x => x.common === label);
           return <button key={label} onClick={() => { if (a) pickAnimal(a); else if (p) pickPlant(p); }} className="shrink-0 px-3 py-1.5 rounded-full text-[11px] glass-soft text-slate-100">{label}</button>;
         })}
-      </div>
-      <ResetViewButton onReset={goHome} />
+      </div>}
+      <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'sahara'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, p.id === 'datepalm' ? <Palm pos={[0, 0, 0]} s={1.15} assetKey="datepalm" /> : p.id === 'acacia' ? <Acacia pos={[0, 0, 0]} s={1.2} assetKey="acacia" /> : p.id === 'tamarisk' ? <Tamarisk pos={[0, 0, 0]} assetKey="tamarisk" /> : <GrassMarker />, 'sahara'))} />}
       <AnimatePresence>
@@ -1465,6 +1480,7 @@ export function AmazonExplorer() {
   }, []);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
+  const [showOptions, setShowOptions] = useState(false);
   const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
   const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
   const goHome = useCallback(() => {
@@ -1626,15 +1642,15 @@ export function AmazonExplorer() {
         <h2 className="font-display text-3xl mt-1 text-glow">Amazon Explorer</h2>
         <p className="text-xs text-slate-200/90 mt-1 max-w-xs leading-relaxed hidden md:block">The world&apos;s largest rainforest and river. Follow the water from várzea forest to terra firme — click wildlife and plants to explore.</p>
       </div>
-      <Picker animals={ALL_AMAZON_ANIMALS} plants={AMAZON_PLANTS} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="amazon" />
-      <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
+      {showOptions && <Picker animals={ALL_AMAZON_ANIMALS} plants={AMAZON_PLANTS} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="amazon" />}
+      {showOptions && <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
         {[...ALL_AMAZON_ANIMALS.map(a => a.common), ...AMAZON_PLANTS.map(p => p.common)].map(label => {
           const a = ALL_AMAZON_ANIMALS.find(x => x.common === label);
           const p = AMAZON_PLANTS.find(x => x.common === label);
           return <button key={label} onClick={() => { if (a) pickAnimal(a); else if (p) pickPlant(p); }} className="shrink-0 px-3 py-1.5 rounded-full text-[11px] glass-soft text-slate-100">{label}</button>;
         })}
-      </div>
-      <ResetViewButton onReset={goHome} />
+      </div>}
+      <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p,
         p.id === 'kapok' ? <Emergent pos={[0, 0, 0]} />
