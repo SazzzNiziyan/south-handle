@@ -7,10 +7,11 @@ import AnimalModel from './AnimalModels'
 import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
-import { sketchfabAssetForPlant } from '../data/sketchfabAssets'
+import { sketchfabAsset, sketchfabAssetForPlant } from '../data/sketchfabAssets'
 import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff } from 'lucide-react'
 import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { FOREST_HEIGHTS, FOREST_GRID_MIN, FOREST_GRID_STEP, FOREST_GRID_SIZE } from '../data/forestHeight'
+import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } from '../data/desertHeight'
 import { AnimatePresence } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 
@@ -217,49 +218,9 @@ function fbm(x: number, y: number, oct = 4) {
   for (let i = 0; i < oct; i++) { sum += amp * vnoise(x * f, y * f); norm += amp; amp *= 0.5; f *= 2.03; }
   return sum / norm;
 }
-/* Asymmetric barchan ridges: gentle windward (x−) rise, steep lee slip face.
-   A sawtooth phase along wind direction gives the classic crescent profile,
-   warped by fBm so crests wander naturally. A dry wadi channel is carved
-   along a meandering line for drainage-pattern realism. */
-function duneHeight(x: number, z: number) {
-  const warp = fbm(x * 0.05, z * 0.05, 3) * 3.2;
-  const phase = (z * 0.055 + warp * 0.055 + x * 0.004) % 1;
-  const p = phase < 0 ? phase + 1 : phase;
-  const crest = p < 0.72
-    ? Math.sin((p / 0.72) * Math.PI * 0.5)          // long gentle stoss slope
-    : 1 - (p - 0.72) / 0.28;                        // steep slip face
-  const ridge = Math.pow(Math.max(0, crest), 1.6);
-  const swell = fbm(x * 0.055, z * 0.055, 4) - 0.5;
-  const detail = fbm(x * 0.35, z * 0.35, 3) - 0.5;
-  const wadiX = Math.sin(z * 0.11) * 9 + 4;
-  const wadi = Math.exp(-Math.pow((x - wadiX) / 2.4, 2)) * -1.15; // carved dry channel
-  return (ridge * 1.9 + swell * 3.2 + detail * 0.5 + wadi);
-}
-function sandTextures() {
-  const dots = (base: string, speck: string[]) => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const c = cv.getContext('2d')!;
-    c.fillStyle = base; c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 9000; i++) {
-      c.fillStyle = speck[Math.random() * speck.length | 0];
-      c.globalAlpha = 0.12 + Math.random() * 0.3;
-      c.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2);
-    }
-    c.globalAlpha = 1;
-    for (let y = 6; y < 256; y += 9) {
-      c.strokeStyle = 'rgba(120,84,40,0.13)'; c.lineWidth = 1;
-      c.beginPath();
-      for (let x = 0; x <= 256; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + y) * 2.2);
-      c.stroke();
-    }
-    const t = new THREE.CanvasTexture(cv);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  };
-  return { map: dots('#e0aa62', ['#c98f4a', '#f2cd8a', '#a87c38', '#8a6a44']), bump: dots('#8a8a8a', ['#b8b8b8', '#5f5f5f', '#d8d8d8']) };
-}
-let sandTexCache: ReturnType<typeof sandTextures> | null = null;
+/* Procedural duneHeight/sandTextures removed 2026-12-16: the Sahara land
+   foundation is now the baked Rocky Desert Terrain GLB (desertGroundAt
+   above / DesertFoundation). fbm remains for rock/canopy displacement. */
 /* Irregular rock: high-segment sphere displaced by multi-octave fBm along its
    normals, flattened at the base so instances sit into the ground. Replaces
    perfect dodecahedrons (uniform 12-face solids that read as primitives). */
@@ -340,45 +301,97 @@ function grassBladeGeo() {
   return g;
 }
 
-function SaharaTerrain() {
-  const tex = useMemo(() => { if (!sandTexCache) sandTexCache = sandTextures(); return sandTexCache; }, []);
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(90, 90, 160, 160);
-    g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const cSand = new THREE.Color('#e8b96c'), cShadowSand = new THREE.Color('#b87c3e');
-    const cRock = new THREE.Color('#7d6a58'), cSoil = new THREE.Color('#6d5b3a');
-    const cOasisGrass = new THREE.Color('#6d7a3d');
-    const tmp = new THREE.Color();
-    const hAt = (x: number, z: number) => {
-      const dOasis = Math.hypot(x - 10, z - 6);
-      const damp = THREE.MathUtils.clamp((dOasis - 3) / 9, 0, 1);
-      return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
-    };
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const h = hAt(x, z);
-      pos.setY(i, h);
-      const slope = Math.abs(hAt(x + 0.8, z) - h) + Math.abs(hAt(x, z + 0.8) - h);
-      const n = fbm(x * 0.12, z * 0.12, 3);
-      tmp.copy(cSand).lerp(cShadowSand, THREE.MathUtils.clamp(0.35 + (h + 2) * 0.08 + n * 0.35, 0, 1));
-      if (slope > 1.15) tmp.lerp(cRock, THREE.MathUtils.clamp((slope - 1.15) * 0.9, 0, 0.85));
-      const dOasis = Math.hypot(x - 10, z - 6);
-      if (dOasis < 5.4) tmp.lerp(cSoil, 0.55);
-      if (dOasis < 3.6) tmp.lerp(cOasisGrass, 0.45);
-      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    return g;
-  }, []);
+/* Desert foundation (2026-12-16): the procedural dune plane is replaced by
+   the Rocky Desert Terrain GLB (Blender Z-flattened, pad-levelled, baked to
+   src/data/desertHeight.ts). LODModel grounds the GLB at its bbox minimum,
+   so the group is lowered by the baked minimum height to restore the
+   authored surface: visible surface = desertGroundAt(x, z) exactly.
+   Existing animals/trees keep their XZ placements; only groundY's source
+   changed (see SaharaExplorer). */
+function desertGroundAt(x: number, z: number) {
+  const fx = THREE.MathUtils.clamp((x - DESERT_GRID_MIN) / DESERT_GRID_STEP, 0, DESERT_GRID_SIZE - 1.001);
+  const fz = THREE.MathUtils.clamp((z - DESERT_GRID_MIN) / DESERT_GRID_STEP, 0, DESERT_GRID_SIZE - 1.001);
+  const x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+  const i = (xx: number, zz: number) => DESERT_HEIGHTS[zz * DESERT_GRID_SIZE + xx];
+  const a = i(x0, z0), b = i(x0 + 1, z0), c = i(x0, z0 + 1), d = i(x0 + 1, z0 + 1);
+  return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+}
+const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
+function DesertFoundation() {
   return (
-    <mesh geometry={geo} castShadow receiveShadow>
-      {/* sand PBR: colour + grain bump + roughness variation from the same field */}
-      <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.6} roughnessMap={tex.bump} roughness={1} metalness={0} vertexColors envMapIntensity={0.25} />
-    </mesh>
-  )
+    <group position={[0, DESERT_MIN_H, 0]}>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')}>{null}</LODModel>
+    </group>
+  );
+}
+/* Three-terrain desert bed (2026-12-16 user direction): Rocky (baked,
+   above) is the central playfield the preserved wildlife/trees stand on;
+   Desert Landscape is sunk beneath it as the wide red-sand mid-layer
+   reaching the horizon; Mountainous Desert forms the northern backdrop
+   range behind the hamada ring. Heights are absolute group offsets tuned
+   so each layer tucks under the next without visible seams at playfield
+   distances (fog 45-130 softens the far joins). */
+function DesertLayers() {
+  return (
+    <>
+      <group position={[0, -11.6, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-landscape')}>{null}</LODModel>
+      </group>
+      <group position={[0, -6.2, -85]}>
+        <LODModel asset={sketchfabAsset('environment:desert-mountainous')}>{null}</LODModel>
+      </group>
+    </>
+  );
+}
+/* Landmark chunks sunk into the foundation pads: mudbrick fort (NW),
+   spaceship-cemetery wreck patch (E; its internal sand plane sits
+   1.465 authored units above its bbox bottom, i.e. ~6.7 scene units at
+   width-fit 17 — lowered so that plane meets the pad), and the Desert
+   SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
+function DesertLandmarks({ groundY }: { groundY: (x: number, z: number) => number }) {
+  return (
+    <>
+      <group position={[-19, groundY(-19, -13) - 0.3, -13]} rotation={[0, 0.5, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-fort')}>{null}</LODModel>
+      </group>
+      <group position={[20, groundY(20, -4) - 6.45, -4]} rotation={[0, -0.4, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-cemetery')}>{null}</LODModel>
+      </group>
+      <group position={[-52, groundY(-52, -34) - 7.5, -34]} rotation={[0, 0.8, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-sj04')}>{null}</LODModel>
+      </group>
+    </>
+  );
+}
+/* Cactus dressing (new vegetation; existing trees untouched): columnar
+   cluster, prickly pear and barrel cactus scattered clear of wildlife
+   spots, tree canopies, the oasis and the settlement. The barrel cactus
+   scan includes its specimen sand patch + label textured into the chunks;
+   it is sunk 0.18 so patch/label bury into the sand (documented). */
+const CACTUS_SPOTS: { key: string; x: number; z: number; ry: number; sink: number }[] = [
+  { key: 'environment:cactus-columnar-megalith', x: -24, z: 6, ry: 0.7, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: 26, z: 12, ry: 2.1, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: -4, z: -22, ry: 4.0, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: 30, z: -18, ry: 5.3, sink: 0.15 },
+  { key: 'environment:cactus-prickly-pear', x: 5, z: -11, ry: 1.2, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: -10, z: 14, ry: 3.4, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: 15, z: -15, ry: 5.8, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: -28, z: -4, ry: 0.3, sink: 0.04 },
+  { key: 'environment:cactus-barrel-senyul', x: 3, z: 15, ry: 2.6, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: -17, z: 10, ry: 4.4, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: 12, z: -9, ry: 1.9, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: -9, z: -18, ry: 5.9, sink: 0.18 },
+];
+function CactusScatter({ groundY }: { groundY: (x: number, z: number) => number }) {
+  return (
+    <>
+      {CACTUS_SPOTS.map((c, i) => (
+        <group key={i} position={[c.x, groundY(c.x, c.z) - c.sink, c.z]} rotation={[0, c.ry, 0]}>
+          <LODModel asset={sketchfabAsset(c.key)}>{null}</LODModel>
+        </group>
+      ))}
+    </>
+  );
 }
 
 /* Distant hamada plateau ridge ringing the horizon — layered silhouettes
@@ -397,7 +410,7 @@ function HamadaBackdrop() {
       const crest = 5 + fbm(ca * 3 + 9, sa * 3, 3) * 11;
       const shoulder = crest * (0.45 + fbm(ca * 5 + 3, sa * 5, 3) * 0.3);
       const jag = (fbm(ca * 14, sa * 14, 3) - 0.5) * 2.4;
-      pts.push(ca * R0, -2.5, sa * R0, ca * R1, shoulder + jag * 0.4, sa * R1, ca * R2, crest + jag, sa * R2);
+      pts.push(ca * R0, -9, sa * R0, ca * R1, shoulder + jag * 0.4, sa * R1, ca * R2, crest + jag, sa * R2);
       if (i < SEG) { const k = i * 3; idx.push(k, k + 3, k + 1, k + 3, k + 4, k + 1, k + 1, k + 4, k + 2, k + 4, k + 5, k + 2); }
     }
     const g = new THREE.BufferGeometry();
@@ -710,10 +723,7 @@ export function SaharaExplorer() {
     focusEpoch.current++;
     setFocus({ pos, dist, epoch: focusEpoch.current, cam });
   };
-  const groundY = useCallback((x: number, z: number) => {
-    const damp = THREE.MathUtils.clamp((Math.hypot(x - 10, z - 6) - 3) / 9, 0, 1);
-    return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
-  }, []);
+  const groundY = useCallback((x: number, z: number) => desertGroundAt(x, z), []);
   const pickAnimal = (s: Species) => {
     setAnimal(s); setPlant(null);
     const p = SAHARA_SPOTS[s.id] ?? [0, 1, 0];
@@ -756,7 +766,10 @@ export function SaharaExplorer() {
           shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-near={1} shadow-camera-far={90}
           shadow-bias={-0.0004} shadow-normalBias={0.06} />
         <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.5} />
-        <SaharaTerrain />
+        <DesertLayers />
+        <DesertFoundation />
+        <DesertLandmarks groundY={groundY} />
+        <CactusScatter groundY={groundY} />
         <HamadaBackdrop />
         <RockScatter groundY={groundY} />
         <GrassTufts groundY={groundY} />
