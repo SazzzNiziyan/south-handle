@@ -3,12 +3,12 @@
    verified licence + downloadable status and the file has been optimized
    (see scripts/sketchfab-fetch.mjs and docs/asset-attributions.md).
 
-   LOD tiers are expressed as camera-distance thresholds (world units):
-   - distance <  nearDistance  → high-detail GLB (progressively loaded;
-                                  procedural model stays visible until ready)
-   - distance >= nearDistance  → lightweight representation (procedural
-                                  fallback or low GLB), hysteresis prevents
-                                  popping at the boundary. */
+   Rendering rule (2026-12-15 quality improvement): ONE selected GLB per
+   subject at every camera distance — no distance-based model switching.
+   `lodDistance` is retained on each entry for historical compatibility
+   only and is IGNORED by LODModel (kept so old entries need no churn).
+   Procedural fallbacks render only when a subject has no registered GLB
+   or the GLB fails to load. */
 
 export type SketchfabEnvironment = 'sahara' | 'amazon' | 'india' | 'global';
 
@@ -28,7 +28,7 @@ export interface SketchfabAsset {
   sha256: string;
   sizeBytes: number;
   faceCount: number | null;
-  /** distance below which the GLB replaces the lightweight representation */
+  /** legacy field, ignored: the GLB renders at every distance (see header) */
   lodDistance: number;
   /** world height the normalized model should occupy */
   targetHeight: number;
@@ -245,15 +245,22 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/animals/dolphin.glb',
-    sha256: '3cab5998176769a928af2e9df643748775e63976115fa91e84553bd1b39d2246',
-    sizeBytes: 148192,
-    faceCount: 30114,
+    // PINK REPAIR (2026-12-15 quality improvement): vertex colours are
+    // genuinely pink (accessor bounds R .17-.94 / G .18-.69 / B .19-.83,
+    // alpha 0) but rendered white-clay: metallicFactor 0.5 washed them
+    // out. Blender repair: saturated vertex colours toward boto pink
+    // (R×1.13, G×0.70, B×0.95 cumulative), alpha→1, metallic 0,
+    // roughness 0.55; re-exported + re-optimized. Raw backup:
+    // .sketchfab-staging/blender-work/dolphin-raw-backup.glb.
+    sha256: '57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0',
+    sizeBytes: 148836,
+    faceCount: 30083,
     lodDistance: 15,
     // SCALE FIX (2026-12-15): height-fit made it 4.67 units long; length-fit
     // targets real boto length 2.3 m × 0.823 ≈ 1.9 (height then ≈0.45).
     targetHeight: 1.9,
     fitMode: 'length',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,278,248 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 148,192 bytes. Vertex-coloured source (no image textures).',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,278,248 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 148,192 bytes. Vertex-coloured source (no image textures). Blender pink repair 2026-12-15 (see sha comment); re-optimized to 148,836 bytes, 30,083 tris.',
   },
   {
     key: 'plant:datepalm',
@@ -323,12 +330,19 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/plants/kapok.glb',
-    sha256: '08c389ed747a8b1f13e66039f5e4bd907726e8b8b20b228da2d727f134d0ffd8',
-    sizeBytes: 29792032,
+    // MATERIAL FIX (2026-12-15 quality improvement): source materials use
+    // KHR_materials_pbrSpecularGlossiness, which three.js GLTFLoader does
+    // not implement ("Unknown extension" warning) → all 9 diffuse textures
+    // were dropped and the tree rendered washed-white. Converted in place
+    // (@gltf-transform): diffuse→baseColor(+texture), roughness =
+    // 1−glossiness, metallic 0; triangles preserved. Pre-conversion backup:
+    // .sketchfab-staging/blender-work/kapok-pre-conversion-backup.glb.
+    sha256: 'd7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49',
+    sizeBytes: 33023812,
     faceCount: 1622318,
     lodDistance: 26,
     targetHeight: 9.0,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. Large hero asset: loads only within LOD distance; texture recompression (WebP/KTX2) remains a follow-up.',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. SpecGloss→metallic-roughness conversion 2026-12-15 (see sha comment) → 33,023,812 bytes. Large hero asset (1.62M tris); texture recompression (WebP/KTX2) remains a follow-up.',
   },
   {
     key: 'plant:lily',
@@ -340,13 +354,19 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/plants/water-lily.glb',
-    sha256: 'f64c8f110db94860568007defdbb46545a0d2f09e3408780281b73bdd6082ecc',
-    sizeBytes: 955464,
-    faceCount: 183069,
+    // TEXTURE REPAIR (2026-12-15 quality improvement): geometry kept; the
+    // source had NO image textures (two flat-colour materials) and rendered
+    // as a neon-green disc. Blender repair: generated 1024² radial-vein
+    // pad texture, world-XY planar UVs per shell, single pad material
+    // (roughness 0.5); decimated 183,069→91,515 tris. Raw backup:
+    // .sketchfab-staging/blender-work/water-lily-raw-backup.glb.
+    sha256: 'eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7',
+    sizeBytes: 2262580,
+    faceCount: 91515,
     lodDistance: 16,
     targetHeight: 1.7,
     fitMode: 'width',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); vertex-coloured (Standard38A500/StandardA8A600).',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); flat-colour materials (Standard38A500/StandardA8A600). Blender texture repair + decimation 2026-12-15 (see sha comment) → 2,262,580 bytes.',
   },
   {
     // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
@@ -398,6 +418,8 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
   // materials don't map through three.js GLTFLoader) and mis-frames in the
   // explorer. File removed from public/; macaw slot back to awaiting-user
   // (AMZ-ANI-08). Wattinstitution macaw also rejected (taxidermy mount).
+  // SUPERSEDED (2026-12-15 quality improvement): rt699448 macaw integrated
+  // below (entry animal:macaw at end of registry).
   {
     // NEW (2026-12-15): caiman slot (AMZ-ANI-12) — CC0 black caiman
     // photogrammetry (Amazonian apex species; acceptable substitute for
@@ -442,6 +464,125 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 1.35,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 42,797,688 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 9,277,740 bytes. Blender-verified textured (body/eye/teeth/tongue meshes); world length 281.7 units (X-long) → length-fit.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-05): South American tapir.
+    // First candidate paigewbreault 5ac8b025… REJECTED in Blender: a chrome
+    // tapir SKULL (13 chunks, no UVs/textures), not an animal. This
+    // edison_garcia whole-animal sculpt is the correct subject but shipped
+    // untextured flat grey (no images, no vertex colours, glossy clay
+    // material) — repaired in Blender (see modifications). Subspecies
+    // T. t. colombianus of the slot species Tapirus terrestris.
+    key: 'animal:tapir',
+    uid: '0042bc0f94bc4c7c86ff3e1435d842a8',
+    title: 'tapirus terrestris colombianus',
+    creator: 'edison_garcia',
+    sourceUrl: 'https://sketchfab.com/3d-models/tapirus-terrestris-colombianus-0042bc0f94bc4c7c86ff3e1435d842a8',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/tapir.glb',
+    sha256: 'd6633523ed40e1d7701a1f9f17030569825e0a13b0cfb9ee6c1f981fee0e115e',
+    sizeBytes: 6066332,
+    faceCount: 172478,
+    lodDistance: 15,
+    // Model height:length = 0.596:1.16 (Blender). Height-fit 0.74 =
+    // real shoulder ~0.9 m × 0.823 → length ≈1.9 m real. ✓
+    targetHeight: 0.74,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 9,781,456 bytes). BLENDER REPAIR: source had no textures/vertex colours (flat 0.764-grey glossy clay) — painted procedural 2048² hide texture (dark brown-grey mottled, roughness 0.82, metallic 0) onto its UVMap and gave the separate eye meshes a near-black glossy material; visually verified in Blender (proboscis/ears/legs correct). Re-exported, then @gltf-transform prune/dedup/flatten/join/quantize + meshoptimizer simplify (345,000→172,478 tris) + Meshopt. The painted texture exported brighter than its Blender viewport look (rendered beige in the immersive explorer) — darkened with baseColorFactor [0.22,0.20,0.19] multiplier (in-app verified). Raw backup: .sketchfab-staging/blender-work/tapir2-raw-backup.glb.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-09): green anaconda,
+    // coiled pose, fully textured (Blender-verified). Correct species
+    // Eunectes murinus; earlier cenkerturhan1 candidate (9c053929…) stays
+    // deferred (reticulated pattern, ~178 MB).
+    key: 'animal:anaconda',
+    uid: '5aea350d7129492b8ee0f502dbcaab0b',
+    title: 'Sucuri-verde (Eunectes murinus)',
+    creator: 'Do_real_ao_digital',
+    sourceUrl: 'https://sketchfab.com/3d-models/sucuri-verde-eunectes-murinus-5aea350d7129492b8ee0f502dbcaab0b',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/anaconda.glb',
+    sha256: 'e937c370169d04adcb26a21323c3386e3e90696607c1a448a4812dfa63fcfd82',
+    sizeBytes: 2398956,
+    faceCount: 40674,
+    lodDistance: 14,
+    // Coiled: fit by footprint diameter (source 0.147). 0.95 ≈ coiled
+    // footprint ~1.15 m real × 0.823; uncoiled body would be ~4 m.
+    targetHeight: 0.95,
+    fitMode: 'width',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 4,463,436 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 2,398,956 bytes. Blender-verified: single textured mesh (4×1024² images, 5 UV sets), coiled pose.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-10): poison dart frog.
+    // Strawberry poison-dart frog (Oophaga pumilio 'blue jeans' morph) —
+    // family Dendrobatidae matches the slot. 14 chunk meshes joined and
+    // decimated in Blender (meshoptimizer simplify was a no-op on the
+    // non-indexed chunk soup: 456,638 tris remained).
+    key: 'animal:frog',
+    uid: '97142ccef8c74650b34e0547b2812c2b',
+    title: 'POISON DART FROG',
+    creator: '2be3d',
+    sourceUrl: 'https://sketchfab.com/3d-models/poison-dart-frog-97142ccef8c74650b34e0547b2812c2b',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/frog.glb',
+    sha256: 'e33a3a848003ea622417f97265798e5fdf1f1439d416f86499f3c2ad1e037e61',
+    sizeBytes: 2839212,
+    faceCount: 136992,
+    lodDistance: 12,
+    // True scale: real height ~0.035 m × 0.823 ≈ 0.03 (length then ~0.06).
+    targetHeight: 0.03,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 35,277,536 bytes). Blender: joined 14 chunk meshes (single lambert material, 1024² texture), Decimate collapse ratio 0.30 (456,640→136,992 tris; visual check vs raw passed), re-exported; then @gltf-transform prune/dedup/flatten/join/quantize/Meshopt to 2,839,212 bytes. Raw backup: .sketchfab-staging/blender-work/frog-raw-backup.glb.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-08): scarlet macaw in
+    // flight (supersedes the rejected fudailshajahan/wattinstitution
+    // candidates noted above). Blender-verified realistic feathered bird;
+    // flying pose matches the subject's airborne spot.
+    key: 'animal:macaw',
+    uid: '3f6fce2f0b7748688dbb9947f26c42de',
+    title: 'High Poly Macaw Flying 3D Model Free',
+    creator: 'rt699448',
+    sourceUrl: 'https://sketchfab.com/3d-models/high-poly-macaw-flying-3d-model-free-3f6fce2f0b7748688dbb9947f26c42de',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/macaw.glb',
+    sha256: '0d778b7bf7a47e42c7f09152e30c613cbcd2cf219443a986928330d25967efca',
+    sizeBytes: 5645756,
+    faceCount: 311554,
+    lodDistance: 15,
+    // Flying: longest horizontal axis is wingspan/body axis (~1.9 source
+    // units). 0.70 ≈ real wingspan ~0.85 m × 0.823.
+    targetHeight: 0.7,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 56,140,096 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.35, error 0.005: 890,185→311,554 tris + Meshopt) to 5,645,756 bytes. Blender-verified textured (4×1024² images, 5 UV sets), wings-spread flight pose.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, SAH-ANI-06): desert scorpion.
+    // Farkas-style articulated build (separate claw/tail/armor meshes),
+    // textured; Blender-verified dark scorpion with raised stinger.
+    key: 'animal:scorpion',
+    uid: '32836c44c370455da53d489d55a508ea',
+    title: 'Scorpion',
+    creator: 'gozdemrl',
+    sourceUrl: 'https://sketchfab.com/3d-models/scorpion-32836c44c370455da53d489d55a508ea',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/scorpion.glb',
+    sha256: '68198ba663aaad4ffd1ffa815ff58f30c97e87788d948152ecc7801d916fe258',
+    sizeBytes: 15181120,
+    faceCount: 196928,
+    lodDistance: 12,
+    // True scale: body+tail ≈0.10 m real; length-fit 0.08 ≈ 0.10 × 0.823.
+    targetHeight: 0.08,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
 ];
 

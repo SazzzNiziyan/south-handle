@@ -17,12 +17,17 @@ the git-ignored `.sketchfab-staging/` directory.
 | `animal:fennec` | Fennec Fox | yanix | CC Attribution 4.0 | https://sketchfab.com/3d-models/fennec-fox-32bdd73dbf4949c28e56fe350d036033 | `models/sketchfab/animals/fennec.glb` | 1,070,632 bytes | `380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2` |
 | `animal:capybara` | Capybara | artoire | CC Attribution 4.0 | https://sketchfab.com/3d-models/capybara-56845a31b9ec41f6b4124b9a7ecb64b8 | `models/sketchfab/animals/capybara.glb` | 2,844,772 bytes | `11f52d8c464c8f142aa56e1a797ef202ff1db009ad1866db0d3298281211edc7` |
 | `animal:anteater` | Giant Anteater | gustavo.adam | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-anteater-d14fd22af95348f8b7e2b05dcb67a446 | `models/sketchfab/animals/anteater.glb` | 598,796 bytes | `08f2b4ee97f7c0bd4cc7cf9c832a042abf53fdf92740fdb250542c64d3b9e430` |
-| `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,192 bytes | `3cab5998176769a928af2e9df643748775e63976115fa91e84553bd1b39d2246` |
+| `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,836 bytes | `57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0` |
 | `plant:datepalm` | Realistic HD Date palm (13/78) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-date-palm-1378-f59f6acc24bd42e5a5d59fc0a5ec686b | `models/sketchfab/plants/date-palm.glb` | 6,343,284 bytes | `3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce` |
 | `plant:tamarisk` | Realistic HD French tamarisk (10/20) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-french-tamarisk-1020-3ca081a9654a469f98e497b43d9cf1b9 | `models/sketchfab/plants/tamarisk.glb` | 8,387,532 bytes | `56b6e1894346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3` |
 | `plant:acacia` | Umbrella Thorn Acacia Tree white | nicmitham | CC Attribution 4.0 | https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c | — **WITHDRAWN 2026-12-15** (flat source geometry; see handover audit below) | — | — |
-| `plant:kapok` | Ceiba Pentandra Tree | Valery.Li | CC Attribution 4.0 | https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a | `models/sketchfab/plants/kapok.glb` | 29,792,032 bytes | `08c389ed747a8b1f13e66039f5e4bd907726e8b8b20b228da2d727f134d0ffd8` |
-| `plant:lily` | giant water lily | Skuft | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec | `models/sketchfab/plants/water-lily.glb` | 955,464 bytes | `f64c8f110db94860568007defdbb46545a0d2f09e3408780281b73bdd6082ecc` |
+| `plant:kapok` | Ceiba Pentandra Tree | Valery.Li | CC Attribution 4.0 | https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a | `models/sketchfab/plants/kapok.glb` | 33,023,812 bytes | `d7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49` |
+| `plant:lily` | giant water lily | Skuft | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec | `models/sketchfab/plants/water-lily.glb` | 2,262,580 bytes | `eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7` |
+| `animal:tapir` | tapirus terrestris colombianus | edison_garcia | CC Attribution 4.0 | https://sketchfab.com/3d-models/tapirus-terrestris-colombianus-0042bc0f94bc4c7c86ff3e1435d842a8 | `models/sketchfab/animals/tapir.glb` | 6,066,332 bytes | `d6633523ed40e1d7701a1f9f17030569825e0a13b0cfb9ee6c1f981fee0e115e` |
+| `animal:anaconda` | Sucuri-verde (Eunectes murinus) | Do_real_ao_digital | CC Attribution 4.0 | https://sketchfab.com/3d-models/sucuri-verde-eunectes-murinus-5aea350d7129492b8ee0f502dbcaab0b | `models/sketchfab/animals/anaconda.glb` | 2,398,956 bytes | `e937c370169d04adcb26a21323c3386e3e90696607c1a448a4812dfa63fcfd82` |
+| `animal:frog` | POISON DART FROG | 2be3d | CC Attribution 4.0 | https://sketchfab.com/3d-models/poison-dart-frog-97142ccef8c74650b34e0547b2812c2b | `models/sketchfab/animals/frog.glb` | 2,839,212 bytes | `e33a3a848003ea622417f97265798e5fdf1f1439d416f86499f3c2ad1e037e61` |
+| `animal:macaw` | High Poly Macaw Flying 3D Model Free | rt699448 | CC Attribution 4.0 | https://sketchfab.com/3d-models/high-poly-macaw-flying-3d-model-free-3f6fce2f0b7748688dbb9947f26c42de | `models/sketchfab/animals/macaw.glb` | 5,645,756 bytes | `0d778b7bf7a47e42c7f09152e30c613cbcd2cf219443a986928330d25967efca` |
+| `animal:scorpion` | Scorpion | gozdemrl | CC Attribution 4.0 | https://sketchfab.com/3d-models/scorpion-32836c44c370455da53d489d55a508ea | `models/sketchfab/animals/scorpion.glb` | 15,181,120 bytes | `68198ba663aaad4ffd1ffa815ff58f30c97e87788d948152ecc7801d916fe258` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -31,7 +36,22 @@ Taj Mahal 24,617,704 bytes · camel 1,913,204 bytes · jaguar 7,198,456 bytes ·
 Humayun's Tomb 1,437,568 · Lotus Temple 21,840,852 · Red Fort (theankitempire, superseded) 42,491,040 ·
 Red Fort Glory (current, kadamom313) 60,217,004 · Qutub Minar 1,213,820 ·
 Fennec Fox 3,422,400 · Capybara 7,800,820 · Giant Anteater 2,715,960 · Amazon River Dolphin 1,278,248 ·
-Date Palm 25,087,776 · Tamarisk 23,334,876 · Umbrella Acacia 4,274,284 · Kapok 177,720,808 · Water Lily 6,408,080 bytes.
+Date Palm 25,087,776 · Tamarisk 23,334,876 · Umbrella Acacia 4,274,284 · Kapok 177,720,808 · Water Lily 6,408,080 ·
+Tapir (edison_garcia) 9,781,456 · Anaconda 4,463,436 · Poison Dart Frog 35,277,536 · Macaw 56,140,096 ·
+Scorpion 30,292,220 bytes.
+
+**2026-12-15 quality-improvement round (branch `feat/model-quality-improvement`):**
+kapok specGloss→metallic-roughness conversion (washed-white root cause);
+dolphin pink vertex-colour repair (metallic 0.5→0 + saturation);
+water-lily procedural radial-vein texture on original geometry (source had
+no textures); tapir hide-texture paint repair (source untextured clay);
+frog joined + Blender-decimated; macaw/scorpion/tapir meshoptimizer-decimated.
+Rejected after Blender inspection: paigewbreault tapir `5ac8b025…` (skull),
+Biodiversity *Bradypus variegatus* `dae6e73b…` (skull — sloth slot remains
+without a licence-clean whole-animal model), bryanwhitney Humayun
+`cc265aaf…` re-confirmed as a 360° photosphere sphere (different creator
+from the withdrawn original but the same trap). Raw downloads and Blender
+backups are preserved under `.sketchfab-staging/` (git-ignored).
 Humayun's Tomb and Giant Anteater sources use `KHR_materials_unlit`; `LODModel` converts
 unlit materials to lit PBR at runtime so they receive light/shadows like the rest of the scene.
 

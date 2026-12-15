@@ -137,8 +137,9 @@ function Picker({ animals, plants, selA, selP, onA, onP, kind }: { animals: Spec
 }
 /* ---- click-to-explore camera (§5): smoothly tween camera + OrbitControls
    target to the selected object; closing the selection tweens back home.
-   The focus distance also puts the subject inside its LOD range, so the
-   detailed GLB swaps in while you inspect it. ---- */
+   Subjects always render their one registered GLB (no distance tiers);
+   `focus.cam`, when given, is an explicit viewpoint — used where the
+   inherited camera direction would land inside foliage/trunks. ---- */
 export interface FocusTarget { pos: [number, number, number]; dist: number; epoch: number; cam?: [number, number, number] }
 function FocusRig({ focus, homePos, homeTarget }: { focus: FocusTarget | null; homePos: THREE.Vector3; homeTarget: THREE.Vector3 }) {
   const camera = useThree(s => s.camera);
@@ -647,7 +648,9 @@ function GrassMarker() {
   );
 }
 const SAHARA_SPOTS: Record<string, [number, number, number]> = {
-  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [12, 0.6, 8], scorpion: [-2, 0.9, -6],
+  // monitor moved (2026-12-15): was [12,8], inside the tamarisk at
+  // [12.8,8.6] — focus views landed inside its foliage. Now on open sand.
+  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6],
 };
 export function SaharaExplorer() {
   const [night, setNight] = useState(false);
@@ -687,9 +690,9 @@ export function SaharaExplorer() {
     focusEpoch.current++;
     setFocus({ pos: [SAH_HOME_TGT.x, SAH_HOME_TGT.y, SAH_HOME_TGT.z], dist: SAH_HOME_POS.distanceTo(SAH_HOME_TGT), epoch: focusEpoch.current, cam: [SAH_HOME_POS.x, SAH_HOME_POS.y, SAH_HOME_POS.z] });
   }, [SAH_HOME_POS, SAH_HOME_TGT]);
-  const focusOn = (pos: [number, number, number], dist: number) => {
+  const focusOn = (pos: [number, number, number], dist: number, cam?: [number, number, number]) => {
     focusEpoch.current++;
-    setFocus({ pos, dist, epoch: focusEpoch.current });
+    setFocus({ pos, dist, epoch: focusEpoch.current, cam });
   };
   const groundY = useCallback((x: number, z: number) => {
     const damp = THREE.MathUtils.clamp((Math.hypot(x - 10, z - 6) - 3) / 9, 0, 1);
@@ -698,9 +701,20 @@ export function SaharaExplorer() {
   const pickAnimal = (s: Species) => {
     setAnimal(s); setPlant(null);
     const p = SAHARA_SPOTS[s.id] ?? [0, 1, 0];
+    const gy = groundY(p[0], p[2]);
+    // FOCUS FIXES (2026-12-15 quality improvement): true-scale GLBs
+    // (fennec 0.16 tall, scorpion 0.08 long) were framed from the old
+    // generic 5-unit distance with the target ~1.15 above ground — the
+    // animal was a speck at the frame edge. Per-species distances/targets
+    // below; monitor gets an explicit cam from open sand (its old spot
+    // sat inside the tamarisk, so focus shots showed only foliage).
     const lift = s.kind === 'camel' ? 1.15 : s.kind === 'antelope' || s.kind === 'gazelle' ? 0.85 : 0.55;
-    const dist = s.kind === 'camel' ? 7 : s.kind === 'scorpion' ? 3 : s.kind === 'lizard' ? 3.5 : 5;
-    focusOn([p[0], groundY(p[0], p[2]) + lift + 0.6, p[2]], dist);
+    const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4 };
+    const liftById: Record<string, number> = { fennec: 0.18, scorpion: 0.1, monitor: 0.45 };
+    const dist = distById[s.id] ?? (s.kind === 'camel' ? 7 : 5);
+    const ty = liftById[s.id] ?? lift + 0.6;
+    const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
+    focusOn([p[0], gy + ty, p[2]], dist, cam);
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
     setPlant(p); setAnimal(null);
@@ -1338,21 +1352,35 @@ export function AmazonExplorer() {
     focusEpoch.current++;
     setFocus({ pos: [AMZ_HOME_TGT.x, AMZ_HOME_TGT.y, AMZ_HOME_TGT.z], dist: AMZ_HOME_POS.distanceTo(AMZ_HOME_TGT), epoch: focusEpoch.current, cam: [AMZ_HOME_POS.x, AMZ_HOME_POS.y, AMZ_HOME_POS.z] });
   }, [AMZ_HOME_POS, AMZ_HOME_TGT]);
-  const focusOn = (pos: [number, number, number], dist: number) => {
+  const focusOn = (pos: [number, number, number], dist: number, cam?: [number, number, number]) => {
     focusEpoch.current++;
-    setFocus({ pos, dist, epoch: focusEpoch.current });
+    setFocus({ pos, dist, epoch: focusEpoch.current, cam });
   };
   const pickAnimal = (s: Species) => {
     setAnimal(s); setPlant(null);
     const spot = AMAZON_SPOTS[s.id] ?? [0, 0, 0, 0];
-    const isDolphin = s.id === 'dolphin';
-    const dist = s.kind === 'frog' ? 3 : s.kind === 'snake' ? 5 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
-    const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw' || s.kind === 'frog';
-    focusOn(isDolphin ? [riverXAt(-4), -0.2, -4] : [spot[0], (canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2])) + 0.6, spot[2]], dist);
+    // FOCUS FIXES (2026-12-15 quality improvement): FocusRig's default
+    // camera direction derives from the CURRENT camera position, so after
+    // orbiting, focus shots could land inside trees/trunks (dolphin and
+    // kapok screenshots showed bark interiors) or miss tiny true-scale
+    // subjects (frog at 3 units from a target floating 0.6 above it was a
+    // speck at the frame edge). Dolphin gets an explicit over-river cam;
+    // frog gets point-blank distance on its exact spot; snake tightens.
+    if (s.id === 'dolphin') {
+      focusOn([riverXAt(-4), -0.35, -4], 6.4, [riverXAt(-4) + 4.2, 1.8, 1.2]);
+      return;
+    }
+    if (s.id === 'frog') {
+      focusOn([spot[0], spot[1] + 0.05, spot[2]], 1.4);
+      return;
+    }
+    const dist = s.kind === 'snake' ? 3.4 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
+    const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw';
+    focusOn([spot[0], (canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2])) + 0.6, spot[2]], dist);
   };
-  const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
+  const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
     setPlant(p); setAnimal(null);
-    if (at) focusOn(at, dist);
+    if (at) focusOn(at, dist, cam);
   };
   const treePositions = useMemo(() => {
     // Tiered by height: sparse emergents, dense mid-canopy, palms understory.
@@ -1406,9 +1434,12 @@ export function AmazonExplorer() {
         <ForestInstances trees={treePositions} />
         <Undergrowth />
         <FallenLogs />
-        <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [-14, groundAt(-14, -10) + 5, -10], 13)} />
-        <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 13)} />
-        <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10)} />
+        {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
+            the inherited camera direction put these shots inside the trunk
+            crown / a black canopy interior. */}
+        <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [-14, groundAt(-14, -10) + 5, -10], 14, [-4.5, groundAt(-14, -10) + 4.2, 1.5])} />
+        <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 14, [22.5, groundAt(13, 12) + 4.2, 23])} />
+        <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
         <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
         <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
         <Waterfall pos={[15, groundAt(15, -6), -6]} />
@@ -1425,7 +1456,7 @@ export function AmazonExplorer() {
           const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
           const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
-            <group key={sp.id} position={pos} rotation={[0, s[3], 0]} scale={sp.kind === 'snake' ? 1.5 : sp.kind === 'frog' ? 0.8 : 1}>
+            <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>
               <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} />
             </group>
           );
