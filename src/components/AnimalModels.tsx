@@ -241,7 +241,7 @@ function AmazonInner3(sp: Species) {
   return null;
 }
 
-export default function AnimalModel({ sp, onSelect, active }: { sp: Species; onSelect?: (s: Species) => void; active?: boolean }) {
+export default function AnimalModel({ sp, onSelect, active, onSize }: { sp: Species; onSelect?: (s: Species) => void; active?: boolean; onSize?: (size: THREE.Vector3) => void }) {
   const g = useRef<THREE.Group>(null!)
   const c = sp.colors;
   const phase = sp.id.split('').reduce((a, ch) => a + ch.charCodeAt(0), 0);
@@ -279,7 +279,7 @@ export default function AnimalModel({ sp, onSelect, active }: { sp: Species; onS
   const procedural: React.ReactNode =
     SaharaInner(sp) ?? SaharaInner2(sp) ?? AmazonInner(sp) ?? AmazonInner2(sp) ?? AmazonInner3(sp) ?? <Body c={c.body} />;
   const inner: React.ReactNode = (
-    <LODModel asset={sketchfabAssetForSpecies(sp.id)}>
+    <LODModel asset={sketchfabAssetForSpecies(sp.id)} onSize={onSize}>
       {procedural}
     </LODModel>
   );

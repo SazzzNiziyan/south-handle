@@ -64,7 +64,7 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
-function GLBContent({ asset }: { asset: SketchfabAsset }) {
+function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void }) {
   const { scene } = useGLTF(asset.glbPath);
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
@@ -72,6 +72,13 @@ function GLBContent({ asset }: { asset: SketchfabAsset }) {
     normalizeScene(clone, asset);
     return clone;
   }, [scene, asset]);
+  // Report the normalized (fitted) bounding-box size so callers can frame
+  // cameras from the model's actual dimensions (60% occupancy fitting).
+  useEffect(() => {
+    if (!onSize) return;
+    const box = new THREE.Box3().setFromObject(prepared);
+    onSize(box.getSize(new THREE.Vector3()));
+  }, [prepared, onSize]);
   useEffect(() => {
     return () => {
       prepared.traverse(o => {
@@ -97,7 +104,7 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children }: { asset: SketchfabAsset | undefined; children: React.ReactNode }) {
+export default function LODModel({ asset, children, onSize }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void }) {
   useEffect(() => {
     if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
@@ -109,7 +116,7 @@ export default function LODModel({ asset, children }: { asset: SketchfabAsset | 
   return (
     <GLBErrorBoundary fallback={<>{children}</>}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} />
+        <GLBContent asset={asset} onSize={onSize} />
       </Suspense>
     </GLBErrorBoundary>
   );

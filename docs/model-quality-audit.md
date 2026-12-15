@@ -5,6 +5,15 @@ Website-wide audit of every GLB and procedural 3D model, performed in browser
 `docs/required-3d-assets.md` (missing-model requirements),
 `docs/amazon-animal-audit.md` (Amazon animal preservation).
 
+> **Stacking addendum (2026-12-15, PR #10 integration):** this audit landed on
+> `feat/model-quality-improvement` after #11 removed the Amazon explorer from
+> `primary`. The combined branch restores the Amazon environment with the
+> quality-improvement GLBs (tapir, anaconda, frog, macaw, scorpion registered;
+> kapok/water-lily/dolphin repaired), so totals above describe the audit as
+> originally performed on #9. Scorpion is no longer disabled (real GLB);
+> Humayun's Tomb GLB is preserved Git-tracked at
+> `archive/models/humayuns-tomb-photosphere.glb`, unregistered.
+
 **Totals:** 20 GLB assets measured · ~55 procedural model types catalogued ·
 **1 GLB withdrawn** (photosphere sphere) · **4 subjects disabled** (3 Sahara
 animals + grasses subject, procedural-only) · **14 monument subjects disabled**
