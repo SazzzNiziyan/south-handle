@@ -1,4 +1,9 @@
-/* Amazon species appended below — see AMAZON_ANIMALS export at end of file */
+/* Amazon species appended below — see AMAZON_ANIMALS export at end of file.
+   NOTE (2026-12-15 Amazon cleanup): the Amazon runtime environment is
+   unmounted; AMAZON_ANIMALS / AMAZON_ANIMALS_2 / ALL_AMAZON_ANIMALS /
+   AMAZON_PLANTS are PRESERVED metadata for the rebuilt forest environment.
+   Nothing imports them at runtime until re-wired. Animal GLBs + registry
+   entries (sketchfabAssets.ts) remain live. See docs/amazon-animal-audit.md. */
 
 export interface Species {
   id: string;
@@ -18,7 +23,7 @@ export const SAHARA_ANIMALS: Species[] = [
   { id: 'fennec', common: 'Fennec Fox', latin: 'Vulpes zerda', habitat: 'Sandy desert, dunes near scrub', diet: 'Omnivore — rodents, eggs, insects, seeds', behaviour: 'Nocturnal; digs burrows, hunting prey by sound with huge ears.', adaptations: 'Enormous ears radiate heat and hear prey underground; pale coat reflects sun; furry soles grip hot sand.', status: 'Least Concern', kind: 'fox', colors: { body: '#e8d0a0', belly: '#f5e8c8', accent: '#d8b880' } },
   { id: 'addax', common: 'Addax', latin: 'Addax nasomaculatus', habitat: 'Hyper-arid gravel plains and dunes', diet: 'Herbivore — desert grasses, ephemeral herbs', behaviour: 'Nomadic herds wander hundreds of kilometres tracking rare rain; mostly nocturnal.', adaptations: 'Can live its whole life without drinking — extracts water from food; pale coat reflects heat.', status: 'Critically Endangered', kind: 'antelope', colors: { body: '#e8ddc8', belly: '#f5efe0', accent: '#b8a888' } },
   { id: 'gazelle', common: 'Dorcas Gazelle', latin: 'Gazella dorcas', habitat: 'Desert margins, wadis and steppe', diet: 'Herbivore — leaves, shoots, desert grasses', behaviour: 'Small fast herds; freezes motionless when threatened, then bursts at 80 km/h.', adaptations: 'Concentrates urine and stays cool by panting; can survive without free water.', status: 'Vulnerable', kind: 'gazelle', colors: { body: '#d8b080', belly: '#f2e4c8', accent: '#8a6a48' } },
-  { id: 'monitor', common: 'Desert Monitor', latin: 'Varanus griseus', habitat: 'Rocky desert, oases and riverbanks', diet: 'Carnivore — insects, eggs, rodents, other lizards', behaviour: 'Solitary active hunter by day; burrows to escape midday heat.', adaptations: 'Forked tongue tastes air for prey; tough skin limits water loss; powerful claws dig burrows.', status: 'Least Concern', kind: 'lizard', colors: { body: '#9a8a6a', belly: '#b8a888', accent: '#6a5f48' } },
+  { id: 'monitor', common: 'Desert Moni It implements the distance thing. Remember, we talked about that there were low-poly, medium-poly, and high-poly models according to distance. I want to remove that logic completely. There is no logic for distance. The models look the same at every distance.  It implements the distance thing. Remember, we talked about that there were low-poly, medium-poly, and high-poly models according to distance. I want to remove that logic completely. There is no logic for distance. The models look the same at every distance. tor', latin: 'Varanus griseus', habitat: 'Rocky desert, oases and riverbanks', diet: 'Carnivore — insects, eggs, rodents, other lizards', behaviour: 'Solitary active hunter by day; burrows to escape midday heat.', adaptations: 'Forked tongue tastes air for prey; tough skin limits water loss; powerful claws dig burrows.', status: 'Least Concern', kind: 'lizard', colors: { body: '#9a8a6a', belly: '#b8a888', accent: '#6a5f48' } },
   { id: 'scorpion', common: 'Desert Scorpion', latin: 'Leiurus / Androctonus spp.', habitat: 'Under stones and in sand burrows', diet: 'Insectivore — beetles, spiders, small lizards', behaviour: 'Nocturnal ambush hunter; glows under UV light from its cuticle.', adaptations: 'Waxy cuticle reduces water loss; can survive months without food and long droughts.', status: 'Least Concern', kind: 'scorpion', colors: { body: '#c8a858', belly: '#e0c880', accent: '#9a7a38' } },
 ];
 
@@ -58,7 +63,7 @@ export const AMAZON_PLANTS: PlantInfo[] = [
   { id: 'lily', common: 'Giant Water Lily', latin: 'Victoria amazonica', role: 'Icon of Amazon wetlands; leaves host frogs, insects and fish nurseries.', survival: 'Air chambers in rimmed leaves keep them afloat; underside spines deter herbivores.', structure: 'Leaf up to 3 m across with distinctive upturned rim.' },
   { id: 'orchid', common: 'Orchids & Bromeliads', latin: 'Orchidaceae / Bromeliaceae', role: 'Epiphytes that farm water in the canopy, nursing frogs and insects.', survival: 'Roots and tank leaves harvest rain high above the forest floor.', structure: 'Perched on branches with aerial roots — signature canopy ecology.' },
   // Appended 2026-12-15 (handover): mahogany candidate verified + integrated.
-  // NOTE: scene markers in Biomes.tsx reference AMAZON_PLANTS by index
+  // NOTE: the removed Amazon scene markers referenced AMAZON_PLANTS by index
   // (0 kapok, 2 rubber, 3 acai, 4 heliconia, 5 lily, 6 orchid, 7 mahogany) —
   // do not reorder this array.
   { id: 'mahogany', common: 'Mahogany', latin: 'Swietenia macrophylla', role: 'Emergent hardwood of Amazonian terra firme; winged seeds helicopter down from the dry-season crown.', survival: 'Deep taproots and deciduous dry-season leaf flush time with the rains; bitter bark deters herbivores.', structure: 'Straight fluted trunk to 40 m with a dense umbrella crown of pinnate leaves.' },
