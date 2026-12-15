@@ -49,20 +49,20 @@ export default function App(){
 
   useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space'); },[view]);
   const onShipApproach=(name:string)=>{
-    audio.discovery();
+    audio.discovery(); audio.musicIntensity();
     setShipNote(`Exploration vessel approaching ${name}.`);
     if(shipTimer.current) window.clearTimeout(shipTimer.current);
     shipTimer.current=window.setTimeout(()=>setShipNote(null),4200);
   };
-  const selectSat=(id:string)=>{ setSatId(id); setSelectedId(null); setFollowShip(false); setSatEpoch(e=>e+1); audio.select(); };
+  const selectSat=(id:string)=>{ setSatId(id); setSelectedId(null); setFollowShip(false); setSatEpoch(e=>e+1); audio.select(); audio.musicIntensity(); };
   const closeSat=()=>{ setSatId(null); setResetEpoch(r=>r+1); };
-  const setEraPick=(id:EraId)=>{ setEra(id); audio.zoom(); };
+  const setEraPick=(id:EraId)=>{ setEra(id); audio.zoom(); audio.musicIntensity(); };
 
   useEffect(()=>{ const t=setTimeout(()=>setReady(true),700); return ()=>clearTimeout(t); },[]);
   useEffect(()=>{ const f=()=>setIsFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange',f); return ()=>document.removeEventListener('fullscreenchange',f); },[]);
   useEffect(()=>{ const f=(e:KeyboardEvent)=>{ if(e.key==='Escape'&&selectedId) closePlanet(); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); },[selectedId]);
 
-  const selectPlanet=(id:string)=>{ setSelectedId(id); setSatId(null); setFollowShip(false); setFocusEpoch(f=>f+1); audio.select(); if(id==='saturn') setTimeout(()=>audio.zoom(),120); };
+  const selectPlanet=(id:string)=>{ setSelectedId(id); setSatId(null); setFollowShip(false); setFocusEpoch(f=>f+1); audio.select(); audio.musicIntensity(); if(id==='saturn') setTimeout(()=>audio.zoom(),120); };
   const closePlanet=()=>{ setSelectedId(null); setResetEpoch(r=>r+1); };
   const resetView=()=>{ setSelectedId(null); setSatId(null); setFollowShip(false); setResetEpoch(r=>r+1); };
   const go=(v:View)=>{ setView(v); window.scrollTo({top:0,behavior:'instant' as ScrollBehavior}); };

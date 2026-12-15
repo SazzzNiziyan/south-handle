@@ -1,10 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
-import FilmGrain, { filmEnabledDefault } from './FilmGrain'
+import FilmGrain, { useFilmEnabled } from './FilmGrain'
 import { Sun, Moon, X, Sprout, PawPrint } from 'lucide-react'
 
 /* ---------------- shared chrome ---------------- */
@@ -78,25 +78,83 @@ function markerHtml(label: string) {
   return <Html center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}><div style={{ background: 'rgba(20,12,4,.82)', border: '1px solid rgba(240,200,120,.5)', color: '#f5e3b8', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontFamily: 'Space Grotesk', whiteSpace: 'nowrap' }}>{label}</div></Html>;
 }
 /* ---------------- SAHARA ---------------- */
-function duneHeight(x: number, z: number) {
-  return Math.sin(x * 0.16) * 1.4 + Math.cos(z * 0.22) * 1.1 + Math.sin((x + z) * 0.07) * 2.0;
+/* Deterministic value-noise fBm — one field drives geometry, colour and
+   scatter placement so dunes, tinting and props always agree. */
+function hash2(x: number, y: number) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
 }
+function vnoise(x: number, y: number) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x: number, y: number, oct = 4) {
+  let amp = 0.5, f = 1, sum = 0, norm = 0;
+  for (let i = 0; i < oct; i++) { sum += amp * vnoise(x * f, y * f); norm += amp; amp *= 0.5; f *= 2.03; }
+  return sum / norm;
+}
+/* Barchan-style ridges: crests elongated along wind (x), modulated by fBm. */
+function duneHeight(x: number, z: number) {
+  const ridge = Math.pow(0.5 + 0.5 * Math.sin(z * 0.34 + fbm(x * 0.05, z * 0.05, 3) * 3.2), 2.0);
+  const swell = fbm(x * 0.055, z * 0.055, 4) - 0.5;
+  const detail = fbm(x * 0.35, z * 0.35, 3) - 0.5;
+  return (ridge * 1.55 + swell * 3.4 + detail * 0.55);
+}
+function sandTextures() {
+  const dots = (base: string, speck: string[]) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const c = cv.getContext('2d')!;
+    c.fillStyle = base; c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = speck[Math.random() * speck.length | 0];
+      c.globalAlpha = 0.12 + Math.random() * 0.3;
+      c.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+    c.globalAlpha = 1;
+    for (let y = 6; y < 256; y += 9) {
+      c.strokeStyle = 'rgba(120,84,40,0.13)'; c.lineWidth = 1;
+      c.beginPath();
+      for (let x = 0; x <= 256; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + y) * 2.2);
+      c.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  };
+  return { map: dots('#e0aa62', ['#c98f4a', '#f2cd8a', '#a87c38', '#8a6a44']), bump: dots('#8a8a8a', ['#b8b8b8', '#5f5f5f', '#d8d8d8']) };
+}
+let sandTexCache: ReturnType<typeof sandTextures> | null = null;
 function SaharaTerrain() {
+  const tex = useMemo(() => { if (!sandTexCache) sandTexCache = sandTextures(); return sandTexCache; }, []);
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(90, 90, 90, 90);
+    const g = new THREE.PlaneGeometry(90, 90, 140, 140);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
-    const cA = new THREE.Color('#dca85e'), cB = new THREE.Color('#b87c3a'), cC = new THREE.Color('#8a6a44');
+    const cSand = new THREE.Color('#e8b96c'), cShadowSand = new THREE.Color('#b87c3e');
+    const cRock = new THREE.Color('#7d6a58'), cSoil = new THREE.Color('#6d5b3a');
+    const cOasisGrass = new THREE.Color('#6d7a3d');
     const tmp = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
+    const hAt = (x: number, z: number) => {
       const dOasis = Math.hypot(x - 10, z - 6);
       const damp = THREE.MathUtils.clamp((dOasis - 3) / 9, 0, 1);
-      const h = duneHeight(x, z) * damp + Math.sin(x * 0.5) * Math.cos(z * 0.5) * 0.18 * damp;
+      return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const h = hAt(x, z);
       pos.setY(i, h);
-      tmp.copy(cA).lerp(cB, THREE.MathUtils.clamp((h + 2) / 5, 0, 1));
-      if (dOasis < 4.2) tmp.lerp(cC, 0.5);
+      const slope = Math.abs(hAt(x + 0.8, z) - h) + Math.abs(hAt(x, z + 0.8) - h);
+      const n = fbm(x * 0.12, z * 0.12, 3);
+      tmp.copy(cSand).lerp(cShadowSand, THREE.MathUtils.clamp(0.35 + (h + 2) * 0.08 + n * 0.35, 0, 1));
+      if (slope > 1.15) tmp.lerp(cRock, THREE.MathUtils.clamp((slope - 1.15) * 0.9, 0, 0.85));
+      const dOasis = Math.hypot(x - 10, z - 6);
+      if (dOasis < 5.4) tmp.lerp(cSoil, 0.55);
+      if (dOasis < 3.6) tmp.lerp(cOasisGrass, 0.45);
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -105,8 +163,76 @@ function SaharaTerrain() {
   }, []);
   return (
     <mesh geometry={geo} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={1} metalness={0} />
+      <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.6} vertexColors roughness={1} metalness={0} />
     </mesh>
+  )
+}
+/* Instanced hamada rocks + dry grass: one draw call each instead of meshes. */
+function RockScatter({ groundY }: { groundY: (x: number, z: number) => number }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const geo = useMemo(() => new THREE.DodecahedronGeometry(0.55, 0), []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a6a52', roughness: 1, flatShading: true }), []);
+  useEffect(() => {
+    if (!ref.current) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 90; i++) {
+      const x = (rnd() - 0.5) * 78, z = (rnd() - 0.5) * 78;
+      if (Math.hypot(x - 10, z - 6) < 5) { m.makeScale(0, 0, 0); ref.current.setMatrixAt(i, m); continue; }
+      const s = 0.35 + rnd() * 1.5;
+      e.set(rnd() * 3, rnd() * 3, rnd() * 3); q.setFromEuler(e);
+      v.set(x, groundY(x, z) + s * 0.12, z); sc.set(s, s * (0.55 + rnd() * 0.6), s);
+      m.compose(v, q, sc); ref.current.setMatrixAt(i, m);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+    ref.current.castShadow = true; ref.current.receiveShadow = true;
+  }, [groundY]);
+  return <instancedMesh ref={ref} args={[geo, mat, 90]} />;
+}
+function GrassTufts({ groundY }: { groundY: (x: number, z: number) => number }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const geo = useMemo(() => new THREE.ConeGeometry(0.22, 0.55, 5), []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8a45e', roughness: 1 }), []);
+  useEffect(() => {
+    if (!ref.current) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let seed = 99;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 260; i++) {
+      const nearOasis = rnd() < 0.3;
+      const x = nearOasis ? 10 + (rnd() - 0.5) * 9 : (rnd() - 0.5) * 76;
+      const z = nearOasis ? 6 + (rnd() - 0.5) * 9 : (rnd() - 0.5) * 76;
+      const s = 0.7 + rnd() * 1.3;
+      e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI, (rnd() - 0.5) * 0.35); q.setFromEuler(e);
+      v.set(x, groundY(x, z) + 0.22 * s, z); sc.set(s, s, s);
+      m.compose(v, q, sc); ref.current.setMatrixAt(i, m);
+    }
+    ref.current.instanceMatrix.needsUpdate = true;
+  }, [groundY]);
+  return <instancedMesh ref={ref} args={[geo, mat, 260]} />;
+}
+/* Oasis pool with animated ripple normal perturbation via vertex bobbing —
+   cheap, no extra texture fetch, catches the sun with a moving highlight. */
+function OasisPool() {
+  const ref = useRef<THREE.Mesh>(null!);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const m = ref.current.material as THREE.MeshStandardMaterial;
+    m.roughness = 0.16 + Math.sin(clock.elapsedTime * 1.7) * 0.045;
+    ref.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 0.9) * 0.012);
+  });
+  return (
+    <group>
+      <mesh ref={ref} position={[10, 0.1, 6]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[2.6, 40]} />
+        <meshStandardMaterial color="#2e7ea8" roughness={0.18} metalness={0.12} transparent opacity={0.94} />
+      </mesh>
+      <mesh position={[10, 0.05, 6]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[2.55, 3.15, 40]} />
+        <meshStandardMaterial color="#7a6a48" roughness={1} />
+      </mesh>
+    </group>
   )
 }
 function WindSand({ night }: { night: boolean }) {
@@ -192,12 +318,16 @@ const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [12, 0.6, 8], scorpion: [-2, 0.9, -6],
 };
 export function SaharaExplorer() {
+  const filmOn = useFilmEnabled();
   const [night, setNight] = useState(false);
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
   const pickAnimal = (s: Species) => { setAnimal(s); setPlant(null); };
   const pickPlant = (p: PlantInfo) => { setPlant(p); setAnimal(null); };
-  const groundY = (x: number, z: number) => duneHeight(x, z) * THREE.MathUtils.clamp((Math.hypot(x - 10, z - 6) - 3) / 9, 0, 1);
+  const groundY = useCallback((x: number, z: number) => {
+    const damp = THREE.MathUtils.clamp((Math.hypot(x - 10, z - 6) - 3) / 9, 0, 1);
+    return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
+  }, []);
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
       <Canvas camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
@@ -206,9 +336,11 @@ export function SaharaExplorer() {
         <ambientLight intensity={night ? 0.25 : 0.55} color={night ? '#8fb4ff' : '#ffe8c0'} />
         <directionalLight position={night ? [-14, 10, -8] : [18, 24, 10]} intensity={night ? 0.5 : 1.9} color={night ? '#bcd2ff' : '#fff0c8'} castShadow />
         <SaharaTerrain />
+        <RockScatter groundY={groundY} />
+        <GrassTufts groundY={groundY} />
         <WindSand night={night} />
         {/* oasis pool + palms */}
-        <mesh position={[10, 0.12, 6]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[2.6, 32]} /><meshStandardMaterial color="#3a8ab0" roughness={0.25} metalness={0.1} /></mesh>
+        <OasisPool />
         <Palm pos={[12.5, 0.2, 4]} s={1.15} onClick={() => pickPlant(SAHARA_PLANTS[0])} />
         <Palm pos={[8.2, 0.2, 8.4]} s={0.95} onClick={() => pickPlant(SAHARA_PLANTS[0])} />
         <Palm pos={[10.5, 0.2, 3.2]} s={0.8} onClick={() => pickPlant(SAHARA_PLANTS[0])} />
@@ -217,7 +349,7 @@ export function SaharaExplorer() {
         <Tamarisk pos={[7.5, 0.25, 5]} onClick={() => pickPlant(SAHARA_PLANTS[2])} />
         <Tamarisk pos={[12.8, 0.25, 8.6]} onClick={() => pickPlant(SAHARA_PLANTS[2])} />
         <Settlement pos={[16, 0.15, 10]} />
-        {/* rocky outcrops */}
+        {/* a few larger hamada outcrops (instanced scatter covers the rest) */}
         {[[-18, -14], [20, -16], [-8, 18]].map(([x, z], i) => (
           <mesh key={i} position={[x, groundY(x, z) + 0.7, z]} rotation={[i * 0.4, i, 0.2]}><dodecahedronGeometry args={[1.6, 0]} /><meshStandardMaterial color="#8a6a52" roughness={1} flatShading /></mesh>
         ))}
@@ -241,7 +373,7 @@ export function SaharaExplorer() {
         {animal && <group position={[SAHARA_SPOTS[animal.id][0], groundY(SAHARA_SPOTS[animal.id][0], SAHARA_SPOTS[animal.id][2]) + 2.4, SAHARA_SPOTS[animal.id][2]]}>{markerHtml(animal.common)}</group>}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={4} maxDistance={70} target={[0, 1, 0]} />
       </Canvas>
-      <FilmGrain preset={night ? 'desert-night' : 'desert-day'} enabled={filmEnabledDefault()}/>
+      <FilmGrain preset={night ? 'desert-night' : 'desert-day'} enabled={filmOn}/>
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Sahara Desert · North Africa</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Sahara Explorer</h2>
@@ -265,22 +397,33 @@ export function SaharaExplorer() {
 }
 /* ---------------- AMAZON ---------------- */
 function riverXAt(z: number) { return Math.sin(z * 0.12) * 7; }
+function amazonGroundH(x: number, z: number) {
+  const dR = Math.abs(x - riverXAt(z));
+  const carve = THREE.MathUtils.clamp((dR - 2.2) / 5, 0, 1);
+  const terra = (fbm(x * 0.09, z * 0.09, 4) - 0.35) * 2.4;
+  const micro = (fbm(x * 0.6, z * 0.6, 3) - 0.5) * 0.45;
+  return -1.6 + carve * (1.6 + terra) + micro * carve;
+}
 function AmazonTerrain() {
   const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(80, 80, 80, 80);
+    const g = new THREE.PlaneGeometry(80, 80, 110, 110);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const cNear = new THREE.Color('#5f7a3c'), cFar = new THREE.Color('#2e4a22'), cBank = new THREE.Color('#8a7a52'), cWet = new THREE.Color('#3d5c30');
+    const cLitter = new THREE.Color('#6e5c38'), cMoss = new THREE.Color('#4a6e34');
     const tmp = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
+      const h = amazonGroundH(x, z);
+      pos.setY(i, h);
       const dR = Math.abs(x - riverXAt(z));
       const carve = THREE.MathUtils.clamp((dR - 2.2) / 5, 0, 1);
-      const h = -1.6 + carve * 1.6 + Math.sin(x * 0.25) * Math.cos(z * 0.3) * 0.5 * carve;
-      pos.setY(i, h);
+      const litter = fbm(x * 0.22 + 40, z * 0.22, 3);
       tmp.copy(cWet).lerp(cNear, carve).lerp(cFar, THREE.MathUtils.clamp(Math.hypot(x, z) / 45, 0, 1));
       if (dR < 4) tmp.lerp(cBank, 0.55);
+      if (carve > 0.4) tmp.lerp(cLitter, Math.max(0, litter - 0.42) * 1.1); // leaf-litter patches
+      if (litter > 0.62) tmp.lerp(cMoss, (litter - 0.62) * 1.6);            // mossy damp hollows
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -289,15 +432,41 @@ function AmazonTerrain() {
   }, []);
   return (
     <mesh geometry={geo} receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.95} metalness={0} />
+      <meshStandardMaterial vertexColors roughness={0.97} metalness={0} />
     </mesh>
   )
 }
 function River() {
+  const ref = useRef<THREE.Mesh>(null!);
+  const geo = useMemo(() => {
+    // ribbon following the carved channel so the river never cuts the bank
+    const pts: THREE.Vector3[] = [];
+    const idx: number[] = [];
+    const SEG = 60, HALF = 2.4;
+    for (let i = 0; i <= SEG; i++) {
+      const z = -42 + (i / SEG) * 84;
+      const cx = riverXAt(z);
+      const dx = (riverXAt(z + 0.6) - riverXAt(z - 0.6)) || 0.001;
+      const len = Math.hypot(dx, 1.2);
+      const nx = 1.2 / len, nz = -dx / len;
+      pts.push(new THREE.Vector3(cx - nx * HALF, -0.55, z - nz * HALF));
+      pts.push(new THREE.Vector3(cx + nx * HALF, -0.55, z + nz * HALF));
+      if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setFromPoints(pts);
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const m = ref.current.material as THREE.MeshStandardMaterial;
+    m.roughness = 0.16 + Math.sin(clock.elapsedTime * 1.3) * 0.04;
+  });
   return (
-    <mesh position={[riverXAt(0), -0.55, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[5.2, 84]} />
-      <meshStandardMaterial color="#2e6a8a" roughness={0.2} metalness={0.15} transparent opacity={0.92} />
+    <mesh ref={ref} geometry={geo}>
+      <meshStandardMaterial color="#2e6a82" roughness={0.18} metalness={0.18} transparent opacity={0.93} side={THREE.DoubleSide} />
     </mesh>
   )
 }
@@ -324,6 +493,87 @@ function Emergent({ pos, onPlant }: { pos: [number, number, number]; onPlant?: (
       <mesh><sphereGeometry args={[1.2, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     </group>
   )
+}
+/* Instanced forest: trunks + clustered canopy blobs with per-instance
+   scale/rotation/colour variation. Replaces dozens of individual tree
+   groups (hundreds of draw calls) with a few instanced draws. */
+function ForestInstances({ trees }: { trees: [number, number, number][] }) {
+  const trunkRef = useRef<THREE.InstancedMesh>(null!);
+  const canRef = useRef<THREE.InstancedMesh>(null!);
+  const trunkGeo = useMemo(() => new THREE.CylinderGeometry(0.14, 0.3, 1, 7), []);
+  const canGeo = useMemo(() => new THREE.IcosahedronGeometry(1.15, 1), []);
+  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a4230', roughness: 1 }), []);
+  const canMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true }), []);
+  useEffect(() => {
+    if (!trunkRef.current || !canRef.current) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const col = new THREE.Color();
+    let seed = 1234;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    trees.forEach(([x, z, h], i) => {
+      const y = amazonGroundH(x, z);
+      const lean = (rnd() - 0.5) * 0.12;
+      e.set(lean, rnd() * Math.PI * 2, lean); q.setFromEuler(e);
+      v.set(x, y + h / 2, z); sc.set(1, h, 1);
+      m.compose(v, q, sc); trunkRef.current.setMatrixAt(i, m);
+      // canopy: main blob + 2 offset satellites for an irregular crown
+      const cw = 1.35 + rnd() * 0.9;
+      const greens = ['#2f5c28', '#3d6e32', '#355f2a', '#447a36', '#2a5224'];
+      const blob = (ox: number, oy: number, oz: number, s: number) => {
+        e.set(rnd() * 0.6, rnd() * Math.PI * 2, rnd() * 0.6); q.setFromEuler(e);
+        v.set(x + ox, y + h + oy, z + oz); sc.set(s * cw, s * cw * 0.62, s * cw);
+        m.compose(v, q, sc); return m.clone();
+      };
+      canRef.current.setMatrixAt(i * 3, blob(0, 0.7, 0, 1));
+      canRef.current.setMatrixAt(i * 3 + 1, blob(0.85, 0.35, 0.4, 0.62));
+      canRef.current.setMatrixAt(i * 3 + 2, blob(-0.75, 0.45, -0.3, 0.58));
+      col.set(greens[rnd() * greens.length | 0]);
+      col.offsetHSL(0, 0, (rnd() - 0.5) * 0.05);
+      canRef.current.setColorAt(i * 3, col);
+      col.offsetHSL(0.01, 0, 0.04); canRef.current.setColorAt(i * 3 + 1, col);
+      col.offsetHSL(-0.015, 0, -0.03); canRef.current.setColorAt(i * 3 + 2, col);
+    });
+    trunkRef.current.instanceMatrix.needsUpdate = true;
+    canRef.current.instanceMatrix.needsUpdate = true;
+    if (canRef.current.instanceColor) canRef.current.instanceColor.needsUpdate = true;
+    trunkRef.current.castShadow = true; canRef.current.castShadow = true;
+  }, [trees]);
+  return (
+    <>
+      <instancedMesh ref={trunkRef} args={[trunkGeo, trunkMat, trees.length]} />
+      <instancedMesh ref={canRef} args={[canGeo, canMat, trees.length * 3]} />
+    </>
+  )
+}
+/* Instanced fern/undergrowth tufts carpeting the forest floor. */
+function Undergrowth({ count = 420 }: { count?: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const geo = useMemo(() => new THREE.ConeGeometry(0.34, 0.5, 6), []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), []);
+  useEffect(() => {
+    if (!ref.current) return;
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const col = new THREE.Color();
+    let seed = 555;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let placed = 0, guard = 0;
+    while (placed < count && guard++ < count * 20) {
+      const x = (rnd() - 0.5) * 72, z = (rnd() - 0.5) * 72;
+      const dR = Math.abs(x - riverXAt(z));
+      if (dR < 3.1) continue;
+      const s = 0.6 + rnd() * 1.5;
+      e.set((rnd() - 0.5) * 0.3, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.3); q.setFromEuler(e);
+      v.set(x, amazonGroundH(x, z) + 0.2 * s, z); sc.set(s, s * (0.8 + rnd() * 0.5), s);
+      m.compose(v, q, sc); ref.current.setMatrixAt(placed, m);
+      col.setHSL(0.26 + rnd() * 0.05, 0.42, 0.24 + rnd() * 0.14);
+      ref.current.setColorAt(placed, col);
+      placed++;
+    }
+    ref.current.count = placed;
+    ref.current.instanceMatrix.needsUpdate = true;
+    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+  }, [count]);
+  return <instancedMesh ref={ref} args={[geo, mat, count]} />;
 }
 function Waterfall({ pos }: { pos: [number, number, number] }) {
   const ref = useRef<THREE.Mesh>(null!);
@@ -395,6 +645,7 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   anaconda: [2, -0.4, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
 };
 export function AmazonExplorer() {
+  const filmOn = useFilmEnabled();
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
   const pickAnimal = (s: Species) => { setAnimal(s); setPlant(null); };
@@ -410,11 +661,7 @@ export function AmazonExplorer() {
     }
     return out;
   }, []);
-  const groundAt = (x: number, z: number) => {
-    const dR = Math.abs(x - riverXAt(z));
-    const carve = THREE.MathUtils.clamp((dR - 2.2) / 5, 0, 1);
-    return -1.6 + carve * 1.6 + Math.sin(x * 0.25) * Math.cos(z * 0.3) * 0.5 * carve;
-  };
+  const groundAt = (x: number, z: number) => amazonGroundH(x, z);
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
       <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
@@ -426,9 +673,8 @@ export function AmazonExplorer() {
         <River />
         <Mist />
         <LightShafts />
-        {treePositions.map(([x, z, h], i) => (
-          <CanopyTree key={i} pos={[x, groundAt(x, z), z]} h={h} onPlant={i === 3 ? () => pickPlant(AMAZON_PLANTS[1]) : undefined} />
-        ))}
+        <ForestInstances trees={treePositions} />
+        <Undergrowth />
         <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0])} />
         <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0])} />
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2])} />
@@ -459,7 +705,7 @@ export function AmazonExplorer() {
         })}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={4} maxDistance={75} target={[0, 1.5, 0]} />
       </Canvas>
-      <FilmGrain preset="rainforest" enabled={filmEnabledDefault()}/>
+      <FilmGrain preset="rainforest" enabled={filmOn}/>
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Amazon Rainforest · South America</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Amazon Explorer</h2>
