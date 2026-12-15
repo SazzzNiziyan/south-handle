@@ -1,13 +1,21 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play } from 'lucide-react'
+import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play, Satellite, Navigation, History, X, Cpu, Leaf, Trees, Landmark as LandmarkIcon, Clapperboard } from 'lucide-react'
 import SolarCanvas from './components/SolarSystem'
 import { PlanetInfoPanel, MissionsSection, CompareSection, LearnSection } from './components/Sections'
 import { PLANETS, PLUTO, planetById, type Planet } from './data/planets'
 import { MISSIONS } from './data/missions'
+import { satById, SATELLITES } from './data/satellites'
+import { ERAS, eraById, type EraId } from './data/eras'
+import AudioControls from './components/AudioControls'
+import { audio } from './audio/engine'
+import FilmGrain, { filmEnabledDefault, persistFilm, type FilmPreset } from './components/FilmGrain'
 
 const EarthExplorer = lazy(()=>import('./components/EarthExplorer'));
-type View = 'solar'|'earth'|'missions'|'compare'|'discover';
+const SaharaExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.SaharaExplorer})));
+const AmazonExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.AmazonExplorer})));
+const IndiaExplorer = lazy(()=>import('./components/IndiaExplorer'));
+type View = 'solar'|'earth'|'sahara'|'amazon'|'india'|'missions'|'compare'|'discover';
 
 function webglOK(){ try{ const c=document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2')||c.getContext('webgl'))); }catch{ return false; } }
 
@@ -23,16 +31,40 @@ export default function App(){
   const [isFs,setIsFs]=useState(false);
   const [ready,setReady]=useState(false);
   const [glOK]=useState(webglOK);
+  const [satId,setSatId]=useState<string|null>(null);
+  const [satEpoch,setSatEpoch]=useState(0);
+  const [shipPaused,setShipPaused]=useState(false);
+  const [followShip,setFollowShip]=useState(false);
+  const [shipNote,setShipNote]=useState<string|null>(null);
+  const [era,setEra]=useState<EraId>('present');
+  const [filmOn,setFilmOn]=useState<boolean>(()=>filmEnabledDefault());
+  const toggleFilm=()=>{ setFilmOn(f=>{ const v=!f; persistFilm(v); return v; }); };
+  /* environment-adaptive film preset: grainier in deep space, gentle in bright desert */
+  const filmPreset: FilmPreset = view==='sahara' ? 'desert-day' : view==='amazon' ? 'rainforest' : (view==='earth'||view==='india') ? 'globe' : (selectedId||satId) ? 'planet' : view==='solar' ? 'deep-space' : 'none';
+  const shipTimer=useRef<number|null>(null);
   const stageRef=useRef<HTMLDivElement>(null);
   const selected = selectedId? planetById(selectedId):null;
+  const sat = satId? satById(satId):null;
+  const eraInfo = eraById(era);
+
+  useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space'); },[view]);
+  const onShipApproach=(name:string)=>{
+    audio.discovery();
+    setShipNote(`Exploration vessel approaching ${name}.`);
+    if(shipTimer.current) window.clearTimeout(shipTimer.current);
+    shipTimer.current=window.setTimeout(()=>setShipNote(null),4200);
+  };
+  const selectSat=(id:string)=>{ setSatId(id); setSelectedId(null); setFollowShip(false); setSatEpoch(e=>e+1); audio.select(); };
+  const closeSat=()=>{ setSatId(null); setResetEpoch(r=>r+1); };
+  const setEraPick=(id:EraId)=>{ setEra(id); audio.zoom(); };
 
   useEffect(()=>{ const t=setTimeout(()=>setReady(true),700); return ()=>clearTimeout(t); },[]);
   useEffect(()=>{ const f=()=>setIsFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange',f); return ()=>document.removeEventListener('fullscreenchange',f); },[]);
   useEffect(()=>{ const f=(e:KeyboardEvent)=>{ if(e.key==='Escape'&&selectedId) closePlanet(); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); },[selectedId]);
 
-  const selectPlanet=(id:string)=>{ setSelectedId(id); setFocusEpoch(f=>f+1); };
+  const selectPlanet=(id:string)=>{ setSelectedId(id); setSatId(null); setFollowShip(false); setFocusEpoch(f=>f+1); audio.select(); if(id==='saturn') setTimeout(()=>audio.zoom(),120); };
   const closePlanet=()=>{ setSelectedId(null); setResetEpoch(r=>r+1); };
-  const resetView=()=>{ setSelectedId(null); setResetEpoch(r=>r+1); };
+  const resetView=()=>{ setSelectedId(null); setSatId(null); setFollowShip(false); setResetEpoch(r=>r+1); };
   const go=(v:View)=>{ setView(v); window.scrollTo({top:0,behavior:'instant' as ScrollBehavior}); };
   const goSolarSection=(id:string)=>{ setView('solar'); setTimeout(()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth'}),80); };
   const toggleFs=async()=>{ try{ if(document.fullscreenElement) await document.exitFullscreen(); else await stageRef.current?.requestFullscreen(); }catch{} };
@@ -57,6 +89,9 @@ export default function App(){
             {navBtn('Explore',view==='solar',()=>{go('solar');})}
             {navBtn('Planets',false,()=>goSolarSection('planets'))}
             {navBtn('Earth',view==='earth',openEarth)}
+            {navBtn('Sahara',view==='sahara',()=>go('sahara'))}
+            {navBtn('Amazon',view==='amazon',()=>go('amazon'))}
+            {navBtn('India',view==='india',()=>go('india'))}
             {navBtn('Missions',view==='missions',()=>go('missions'))}
             {navBtn('Compare',view==='compare',()=>go('compare'))}
             {navBtn('Discover',view==='discover',()=>go('discover'))}
@@ -69,9 +104,10 @@ export default function App(){
       {view==='solar' && (
         <>
         <section ref={stageRef} className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#02040a]">
+          <FilmGrain preset={filmPreset} enabled={filmOn}/>
           {glOK ? (
             <div className="absolute inset-0">
-              <SolarCanvas selectedId={selectedId} onSelect={selectPlanet} speed={paused?0:speed} showLabels={showLabels} showOrbits={showOrbits} focusEpoch={focusEpoch} resetEpoch={resetEpoch}/>
+              <SolarCanvas selectedId={selectedId} onSelect={selectPlanet} speed={paused?0:speed} showLabels={showLabels} showOrbits={showOrbits} focusEpoch={focusEpoch} resetEpoch={resetEpoch} satId={satId} onSelectSat={selectSat} shipPaused={shipPaused} followShip={followShip} onShipApproach={onShipApproach} era={era}/>
             </div>
           ) : (
             <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,#0a1226,#02040a)] px-6">
@@ -119,6 +155,55 @@ export default function App(){
               <button key={p.id} onClick={()=>selectPlanet(p.id)} className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] tracking-wider uppercase border backdrop-blur ${selectedId===p.id?'bg-amber-300 text-black border-amber-300 font-semibold':'glass-soft text-slate-200'}`}>{p.name}</button>))}
           </div>
 
+          {/* ship approach toast */}
+          <AnimatePresence>
+            {shipNote && (
+              <motion.div key={shipNote} initial={{opacity:0,y:-10}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-8}} className="absolute top-4 left-1/2 -translate-x-1/2 z-30 glass rounded-full px-4 py-2 flex items-center gap-2 text-xs text-cyan-100 pointer-events-none">
+                <Navigation size={13} className="text-cyan-300"/> {shipNote}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* time travel strip */}
+          <div className="absolute top-4 right-4 z-20 max-w-[46vw]">
+            <div className="glass rounded-2xl p-2.5">
+              <p className="eyebrow flex items-center gap-1.5 px-1"><History size={12}/> Time travel</p>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {ERAS.map(e=>(
+                  <button key={e.id} onClick={()=>setEraPick(e.id)} className={`px-2.5 py-1 rounded-full text-[11px] border transition ${era===e.id?'border-amber-300 bg-amber-300/20 text-amber-100':'border-white/10 text-slate-200 hover:bg-white/10'}`}>{e.label}</button>
+                ))}
+              </div>
+              <AnimatePresence mode="wait">
+                <motion.p key={eraInfo.id} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="text-[11px] text-slate-300 leading-relaxed mt-2 px-1 hidden lg:block">{eraInfo.blurb}</motion.p>
+              </AnimatePresence>
+            </div>
+          </div>
+
+          {/* satellite panel */}
+          <AnimatePresence>
+            {sat && (
+              <motion.div key={sat.id} initial={{opacity:0,x:16}} animate={{opacity:1,x:0}} exit={{opacity:0,x:12}} className="absolute z-20 inset-x-3 top-[150px] flex justify-center md:inset-x-auto md:left-5 md:top-5 md:justify-start pointer-events-none">
+                <div className="pointer-events-auto glass rounded-2xl p-5 w-full max-w-[340px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="eyebrow flex items-center gap-1.5"><Satellite size={12}/> Spacecraft</p>
+                      <h3 className="font-display text-xl leading-tight mt-1">{sat.name}</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">{sat.org}</p>
+                    </div>
+                    <button onClick={closeSat} className="text-slate-400 hover:text-white p-1" aria-label="Close satellite panel"><X size={18}/></button>
+                  </div>
+                  <p className="text-[13px] leading-relaxed text-slate-200 mt-3">{sat.purpose}</p>
+                  <dl className="grid gap-2 mt-3 text-[13px]">
+                    <div className="bg-white/[0.04] rounded-lg p-2.5"><dt className="text-[10px] uppercase tracking-widest text-slate-400">Orbit</dt><dd className="mt-0.5">{sat.orbit}</dd></div>
+                    <div className="bg-white/[0.04] rounded-lg p-2.5"><dt className="text-[10px] uppercase tracking-widest text-slate-400">Status</dt><dd className="mt-0.5 text-emerald-200">{sat.status}</dd></div>
+                    <div className="bg-white/[0.04] rounded-lg p-2.5"><dt className="text-[10px] uppercase tracking-widest text-slate-400">Launched</dt><dd className="mt-0.5">{sat.launched}</dd></div>
+                  </dl>
+                  <p className="text-[11px] text-slate-500 mt-3">Satellites are enlarged for visibility; orbits are stylised, not to mission ephemeris scale.</p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {/* selected planet panel */}
           <AnimatePresence>
             {selected && (
@@ -142,7 +227,10 @@ export default function App(){
                 <span className="text-amber-100 w-8">{speed.toFixed(1)}×</span></span>
               <button onClick={()=>setShowLabels(s=>!s)} className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border ${showLabels?'border-amber-300/60 text-amber-100 bg-amber-300/10':'border-white/10 text-slate-300'}`}>{showLabels?<Eye size={13}/>:<EyeOff size={13}/>} Labels</button>
               <button onClick={()=>setShowOrbits(s=>!s)} className={`px-3 py-1.5 rounded-full text-xs border ${showOrbits?'border-amber-300/60 text-amber-100 bg-amber-300/10':'border-white/10 text-slate-300'}`}>Orbits</button>
+              <button onClick={()=>{ setShipPaused(p=>!p); audio.select(); }} className="px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border border-white/10 text-slate-200 hover:bg-white/10"><Navigation size={13} className="text-cyan-300"/> Ship {shipPaused?'resume':'pause'}</button>
+              <button onClick={()=>{ setFollowShip(f=>!f); setSatId(null); if(!followShip) audio.zoom(); }} className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border ${followShip?'border-cyan-300/70 bg-cyan-300/15 text-cyan-100':'border-white/10 text-slate-200 hover:bg-white/10'}`}><Cpu size={13}/> {followShip?'Following ship':'Follow ship'}</button>
               <button onClick={resetView} className="px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border border-white/10 text-slate-200 hover:bg-white/10"><RotateCcw size={13}/> Reset view</button>
+              <button onClick={toggleFilm} aria-pressed={filmOn} title="Cinematic 35mm film grain, grade and vignette" className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border ${filmOn?'border-amber-300/60 bg-amber-300/10 text-amber-100':'border-white/10 text-slate-300'}`}><Clapperboard size={13}/> Film {filmOn?'on':'off'}</button>
               <button onClick={toggleFs} className="p-2 rounded-full hover:bg-white/10 text-slate-200" aria-label="Toggle full screen">{isFs?<Minimize size={16}/>:<Maximize size={16}/>}</button>
             </div>
           </div>
@@ -198,6 +286,29 @@ export default function App(){
           </div>
         </section>
 
+        {/* worlds teaser */}
+        <section className="max-w-7xl mx-auto px-5 pb-6">
+          <div className="grid md:grid-cols-3 gap-4">
+            <button onClick={()=>go('sahara')} className="text-left glass-soft rounded-2xl p-5 hover:border-amber-300/40 transition group"><Leaf size={19} className="text-amber-300"/><h3 className="font-display text-lg mt-3 group-hover:text-amber-100">Sahara Desert</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">Dunes, oases, camels and fennec foxes — an interactive desert ecosystem in 3D.</p><span className="inline-flex items-center gap-1 text-xs text-amber-300 mt-3">Enter the desert <ChevronRight size={13}/></span></button>
+            <button onClick={()=>go('amazon')} className="text-left glass-soft rounded-2xl p-5 hover:border-emerald-300/40 transition group"><Trees size={19} className="text-emerald-300"/><h3 className="font-display text-lg mt-3 group-hover:text-emerald-100">Amazon Rainforest</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">Canopy, river and 12 rainforest species — from jaguars to pink river dolphins.</p><span className="inline-flex items-center gap-1 text-xs text-emerald-300 mt-3">Enter the rainforest <ChevronRight size={13}/></span></button>
+            <button onClick={()=>go('india')} className="text-left glass-soft rounded-2xl p-5 hover:border-orange-300/40 transition group"><LandmarkIcon size={19} className="text-orange-300"/><h3 className="font-display text-lg mt-3 group-hover:text-orange-100">India in 3D</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">10 cities and 18 monuments — orbit the Taj Mahal, Hawa Mahal and more in 3D.</p><span className="inline-flex items-center gap-1 text-xs text-orange-300 mt-3">Explore India <ChevronRight size={13}/></span></button>
+          </div>
+          <div className="glass rounded-2xl p-6 mt-4 grid md:grid-cols-2 gap-6">
+            <div>
+              <p className="eyebrow flex items-center gap-1.5"><Satellite size={12}/> Space infrastructure</p>
+              <h3 className="font-display text-2xl mt-2">Satellites you can visit</h3>
+              <p className="text-sm text-slate-300 leading-relaxed mt-2">The ISS, Hubble, JWST, GPS, weather and Mars orbiters circle their planets in the 3D view. Click any of them — or pick from this fleet — to fly the camera to it.</p>
+              <div className="flex flex-wrap gap-1.5 mt-4">{SATELLITES.map(s=>(<button key={s.id} onClick={()=>{ setView('solar'); selectSat(s.id); window.scrollTo({top:0,behavior:'smooth'}); }} className="px-2.5 py-1 rounded-full text-[11px] border border-white/10 hover:bg-white/10">{s.name}</button>))}</div>
+            </div>
+            <div>
+              <p className="eyebrow flex items-center gap-1.5"><History size={12}/> Time travel · {eraInfo.label} · {eraInfo.years}</p>
+              <p className="text-sm text-slate-300 leading-relaxed mt-2">{eraInfo.detail}</p>
+              {eraInfo.disclaimer && <p className="text-[11px] text-amber-200/70 mt-2">{eraInfo.disclaimer}</p>}
+              <div className="flex flex-wrap gap-1.5 mt-3">{ERAS.map(e=>(<button key={e.id} onClick={()=>setEraPick(e.id)} className={`px-2.5 py-1 rounded-full text-[11px] border ${era===e.id?'border-amber-300 bg-amber-300/20 text-amber-100':'border-white/10 text-slate-300 hover:bg-white/10'}`}>{e.label}</button>))}</div>
+            </div>
+          </div>
+        </section>
+
         {/* missions teaser */}
         <section className="max-w-7xl mx-auto px-5 pb-24">
           <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -222,11 +333,27 @@ export default function App(){
           <EarthExplorer/>
         </Suspense>
       )}
+      {view==='sahara' && (
+        <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Leaf className="text-amber-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Sahara</p></div>}>
+          <SaharaExplorer/>
+        </Suspense>
+      )}
+      {view==='amazon' && (
+        <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Trees className="text-emerald-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Amazon</p></div>}>
+          <AmazonExplorer/>
+        </Suspense>
+      )}
+      {view==='india' && (
+        <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><LandmarkIcon className="text-orange-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading India</p></div>}>
+          <IndiaExplorer/>
+        </Suspense>
+      )}
       {view==='missions' && <MissionsSection/>}
       {view==='compare' && <CompareSection/>}
       {view==='discover' && <LearnSection/>}
       </div>
 
+      <AudioControls/>
       <footer id="about" className="border-t border-white/[0.07] bg-[#04060f] scroll-mt-16">
         <div className="max-w-7xl mx-auto px-5 py-14 grid md:grid-cols-3 gap-10">
           <div>
@@ -238,6 +365,9 @@ export default function App(){
             <div className="grid grid-cols-2 gap-2 mt-4 text-sm">
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('solar')}>Solar System</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={openEarth}>Earth Explorer</button>
+              <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('sahara')}>Sahara Explorer</button>
+              <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('amazon')}>Amazon Explorer</button>
+              <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('india')}>India Explorer</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('missions')}>Space Missions</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('compare')}>Compare Planets</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('discover')}>Learn & Quiz</button>
