@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play, Satellite, Navigation, History, X, Cpu, Leaf, Trees, Landmark as LandmarkIcon, Clapperboard } from 'lucide-react'
+import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play, Satellite, Navigation, History, X, Cpu, Leaf, Trees, Landmark as LandmarkIcon } from 'lucide-react'
 import SolarCanvas from './components/SolarSystem'
 import { PlanetInfoPanel, MissionsSection, CompareSection, LearnSection } from './components/Sections'
 import { PLANETS, PLUTO, planetById, type Planet } from './data/planets'
@@ -9,7 +9,7 @@ import { satById, SATELLITES } from './data/satellites'
 import { ERAS, eraById, type EraId } from './data/eras'
 import AudioControls from './components/AudioControls'
 import { audio } from './audio/engine'
-import FilmGrain, { filmEnabledDefault, persistFilm, type FilmPreset } from './components/FilmGrain'
+import FilmPanel from './film/FilmPanel'
 
 const EarthExplorer = lazy(()=>import('./components/EarthExplorer'));
 const SaharaExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.SaharaExplorer})));
@@ -37,10 +37,8 @@ export default function App(){
   const [followShip,setFollowShip]=useState(false);
   const [shipNote,setShipNote]=useState<string|null>(null);
   const [era,setEra]=useState<EraId>('present');
-  const [filmOn,setFilmOn]=useState<boolean>(()=>filmEnabledDefault());
-  const toggleFilm=()=>{ setFilmOn(f=>{ const v=!f; persistFilm(v); return v; }); };
-  /* environment-adaptive film preset: grainier in deep space, gentle in bright desert */
-  const filmPreset: FilmPreset = view==='sahara' ? 'desert-day' : view==='amazon' ? 'rainforest' : (view==='earth'||view==='india') ? 'globe' : (selectedId||satId) ? 'planet' : view==='solar' ? 'deep-space' : 'none';
+  /* film settings live in src/film/store.ts — one source of truth, read by
+     every canvas's FilmPass and by FilmPanel below. */
   const shipTimer=useRef<number|null>(null);
   const stageRef=useRef<HTMLDivElement>(null);
   const selected = selectedId? planetById(selectedId):null;
@@ -49,20 +47,20 @@ export default function App(){
 
   useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space'); },[view]);
   const onShipApproach=(name:string)=>{
-    audio.discovery();
+    audio.discovery(); audio.musicIntensity();
     setShipNote(`Exploration vessel approaching ${name}.`);
     if(shipTimer.current) window.clearTimeout(shipTimer.current);
     shipTimer.current=window.setTimeout(()=>setShipNote(null),4200);
   };
-  const selectSat=(id:string)=>{ setSatId(id); setSelectedId(null); setFollowShip(false); setSatEpoch(e=>e+1); audio.select(); };
+  const selectSat=(id:string)=>{ setSatId(id); setSelectedId(null); setFollowShip(false); setSatEpoch(e=>e+1); audio.select(); audio.musicIntensity(); };
   const closeSat=()=>{ setSatId(null); setResetEpoch(r=>r+1); };
-  const setEraPick=(id:EraId)=>{ setEra(id); audio.zoom(); };
+  const setEraPick=(id:EraId)=>{ setEra(id); audio.zoom(); audio.musicIntensity(); };
 
   useEffect(()=>{ const t=setTimeout(()=>setReady(true),700); return ()=>clearTimeout(t); },[]);
   useEffect(()=>{ const f=()=>setIsFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange',f); return ()=>document.removeEventListener('fullscreenchange',f); },[]);
   useEffect(()=>{ const f=(e:KeyboardEvent)=>{ if(e.key==='Escape'&&selectedId) closePlanet(); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); },[selectedId]);
 
-  const selectPlanet=(id:string)=>{ setSelectedId(id); setSatId(null); setFollowShip(false); setFocusEpoch(f=>f+1); audio.select(); if(id==='saturn') setTimeout(()=>audio.zoom(),120); };
+  const selectPlanet=(id:string)=>{ setSelectedId(id); setSatId(null); setFollowShip(false); setFocusEpoch(f=>f+1); audio.select(); audio.musicIntensity(); if(id==='saturn') setTimeout(()=>audio.zoom(),120); };
   const closePlanet=()=>{ setSelectedId(null); setResetEpoch(r=>r+1); };
   const resetView=()=>{ setSelectedId(null); setSatId(null); setFollowShip(false); setResetEpoch(r=>r+1); };
   const go=(v:View)=>{ setView(v); window.scrollTo({top:0,behavior:'instant' as ScrollBehavior}); };
@@ -104,7 +102,7 @@ export default function App(){
       {view==='solar' && (
         <>
         <section ref={stageRef} className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#02040a]">
-          <FilmGrain preset={filmPreset} enabled={filmOn}/>
+{/* film effects are a GPU pass inside each canvas (FilmPass) */}
           {glOK ? (
             <div className="absolute inset-0">
               <SolarCanvas selectedId={selectedId} onSelect={selectPlanet} speed={paused?0:speed} showLabels={showLabels} showOrbits={showOrbits} focusEpoch={focusEpoch} resetEpoch={resetEpoch} satId={satId} onSelectSat={selectSat} shipPaused={shipPaused} followShip={followShip} onShipApproach={onShipApproach} era={era}/>
@@ -230,7 +228,7 @@ export default function App(){
               <button onClick={()=>{ setShipPaused(p=>!p); audio.select(); }} className="px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border border-white/10 text-slate-200 hover:bg-white/10"><Navigation size={13} className="text-cyan-300"/> Ship {shipPaused?'resume':'pause'}</button>
               <button onClick={()=>{ setFollowShip(f=>!f); setSatId(null); if(!followShip) audio.zoom(); }} className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border ${followShip?'border-cyan-300/70 bg-cyan-300/15 text-cyan-100':'border-white/10 text-slate-200 hover:bg-white/10'}`}><Cpu size={13}/> {followShip?'Following ship':'Follow ship'}</button>
               <button onClick={resetView} className="px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border border-white/10 text-slate-200 hover:bg-white/10"><RotateCcw size={13}/> Reset view</button>
-              <button onClick={toggleFilm} aria-pressed={filmOn} title="Cinematic 35mm film grain, grade and vignette" className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 border ${filmOn?'border-amber-300/60 bg-amber-300/10 text-amber-100':'border-white/10 text-slate-300'}`}><Clapperboard size={13}/> Film {filmOn?'on':'off'}</button>
+              <FilmPanel/>
               <button onClick={toggleFs} className="p-2 rounded-full hover:bg-white/10 text-slate-200" aria-label="Toggle full screen">{isFs?<Minimize size={16}/>:<Maximize size={16}/>}</button>
             </div>
           </div>
