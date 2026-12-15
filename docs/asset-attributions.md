@@ -39,6 +39,9 @@ the git-ignored `.sketchfab-staging/` directory.
 | `plant:forest-tuft` | [UPDATE] Dirt Road Through Forest — Grass_Vegetation_Green tuft (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-tuft.glb` | 159,880 bytes | `8971ff167a51b57f401a70b107029fb9d04a883d8ce7d2d549efa2770a2873b9` |
 | `plant:forest-rock-a` | [UPDATE] Dirt Road Through Forest — Broken_Rocks cluster A (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-rock-a.glb` | 471,468 bytes | `446f11dab4596ffd82571786cf15a2a4933b6ad24949e1339aaa1e11c4085740` |
 | `plant:forest-rock-b` | [UPDATE] Dirt Road Through Forest — Broken_Rocks cluster B (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-rock-b.glb` | 466,056 bytes | `087a6cbda22bf551c3b5ecb78b1bc106bded669d9217e704c1fb055482e8b452` |
+| `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
+| `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
+| `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -62,6 +65,21 @@ and billboard canopies; its conifer clusters were cropped, inspected, and
 ground cover was integrated from it (Forest_Bush, Grass_Vegetation_Green,
 Broken_Rocks clusters above). Canopy/mid layers instead instance the tropical
 mahogany GLB (`plant:forest-mahogany`, decimated from `plant:mahogany`).
+
+**2026-12-15 river-phase evaluation notes:** `WATERFALL MOUNTAIN River`
+(vrcityphoto, `446f36f2…`) — temperate photogrammetry chunks with conifers
+and baked stream; rejected (existing animated Waterfall prop retained and
+reconnected to the east tributary). `Wetland, shoal and river` / `Wetland,
+forest, shoal and river` / walkway variant (Metazeon) — single-texture aerial
+RealityCapture tiles (420–700 m); no separable components; rejected.
+`Cliff & River (HighRes)` (evogeo, 128 MB) — gorge/cliff biome, rejected on
+metadata. `New River Stone Footbridge` (artfletch, `4a739ba8…`) —
+photogrammetry chunks (1.96M tris) fusing bridge with surrounding vegetation;
+deck corridor crops (two attempts) still contain scan foliage masses, so the
+GLB was **not** integrated; the in-scene stone bridge is assembled from
+`plant:forest-rock-a/b` abutments + displaced-rock slabs. The two `.arthur`
+PBR texture models (31.7/31.6 MB) contributed only their texture sets to the
+derived puddle/wet-ground discs above (preview-plane geometry discarded).
 
 **2026-12-15 quality-improvement round (branch `feat/model-quality-improvement`):**
 kapok specGloss→metallic-roughness conversion (washed-white root cause);
