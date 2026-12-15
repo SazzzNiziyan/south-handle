@@ -194,9 +194,9 @@ Blender 5.3.1 audit of integrated GLBs:
 
 ## Follow-ups noted during integration
 
-- A decimated Taj Mahal **low tier** is desirable; the procedural Taj currently serves as the
-  instant lightweight tier in `LODModel`. The glTF-Transform `simplify` step needs its
-  simplifier dependency wired for this version — tracked as a follow-up, not silently dropped.
+- (Superseded by the 2026-12-15 quality audit: distance-based tiers were removed
+  entirely — the Taj GLB renders at every distance, and the procedural Taj renders
+  only on GLB load error. A decimated tier is no longer wanted.)
 - Texture recompression to WebP/KTX2 was not applied (installed glTF-Transform build has no
   sharp-backed image transforms); geometry quantize + Meshopt delivered the main size wins.
 - Additional CC-BY candidates verified downloadable during discovery (for future rounds):

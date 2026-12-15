@@ -29,7 +29,7 @@ for the rebuilt environment. Raw originals/backups are in
 
 No substitute/procedural replacements will be generated. Procedural sphere-based
 fallbacks in `AnimalModels.tsx` are **not** acceptable final models (they remain
-in the shared file, dormant, only as instantive placeholder tier if ever wired).
+in the shared file, dormant; they render only when no GLB is configured).
 
 | Animal | Scientific name | Reason missing / unsuitable | Required quality | Suggested search terms |
 |---|---|---|---|---|
