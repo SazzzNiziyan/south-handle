@@ -92,3 +92,30 @@ disabling 17 subjects reduces steady-state draw calls.
 desert grasses/shrubs subject, textured pink river dolphin — full requirements
 and search terms in `docs/required-3d-assets.md` / `docs/amazon-animal-audit.md`.
 Amazon procedural tiers are handled by the sibling cleanup branch, not here.
+
+## Addendum (2026-12-15): distance-based model switching removed entirely
+
+Follow-up correction to the LOD-distance raises above: the distance-based
+selection system itself is **deleted**, not retuned.
+
+- `LODModel.tsx` rewritten: when a registry asset exists the subject ALWAYS
+  renders its one selected GLB (no camera-distance gate, no hysteresis, no
+  procedural placeholder while loading — Suspense renders nothing until the
+  GLB arrives). Procedural `children` render only when no GLB asset exists,
+  or on GLB load error. Normalization, shadows, unlit→PBR conversion, and
+  GPU disposal unchanged. Preload via `useGLTF.preload` retained.
+- `lodDistance` removed from the registry interface and all 19 entries.
+- Grep classification after removal: `LODModel` name/comments only;
+  `minDistance`/`maxDistance` are OrbitControls camera limits (normal camera
+  behavior, retained); stale LOD comments in registry/Biomes updated;
+  offline `scripts/sketchfab-optimize.mjs` `:low` decimation option remains
+  as pipeline tooling (no runtime asset uses a low tier).
+- Runtime proof (browser): Sahara home (far) already fetches and renders
+  camel/fennec/monitor/date-palm/tamarisk/acacia GLBs; camel close-up shows
+  the identical GLB (same saddle/textures). Amazon home fetches all 9 Amazon
+  GLBs immediately (kapok 343 ms local). Headless rAF measured 165 fps in
+  both Sahara and Amazon (indicative only — headless is uncapped).
+- Performance trade-off (accepted per requirement): hero GLBs (e.g. kapok
+  29.8 MB / 1.62M tris, monitor 9.3 MB / 1.31M tris) now load/render whenever
+  their environment is open, regardless of camera distance. Frustum culling,
+  meshopt compression, and disposal on unmount are unchanged.

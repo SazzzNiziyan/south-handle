@@ -137,8 +137,7 @@ function Picker({ animals, plants, selA, selP, onA, onP, kind }: { animals: Spec
 }
 /* ---- click-to-explore camera (§5): smoothly tween camera + OrbitControls
    target to the selected object; closing the selection tweens back home.
-   The focus distance also puts the subject inside its LOD range, so the
-   detailed GLB swaps in while you inspect it. ---- */
+   (Subjects render the same GLB at every distance — no LOD swapping.) ---- */
 export interface FocusTarget { pos: [number, number, number]; dist: number; epoch: number; cam?: [number, number, number] }
 function FocusRig({ focus, homePos, homeTarget }: { focus: FocusTarget | null; homePos: THREE.Vector3; homeTarget: THREE.Vector3 }) {
   const camera = useThree(s => s.camera);
