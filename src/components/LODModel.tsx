@@ -27,7 +27,8 @@ function normalizeScene(scene: THREE.Object3D, asset: SketchfabAsset) {
   box.getCenter(center);
   // fitMode 'width' for flat assets (giant water lily): scale by footprint
   // diameter instead of height, which is near-zero for a flat pad.
-  const fitH = asset.fitMode === 'width' ? Math.max(size.x, size.z) : size.y;
+  // 'length' = longest horizontal axis (dolphin is Z-long, monitor is X-long)
+  const fitH = asset.fitMode === 'width' ? Math.max(size.x, size.z) : asset.fitMode === 'length' ? Math.max(size.x, size.z) : size.y;
   const h = Math.max(0.001, fitH);
   const s = asset.targetHeight / h;
   scene.scale.setScalar(s);

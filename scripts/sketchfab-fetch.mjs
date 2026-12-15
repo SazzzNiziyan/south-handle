@@ -1,8 +1,10 @@
 /**
- * Official Sketchfab Download API fetch helper.
+ * Official Sketchfab Download API fetch helper (via local ops service).
  *
- * - Reads SKETCHFAB_API_TOKEN / SKETCHFAB_ACCESS_TOKEN from process env or the
- *   git-ignored .env.local. The token is never printed or written anywhere.
+ * - Credential handling lives outside this workspace in the sketchfab-ops
+ *   service (C:\Users\as319\.config\kilo-secure\sketchfab-ops, http://127.0.0.1:8917),
+ *   which holds the token in Windows Credential Manager. This script never
+ *   sees, prints, or writes the credential.
  * - For each UID: verifies model metadata + licence, requests the download
  *   descriptor, and streams the GLB into .sketchfab-staging/ (ignored).
  * - Refuses non-commercial / no-derivatives licences by default.
@@ -13,44 +15,46 @@
  * Output: JSON manifest on stdout (URLs are never printed).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const envPath = join(root, '.env.local');
 const stagingDir = join(root, '.sketchfab-staging');
 mkdirSync(stagingDir, { recursive: true });
 
-function loadLocalEnv() {
-  const out = {};
-  if (!existsSync(envPath)) return out;
-  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (!m) continue;
-    let value = m[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    out[m[1]] = value;
+const SVC = process.env.SOLARIS_SKETCHFAB_SERVICE_URL || 'http://127.0.0.1:8917';
+
+async function fetchCredentialKind() {
+  try {
+    const res = await fetch(`${SVC}/health`);
+    if (!res.ok) return 'service-unavailable';
+    const data = await res.json();
+    return data.credentialKind ?? 'none';
+  } catch {
+    return 'service-unavailable';
   }
-  return out;
 }
 
-const localEnv = loadLocalEnv();
-const apiToken = process.env.SKETCHFAB_API_TOKEN || localEnv.SKETCHFAB_API_TOKEN || '';
-const accessToken = process.env.SKETCHFAB_ACCESS_TOKEN || localEnv.SKETCHFAB_ACCESS_TOKEN || '';
-if (!apiToken && !accessToken) {
-  console.error('No Sketchfab credential found (SKETCHFAB_API_TOKEN / SKETCHFAB_ACCESS_TOKEN).');
+const credentialKind = await fetchCredentialKind();
+if (credentialKind === 'service-unavailable') {
+  console.error('Sketchfab ops service unavailable. Start it with C:\\Users\\as319\\.config\\kilo-secure\\sketchfab-ops\\start-service.ps1');
   process.exit(2);
 }
-const headers = apiToken
-  ? { Authorization: `Token ${apiToken}`, Accept: 'application/json' }
-  : { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' };
+if (credentialKind === 'none') {
+  console.error('No Sketchfab credential configured in the sketchfab-ops service. See C:\\Users\\as319\\.config\\kilo-secure\\sketchfab-ops\\README.md');
+  process.exit(2);
+}
 
 const BLOCKED = [/noncommercial/i, /noderivs/i, /no derivatives/i];
 const isBlocked = (label) => BLOCKED.some(re => re.test(label ?? ''));
 
-async function getJson(path) {
-  const res = await fetch(`https://api.sketchfab.com${path}`, { headers });
+async function svcPost(op, uid) {
+  const res = await fetch(`${SVC}${op}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uid }),
+  });
   const text = await res.text();
   let data = null;
   try { data = JSON.parse(text); } catch { /* ignore */ }
@@ -65,7 +69,7 @@ if (uids.length === 0) {
 
 const manifest = [];
 for (const uid of uids) {
-  const modelRes = await getJson(`/v3/models/${uid}`);
+  const modelRes = await svcPost('/model', uid);
   const m = modelRes.data ?? {};
   const license = m.license?.label ?? null;
   if (modelRes.status !== 200 || !m.uid) {
@@ -80,7 +84,7 @@ for (const uid of uids) {
     manifest.push({ uid, ok: false, stage: 'licence', reason: 'blocked-licence', license, name: m.name });
     continue;
   }
-  const dl = await getJson(`/v3/models/${uid}/download`);
+  const dl = await svcPost('/download', uid);
   const glb = dl.data?.glb;
   if (dl.status !== 200 || !glb?.url) {
     manifest.push({ uid, ok: false, stage: 'download-descriptor', status: dl.status, name: m.name });
@@ -111,4 +115,4 @@ for (const uid of uids) {
     stagedFile: `.sketchfab-staging/${uid}.glb`,
   });
 }
-console.log(JSON.stringify({ credentialKind: apiToken ? 'api-token' : 'access-token', manifest }, null, 2));
+console.log(JSON.stringify({ credentialKind, manifest }, null, 2));

@@ -13,14 +13,14 @@ the git-ignored `.sketchfab-staging/` directory.
 | `monument:humayuns-tomb` | Humayan's Tomb, Delhi, India | bryanwhitney | CC Attribution 4.0 | https://sketchfab.com/3d-models/humayans-tomb-delhi-india-cc265aafe6114c4384d200a773a02dcb | `models/sketchfab/monuments/humayuns-tomb.glb` | 507,876 bytes | `61b710b97cf012ee264331bc2e4958de2509f99a5ab6f3f4453ba4a6b437807a` |
 | `monument:lotus-temple` | Lotus Temple | jvillar | CC Attribution 4.0 | https://sketchfab.com/3d-models/lotus-temple-0a81d18db3c947fbbdc8d60edd1ef323 | `models/sketchfab/monuments/lotus-temple.glb` | 3,404,932 bytes | `49502f8fb3ac857d437aa58e49f86fb23fa8a7979fa41a6e398d9c94e1861cbd` |
 | `monument:red-fort` | Red Fort Glory | kadamom313 | CC Attribution 4.0 | https://sketchfab.com/3d-models/red-fort-glory-dbf7f5dacd28431ab585aede35b4ce3e (user link: https://skfb.ly/pBnSU) | `models/sketchfab/monuments/red-fort.glb` | 10,554,380 bytes | `394f8f28417821497406f4ac6e47aab210addc45da43bac1c0aed38268a1be6c` |
-| `monument:qutub-minar` | Qutubminar | popingo | CC Attribution 4.0 | https://sketchfab.com/3d-models/qutubminar-8777afc0c80549d1abb7c0f28832bb4b | `models/sketchfab/monuments/qutub-minar.glb` | 166,660 bytes | `09669cb2c85d90d8f9c455f89c29e41cba6f6a082e2df3d0d1c44881c9dc5bce` |
+| `monument:qutub-minar` | Qutubminar | popingo | CC Attribution 4.0 | https://sketchfab.com/3d-models/qutubminar-8777afc0c80549d1abb7c0f28832bb4b | `models/sketchfab/monuments/qutub-minar.glb` | 177,676 bytes | `25b9170289b744c05308475ed1e1e4896f3d36f0cd4308e22e81c3f0b4c9cedd` |
 | `animal:fennec` | Fennec Fox | yanix | CC Attribution 4.0 | https://sketchfab.com/3d-models/fennec-fox-32bdd73dbf4949c28e56fe350d036033 | `models/sketchfab/animals/fennec.glb` | 1,070,632 bytes | `380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2` |
 | `animal:capybara` | Capybara | artoire | CC Attribution 4.0 | https://sketchfab.com/3d-models/capybara-56845a31b9ec41f6b4124b9a7ecb64b8 | `models/sketchfab/animals/capybara.glb` | 2,844,772 bytes | `11f52d8c464c8f142aa56e1a797ef202ff1db009ad1866db0d3298281211edc7` |
 | `animal:anteater` | Giant Anteater | gustavo.adam | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-anteater-d14fd22af95348f8b7e2b05dcb67a446 | `models/sketchfab/animals/anteater.glb` | 598,796 bytes | `08f2b4ee97f7c0bd4cc7cf9c832a042abf53fdf92740fdb250542c64d3b9e430` |
 | `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,192 bytes | `3cab5998176769a928af2e9df643748775e63976115fa91e84553bd1b39d2246` |
 | `plant:datepalm` | Realistic HD Date palm (13/78) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-date-palm-1378-f59f6acc24bd42e5a5d59fc0a5ec686b | `models/sketchfab/plants/date-palm.glb` | 6,343,284 bytes | `3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce` |
 | `plant:tamarisk` | Realistic HD French tamarisk (10/20) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-french-tamarisk-1020-3ca081a9654a469f98e497b43d9cf1b9 | `models/sketchfab/plants/tamarisk.glb` | 8,387,532 bytes | `56b6e1894346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3` |
-| `plant:acacia` | Umbrella Thorn Acacia Tree white | nicmitham | CC Attribution 4.0 | https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c | `models/sketchfab/plants/acacia.glb` | 176,624 bytes | `28e1d60ea4e044dbd4cbca723de0587a08244005fb30c11ceef901b428f628c3` |
+| `plant:acacia` | Umbrella Thorn Acacia Tree white | nicmitham | CC Attribution 4.0 | https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c | — **WITHDRAWN 2026-12-15** (flat source geometry; see handover audit below) | — | — |
 | `plant:kapok` | Ceiba Pentandra Tree | Valery.Li | CC Attribution 4.0 | https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a | `models/sketchfab/plants/kapok.glb` | 29,792,032 bytes | `08c389ed747a8b1f13e66039f5e4bd907726e8b8b20b228da2d727f134d0ffd8` |
 | `plant:lily` | giant water lily | Skuft | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec | `models/sketchfab/plants/water-lily.glb` | 955,464 bytes | `f64c8f110db94860568007defdbb46545a0d2f09e3408780281b73bdd6082ecc` |
 
@@ -201,3 +201,39 @@ Blender 5.3.1 audit of integrated GLBs:
   sharp-backed image transforms); geometry quantize + Meshopt delivered the main size wins.
 - Additional CC-BY candidates verified downloadable during discovery (for future rounds):
   Taj Mahal variants by NeyZ / mishrau60 (300–410k faces, heavier than the selected meshick model).
+
+## Handover audit (2026-12-15, independent re-audit)
+
+Later re-audit (Blender 5.3.1 via Blender MCP + Three.js 0.179 headless bounds
+measurement + in-browser screenshots). Supersedes earlier rows where they conflict.
+
+- **Acacia withdrawn:** the nicmitham source is flat ribbon geometry, not a tree.
+  World bounds 1.49 × 0.056 × 0.087 measured identically in Blender (staged original
+  `872772…glb` and repaired export) and in Three.js (`Box3.setFromObject`). The
+  Blender colour repair fixed the white material but the geometry was always flat;
+  height-fit normalization (targetHeight 2.6 ÷ 0.0559 ≈ ×46.5) blew the ribbon up to
+  ≈69 units long in the Sahara. Registry entry removed and the GLB moved to
+  `.sketchfab-staging/blender-work/acacia-broken-flat-backup.glb`; the procedural
+  umbrella acacia renders until a verified replacement is supplied
+  (see `docs/required-3d-assets.md` SAH-VEG-03).
+- **Qutub Minar:** attributions row lags the registry/disk (repaired 177,676-byte
+  vertex-colour file, SHA `25b91702…`, 17,970 tris). Geometry verified sound in
+  Blender (world 0.247 × 0.247 × 1.217). Correct row above.
+- **Red Fort:** the file in `public/models/sketchfab/monuments/red-fort.glb` is the
+  kadamom313 Meshy model (10,554,380 bytes, SHA `394f8f28…`), **not** the
+  theankitempire file (5,196,400-byte grey backup in staging). A correct textured,
+  human-authored replacement is still required — see required-assets inventory.
+- **Jaguar scale root cause:** the GLB is true-scale in metres (world 0.832 × 0.741
+  × 1.327, Blender + Three.js agree), but registry `targetHeight: 1.15` inflates it
+  ×1.55 (→ 2.06 units long). Cross-species proportions are also inconsistent
+  (capybara 1.0 tall, anteater 2.73 long, dolphin 4.67 long via height-fit,
+  fennec 1.0 tall vs camel 1.9). Fix requires a whole-animal proportion table
+  anchored to one real-world scale — see inventory §2.
+- **Kapok textures intact in file** (Blender: 4 meshes, all image-textured, UVs
+  present) but render washed-white in browser — runtime material/lighting
+  investigation required (LODModel material conversion / FilmPass / fog), not an
+  asset replacement.
+- **Blender MCP verified live** on `localhost:9876` (`get_scene_info`,
+  `execute_code`); this add-on build does **not** expose a `get_addon_status`
+  command. All inspections ran on copies; the live Blender scene was restored
+  after each probe.
