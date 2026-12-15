@@ -5,6 +5,9 @@ node_modules
 .env.local
 .env.*.local
 *.local.env
+dist/
+dist\index.html
+music/
 
 # Local Sketchfab download staging (only optimized, attributed GLBs are committed)
 .sketchfab-staging/

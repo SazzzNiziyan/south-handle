@@ -213,25 +213,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 2,715,960 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animations preserved) to 598,796 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Creator notes it is a stylized-but-detailed representation, ',
   },
   {
-    key: 'animal:dolphin',
-    uid: 'eb60f5a0288241e0acc8f83bed37d1e8',
-    title: 'Amazon River Dolphin',
-    creator: 'ShinGoji729',
-    sourceUrl: 'https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/animals/dolphin.glb',
-    sha256: '3cab5998176769a928af2e9df643748775e63976115fa91e84553bd1b39d2246',
-    sizeBytes: 148192,
-    faceCount: 30114,
-    // SCALE FIX (2026-12-15): height-fit made it 4.67 units long; length-fit
-    // targets real boto length 2.3 m × 0.823 ≈ 1.9 (height then ≈0.45).
-    targetHeight: 1.9,
-    fitMode: 'length',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,278,248 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 148,192 bytes. Vertex-coloured source (no image textures).',
-  },
-  {
     key: 'plant:datepalm',
     uid: 'f59f6acc24bd42e5a5d59fc0a5ec686b',
     title: 'Realistic HD Date palm (13/78)',
@@ -286,17 +267,70 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 2.6,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
   },
-  // plant:kapok / plant:lily / plant:mahogany REMOVED from the runtime
-  // registry (2026-12-15 Amazon cleanup): the Amazon environment that
-  // consumed them is unmounted. GLBs are ARCHIVED (not deleted) at
-  // .sketchfab-staging/archive-amazon-2026-12-15/plants/ with attribution
-  // rows retained in docs/asset-attributions.md. Re-register here when the
-  // rebuilt forest environment is integrated. UIDs were:
-  // kapok 9142b8f06e384f1c9554c9b10da79d2a (Valery.Li, CC-BY),
-  // lily 41bbdb58497247db951463864a21fdec (Skuft, CC-BY),
-  // mahogany 49c224f1a46f46b48462b5c0c13022df (Maskable, CC-BY).
-  // Amazon ANIMAL entries (animal:*) are intentionally preserved below.
-
+  {
+    key: 'plant:kapok',
+    uid: '9142b8f06e384f1c9554c9b10da79d2a',
+    title: 'Ceiba Pentandra Tree',
+    creator: 'Valery.Li',
+    sourceUrl: 'https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/kapok.glb',
+    // MATERIAL FIX (2026-12-15 quality improvement): source materials use
+    // KHR_materials_pbrSpecularGlossiness, which three.js GLTFLoader does
+    // not implement ("Unknown extension" warning) → all 9 diffuse textures
+    // were dropped and the tree rendered washed-white. Converted in place
+    // (@gltf-transform): diffuse→baseColor(+texture), roughness =
+    // 1−glossiness, metallic 0; triangles preserved. Pre-conversion backup:
+    // .sketchfab-staging/blender-work/kapok-pre-conversion-backup.glb.
+    sha256: 'd7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49',
+    sizeBytes: 33023812,
+    faceCount: 1622318,
+    targetHeight: 9.0,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. SpecGloss→metallic-roughness conversion 2026-12-15 (see sha comment) → 33,023,812 bytes. Large hero asset (1.62M tris); texture recompression (WebP/KTX2) remains a follow-up.',
+  },
+  {
+    key: 'plant:lily',
+    uid: '41bbdb58497247db951463864a21fdec',
+    title: 'giant water lily',
+    creator: 'Skuft',
+    sourceUrl: 'https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/water-lily.glb',
+    // TEXTURE REPAIR (2026-12-15 quality improvement): geometry kept; the
+    // source had NO image textures (two flat-colour materials) and rendered
+    // as a neon-green disc. Blender repair: generated 1024² radial-vein
+    // pad texture, world-XY planar UVs per shell, single pad material
+    // (roughness 0.5); decimated 183,069→91,515 tris. Raw backup:
+    // .sketchfab-staging/blender-work/water-lily-raw-backup.glb.
+    sha256: 'eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7',
+    sizeBytes: 2262580,
+    faceCount: 91515,
+    targetHeight: 1.7,
+    fitMode: 'width',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); flat-colour materials (Standard38A500/StandardA8A600). Blender texture repair + decimation 2026-12-15 (see sha comment) → 2,262,580 bytes.',
+  },
+  {
+    // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
+    // (AMZ-TREE-07). Blender-verified textured multi-part tree.
+    key: 'plant:mahogany',
+    uid: '49c224f1a46f46b48462b5c0c13022df',
+    title: 'Mahogany tree model',
+    creator: 'Maskable',
+    sourceUrl: 'https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/mahogany.glb',
+    sha256: 'b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161',
+    sizeBytes: 6162648,
+    faceCount: 356736,
+    targetHeight: 6.0,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,474,472 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 6,162,648 bytes. Blender-verified: 9 textured meshes (bark/leaf/stem materials, UVs), world 0.67 x 0.83 x 0.68.',
+  },
   {
     // NEW (2026-12-15): toucan candidate (AMZ-ANI-07 substitute verified by
     // download + Blender dims/textures; visual check in browser pending —
@@ -327,6 +361,8 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
   // materials don't map through three.js GLTFLoader) and mis-frames in the
   // explorer. File removed from public/; macaw slot back to awaiting-user
   // (AMZ-ANI-08). Wattinstitution macaw also rejected (taxidermy mount).
+  // SUPERSEDED (2026-12-15 quality improvement): rt699448 macaw integrated
+  // below (entry animal:macaw at end of registry).
   {
     // NEW (2026-12-15): caiman slot (AMZ-ANI-12) — CC0 black caiman
     // photogrammetry (Amazonian apex species; acceptable substitute for
@@ -369,6 +405,197 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 1.35,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 42,797,688 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 9,277,740 bytes. Blender-verified textured (body/eye/teeth/tongue meshes); world length 281.7 units (X-long) → length-fit.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-05): South American tapir.
+    // First candidate paigewbreault 5ac8b025… REJECTED in Blender: a chrome
+    // tapir SKULL (13 chunks, no UVs/textures), not an animal. This
+    // edison_garcia whole-animal sculpt is the correct subject but shipped
+    // untextured flat grey (no images, no vertex colours, glossy clay
+    // material) — repaired in Blender (see modifications). Subspecies
+    // T. t. colombianus of the slot species Tapirus terrestris.
+    key: 'animal:tapir',
+    uid: '0042bc0f94bc4c7c86ff3e1435d842a8',
+    title: 'tapirus terrestris colombianus',
+    creator: 'edison_garcia',
+    sourceUrl: 'https://sketchfab.com/3d-models/tapirus-terrestris-colombianus-0042bc0f94bc4c7c86ff3e1435d842a8',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/tapir.glb',
+    sha256: 'd6633523ed40e1d7701a1f9f17030569825e0a13b0cfb9ee6c1f981fee0e115e',
+    sizeBytes: 6066332,
+    faceCount: 172478,
+    // Model height:length = 0.596:1.16 (Blender). Height-fit 0.74 =
+    // real shoulder ~0.9 m × 0.823 → length ≈1.9 m real. ✓
+    targetHeight: 0.74,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 9,781,456 bytes). BLENDER REPAIR: source had no textures/vertex colours (flat 0.764-grey glossy clay) — painted procedural 2048² hide texture (dark brown-grey mottled, roughness 0.82, metallic 0) onto its UVMap and gave the separate eye meshes a near-black glossy material; visually verified in Blender (proboscis/ears/legs correct). Re-exported, then @gltf-transform prune/dedup/flatten/join/quantize + meshoptimizer simplify (345,000→172,478 tris) + Meshopt. The painted texture exported brighter than its Blender viewport look (rendered beige in the immersive explorer) — darkened with baseColorFactor [0.22,0.20,0.19] multiplier (in-app verified). Raw backup: .sketchfab-staging/blender-work/tapir2-raw-backup.glb.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-09): green anaconda,
+    // coiled pose, fully textured (Blender-verified). Correct species
+    // Eunectes murinus; earlier cenkerturhan1 candidate (9c053929…) stays
+    // deferred (reticulated pattern, ~178 MB).
+    key: 'animal:anaconda',
+    uid: '5aea350d7129492b8ee0f502dbcaab0b',
+    title: 'Sucuri-verde (Eunectes murinus)',
+    creator: 'Do_real_ao_digital',
+    sourceUrl: 'https://sketchfab.com/3d-models/sucuri-verde-eunectes-murinus-5aea350d7129492b8ee0f502dbcaab0b',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/anaconda.glb',
+    sha256: 'e937c370169d04adcb26a21323c3386e3e90696607c1a448a4812dfa63fcfd82',
+    sizeBytes: 2398956,
+    faceCount: 40674,
+    // Coiled: fit by footprint diameter (source 0.147). 0.95 ≈ coiled
+    // footprint ~1.15 m real × 0.823; uncoiled body would be ~4 m.
+    targetHeight: 0.95,
+    fitMode: 'width',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 4,463,436 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 2,398,956 bytes. Blender-verified: single textured mesh (4×1024² images, 5 UV sets), coiled pose.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-10): poison dart frog.
+    // Strawberry poison-dart frog (Oophaga pumilio 'blue jeans' morph) —
+    // family Dendrobatidae matches the slot. 14 chunk meshes joined and
+    // decimated in Blender (meshoptimizer simplify was a no-op on the
+    // non-indexed chunk soup: 456,638 tris remained).
+    key: 'animal:frog',
+    uid: '97142ccef8c74650b34e0547b2812c2b',
+    title: 'POISON DART FROG',
+    creator: '2be3d',
+    sourceUrl: 'https://sketchfab.com/3d-models/poison-dart-frog-97142ccef8c74650b34e0547b2812c2b',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/frog.glb',
+    sha256: 'e33a3a848003ea622417f97265798e5fdf1f1439d416f86499f3c2ad1e037e61',
+    sizeBytes: 2839212,
+    faceCount: 136992,
+    // True scale: real height ~0.035 m × 0.823 ≈ 0.03 (length then ~0.06).
+    targetHeight: 0.03,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 35,277,536 bytes). Blender: joined 14 chunk meshes (single lambert material, 1024² texture), Decimate collapse ratio 0.30 (456,640→136,992 tris; visual check vs raw passed), re-exported; then @gltf-transform prune/dedup/flatten/join/quantize/Meshopt to 2,839,212 bytes. Raw backup: .sketchfab-staging/blender-work/frog-raw-backup.glb.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, AMZ-ANI-08): scarlet macaw in
+    // flight (supersedes the rejected fudailshajahan/wattinstitution
+    // candidates noted above). Blender-verified realistic feathered bird;
+    // flying pose matches the subject's airborne spot.
+    key: 'animal:macaw',
+    uid: '3f6fce2f0b7748688dbb9947f26c42de',
+    title: 'High Poly Macaw Flying 3D Model Free',
+    creator: 'rt699448',
+    sourceUrl: 'https://sketchfab.com/3d-models/high-poly-macaw-flying-3d-model-free-3f6fce2f0b7748688dbb9947f26c42de',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/macaw.glb',
+    sha256: '0d778b7bf7a47e42c7f09152e30c613cbcd2cf219443a986928330d25967efca',
+    sizeBytes: 5645756,
+    faceCount: 311554,
+    // Flying: longest horizontal axis is wingspan/body axis (~1.9 source
+    // units). 0.70 ≈ real wingspan ~0.85 m × 0.823.
+    targetHeight: 0.7,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 56,140,096 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.35, error 0.005: 890,185→311,554 tris + Meshopt) to 5,645,756 bytes. Blender-verified textured (4×1024² images, 5 UV sets), wings-spread flight pose.',
+  },
+  {
+    // NEW (2026-12-15 quality improvement, SAH-ANI-06): desert scorpion.
+    // Farkas-style articulated build (separate claw/tail/armor meshes),
+    // textured; Blender-verified dark scorpion with raised stinger.
+    key: 'animal:scorpion',
+    uid: '32836c44c370455da53d489d55a508ea',
+    title: 'Scorpion',
+    creator: 'gozdemrl',
+    sourceUrl: 'https://sketchfab.com/3d-models/scorpion-32836c44c370455da53d489d55a508ea',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/scorpion.glb',
+    sha256: '68198ba663aaad4ffd1ffa815ff58f30c97e87788d948152ecc7801d916fe258',
+    sizeBytes: 15181120,
+    faceCount: 196928,
+    // True scale: body+tail ≈0.10 m real; length-fit 0.08 ≈ 0.10 × 0.823.
+    targetHeight: 0.08,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
+  },
+  {
+    // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
+    // Puddled Ground PBR material from .arthur's texture model (its preview
+    // planes are 129k-tri subdivisions — only the PBR texture set is used).
+    // Textures downscaled 1024→512. Placed as instanced forest-floor puddles.
+    key: 'plant:puddle-a',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc A, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-a.glb',
+    sha256: '5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f',
+    sizeBytes: 1344604,
+    faceCount: 28,
+    // Flat disc: targetHeight is used as footprint diameter by the
+    // instance layer's flat-asset fit (2 × authored radius 1.3).
+    targetHeight: 2.6,
+    modifications: 'Derived disc (r=1.3) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,604 bytes.',
+  },
+  {
+    key: 'plant:puddle-b',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc B, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-b.glb',
+    sha256: '0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284',
+    sizeBytes: 1344780,
+    faceCount: 28,
+    targetHeight: 4.0,
+    modifications: 'Derived irregular disc (r=2.0) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,780 bytes.',
+  },
+  {
+    key: 'plant:wet-ground',
+    uid: 'b17c3653480542a587121ebf04229697',
+    title: 'Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/wet-ground.glb',
+    sha256: '814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92',
+    sizeBytes: 1408976,
+    faceCount: 28,
+    targetHeight: 3.8,
+    modifications: 'Derived irregular disc (r=1.9) with wet-leaves PBR material from GLB 31,640,192 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,408,976 bytes.',
+  },
+  {
+    // SOLE FOREST FOUNDATION (2026-12-15 final Amazon decision): the whole
+    // user-approved Dirt Road model, scaled 0.35 in Blender (trees ~9-12 m
+    // at scene scale), centre-levelled, with the existing river channel
+    // (main + west tributary + pools) carved into its Terrain_Far mesh and
+    // textures capped at 1024. Replaces the procedural AmazonTerrain and
+    // the previous extracted-instance forest layers (superseded). One GLB
+    // at every distance; no LOD switching.
+    key: 'plant:forest-model',
+    uid: 'c4676cdf7715484382400ff63faffd45',
+    title: '[UPDATE] Dirt Road Through Forest (integrated Amazon foundation)',
+    creator: '99.Miles',
+    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/forest-model.glb',
+    sha256: 'c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943',
+    sizeBytes: 17823496,
+    faceCount: 287688,
+    targetHeight: 10,
+    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding. REMOVED per user direction (2026-12-15): BLEND decal/leaf sheet meshes Puddle_Streaks, Dirt_Road (overlay), Rock_Decal, Dirt_Road_Trails, Road_Edge_Gravel_Dusty (translucent decal sheets; opaque Dirt_Road_Bare road bed retained). Fallen_Generic_Leaves + Fallen_Maple_Leaves meshes RETAINED per user direction (leaves stay). Aerial_Grass green plane mesh removed per user direction (2026-12-15 consolidated task). Re-optimized: 287,688 tris, 17,823,496 bytes.',
   },
 ];
 
