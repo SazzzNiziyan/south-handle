@@ -5,7 +5,7 @@ import { FILM_PRESETS } from './presets';
 /* Module-level store with localStorage persistence. Every canvas and the
    panel read the same object; updates emit synchronously so sliders are
    live with no reload. */
-const SETTINGS_KEY = 'solaris-film-settings-v2';
+const SETTINGS_KEY = 'solaris-film-settings-v3';
 const CUSTOM_KEY = 'solaris-film-custom-preset';
 const LEGACY_KEY = 'solaris-film';
 type Listener = () => void;
@@ -46,12 +46,56 @@ function loadCustom(): FilmSettings | null {
 let current: FilmSettings = loadInitial();
 let customPreset: FilmSettings | null = loadCustom();
 
+/* ---- preview (draft) layer for slider drags ----
+   During a drag, values live in `preview` (mutated in place, zero React
+   re-renders, zero storage writes) and FilmPass reads getFilmSettings()
+   each frame, so the shader tracks the thumb 1:1. On release the draft is
+   committed through the normal path and persisted (debounced). */
+let preview: FilmSettings | null = null;
+let previewRaf = 0;
+let persistTimer = 0;
+
 function persist() {
+  if (persistTimer) window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(() => {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(current)); } catch { /* ignore */ }
+  }, 200);
+}
+function persistNow() {
+  if (persistTimer) { window.clearTimeout(persistTimer); persistTimer = 0; }
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(current)); } catch { /* ignore */ }
 }
 function emit() { listeners.forEach(l => l()); }
 
-export function getFilmSettings(): FilmSettings { return current; }
+export function getFilmSettings(): FilmSettings { return preview ?? current; }
+export function getCommittedSettings(): FilmSettings { return current; }
+export function beginPreview() {
+  if (!preview) preview = cloneSettings(current);
+}
+export function previewEffect<K extends EffectKey>(key: K, patch: Partial<FilmSettings[K]>) {
+  beginPreview();
+  preview = { ...preview!, [key]: { ...preview![key], ...patch } };
+  if (previewRaf) cancelAnimationFrame(previewRaf);
+  previewRaf = requestAnimationFrame(() => { previewRaf = 0; emit(); });
+}
+export function previewFilm(patch: Partial<FilmSettings>) {
+  beginPreview();
+  preview = { ...preview!, ...patch };
+  if (previewRaf) cancelAnimationFrame(previewRaf);
+  previewRaf = requestAnimationFrame(() => { previewRaf = 0; emit(); });
+}
+export function commitPreview() {
+  if (!preview) return;
+  if (previewRaf) { cancelAnimationFrame(previewRaf); previewRaf = 0; }
+  current = preview;
+  preview = null;
+  persistNow();
+  emit();
+}
+export function cancelPreviewIfIdle() {
+  // safety: drop a stale draft (e.g. pointer released outside the panel)
+  if (preview && !previewRaf) preview = null;
+}
 export function hasCustomPreset(): boolean { return customPreset !== null; }
 export function subscribeFilmSettings(l: Listener): () => void {
   listeners.add(l);
@@ -62,25 +106,28 @@ export function useFilmSettings(): FilmSettings {
   useEffect(() => subscribeFilmSettings(() => force(n => n + 1)), []);
   return current;
 }
-export function setFilmSettings(next: FilmSettings) { current = next; persist(); emit(); }
+export function setFilmSettings(next: FilmSettings) { preview = null; current = next; persistNow(); emit(); }
 export function updateFilmSettings(patch: Partial<FilmSettings>) {
+  preview = null;
   current = { ...current, ...patch }; persist(); emit();
 }
 export function updateEffect<K extends EffectKey>(key: K, patch: Partial<FilmSettings[K]>) {
+  preview = null;
   current = { ...current, [key]: { ...current[key], ...patch } }; persist(); emit();
 }
 export function resetEffect(key: EffectKey) {
   updateEffect(key, cloneSettings(DEFAULT_FILM_SETTINGS)[key] as never);
 }
 export function resetAllFilm() {
-  current = cloneSettings(DEFAULT_FILM_SETTINGS); persist(); emit();
+  preview = null;
+  current = cloneSettings(DEFAULT_FILM_SETTINGS); persistNow(); emit();
 }
 export function applyPreset(id: string) {
   const p = FILM_PRESETS.find(x => x.id === id);
-  if (p) { current = cloneSettings(p.settings); persist(); emit(); }
+  if (p) { preview = null; current = cloneSettings(p.settings); persistNow(); emit(); }
 }
 export function applyCustomPreset() {
-  if (customPreset) { current = cloneSettings(customPreset); persist(); emit(); }
+  if (customPreset) { preview = null; current = cloneSettings(customPreset); persistNow(); emit(); }
 }
 export function saveCustomPreset() {
   customPreset = cloneSettings(current);

@@ -1,23 +1,37 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Clapperboard, ChevronDown, RotateCcw, Save, FolderOpen, X } from 'lucide-react';
-import { useFilmSettings, updateEffect, updateFilmSettings, resetEffect, resetAllFilm, applyPreset, saveCustomPreset, applyCustomPreset, hasCustomPreset } from './store';
+import { useFilmSettings, updateEffect, updateFilmSettings, resetEffect, resetAllFilm, applyPreset, saveCustomPreset, applyCustomPreset, hasCustomPreset, previewEffect, previewFilm, commitPreview } from './store';
 import { FILM_PRESETS } from './presets';
 import type { EffectKey } from './settings';
 
 /* Cinematic Film Effects panel — every control writes straight into the
    film store, which FilmPass reads each frame. No decorative controls. */
 
-function SliderRow({ label, value, onChange, disabled }: { label: string; value: number; onChange: (v: number) => void; disabled?: boolean }) {
+/* Slider with a transient drag draft: thumb + number track the pointer
+   instantly (local state only), the shader follows via the store preview
+   layer (rAF-throttled, no panel re-render per event), and the value is
+   committed + persisted on release. Rows are memoised so one drag never
+   re-renders sibling sections. */
+const SliderRow = React.memo(function SliderRow({ label, value, onPreview, onCommit, disabled }: {
+  label: string; value: number; onPreview: (v: number) => void; onCommit: (v: number) => void; disabled?: boolean;
+}) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const shown = drag ?? value;
   return (
     <label className={`flex items-center gap-2 ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
       <span className="text-[11px] text-slate-300 w-[104px] shrink-0">{label}</span>
-      <input type="range" min={0} max={100} step={1} value={Math.round(value)} aria-label={label}
-        onChange={e => onChange(parseFloat(e.target.value))} className="flex-1 min-w-0" />
-      <span className="text-[11px] text-amber-100 w-9 text-right tabular-nums">{Math.round(value)}%</span>
+      <input type="range" min={0} max={100} step={1} value={Math.round(shown)} aria-label={label}
+        onPointerDown={() => setDrag(Math.round(value))}
+        onInput={e => { const v = parseFloat((e.target as HTMLInputElement).value); setDrag(v); onPreview(v); }}
+        onChange={e => { const v = parseFloat(e.target.value); setDrag(v); onPreview(v); }}
+        onPointerUp={e => { const v = parseFloat((e.target as HTMLInputElement).value); setDrag(null); onCommit(v); }}
+        onBlur={() => { if (drag !== null) { setDrag(null); commitPreview(); } }}
+        className="flex-1 min-w-0" />
+      <span className="text-[11px] text-amber-100 w-9 text-right tabular-nums">{Math.round(shown)}%</span>
     </label>
   );
-}
+});
 function ColorRow({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   return (
     <div className={`flex items-center gap-2 ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
@@ -102,8 +116,14 @@ export default function FilmPanel() {
               </div>
               <Toggle on={s.master} label="Master film effects" onToggle={() => updateFilmSettings({ master: !s.master })} />
             </div>
-            <div className={`mt-2.5 ${s.master ? '' : 'opacity-45 pointer-events-none'}`}>
-              <SliderRow label="Global intensity" value={s.global} onChange={v => updateFilmSettings({ global: v })} />
+            <div className={`mt-2.5 space-y-1.5 ${s.master ? '' : 'opacity-45 pointer-events-none'}`}>
+              <SliderRow label="Global intensity" value={s.global}
+                onPreview={v => previewFilm({ global: v })}
+                onCommit={v => { previewFilm({ global: v }); commitPreview(); }} />
+              <SliderRow label="Global density" value={s.globalDensity}
+                onPreview={v => previewFilm({ globalDensity: v })}
+                onCommit={v => { previewFilm({ globalDensity: v }); commitPreview(); }} />
+              <p className="text-[10px] text-slate-500 leading-relaxed">Global density multiplies Grain / Haze / Fog density only — 40% = 1.00× (individual densities render as-is), 100% = 2.50×.</p>
             </div>
 
             <div className="mt-3">
@@ -125,33 +145,33 @@ export default function FilmPanel() {
 
             <div className={`mt-4 space-y-2 ${s.master ? '' : 'opacity-45 pointer-events-none'}`}>
               <Section title="Film grain" effectKey="grain" on={s.grain.on} defaultOpen>
-                <SliderRow label="Density" value={s.grain.density} onChange={v => updateEffect('grain', { density: v })} />
-                <SliderRow label="Size" value={s.grain.size} onChange={v => updateEffect('grain', { size: v })} />
-                <SliderRow label="Speed" value={s.grain.speed} onChange={v => updateEffect('grain', { speed: v })} />
-                <SliderRow label="Intensity" value={s.grain.intensity} onChange={v => updateEffect('grain', { intensity: v })} />
+                <SliderRow label="Density" value={s.grain.density} onPreview={v => previewEffect('grain', { density: v })} onCommit={v => { previewEffect('grain', { density: v }); commitPreview(); }} />
+                <SliderRow label="Size" value={s.grain.size} onPreview={v => previewEffect('grain', { size: v })} onCommit={v => { previewEffect('grain', { size: v }); commitPreview(); }} />
+                <SliderRow label="Speed" value={s.grain.speed} onPreview={v => previewEffect('grain', { speed: v })} onCommit={v => { previewEffect('grain', { speed: v }); commitPreview(); }} />
+                <SliderRow label="Intensity" value={s.grain.intensity} onPreview={v => previewEffect('grain', { intensity: v })} onCommit={v => { previewEffect('grain', { intensity: v }); commitPreview(); }} />
               </Section>
               <Section title="Haze" effectKey="haze" on={s.haze.on}>
-                <SliderRow label="Density" value={s.haze.density} onChange={v => updateEffect('haze', { density: v })} />
-                <SliderRow label="Intensity" value={s.haze.intensity} onChange={v => updateEffect('haze', { intensity: v })} />
-                <SliderRow label="Depth" value={s.haze.depth} onChange={v => updateEffect('haze', { depth: v })} />
+                <SliderRow label="Density" value={s.haze.density} onPreview={v => previewEffect('haze', { density: v })} onCommit={v => { previewEffect('haze', { density: v }); commitPreview(); }} />
+                <SliderRow label="Intensity" value={s.haze.intensity} onPreview={v => previewEffect('haze', { intensity: v })} onCommit={v => { previewEffect('haze', { intensity: v }); commitPreview(); }} />
+                <SliderRow label="Depth" value={s.haze.depth} onPreview={v => previewEffect('haze', { depth: v })} onCommit={v => { previewEffect('haze', { depth: v }); commitPreview(); }} />
                 <ColorRow label="Color" value={s.haze.color} onChange={v => updateEffect('haze', { color: v })} />
               </Section>
               <Section title="Fog" effectKey="fog" on={s.fog.on}>
-                <SliderRow label="Density" value={s.fog.density} onChange={v => updateEffect('fog', { density: v })} />
-                <SliderRow label="Intensity" value={s.fog.intensity} onChange={v => updateEffect('fog', { intensity: v })} />
-                <SliderRow label="Height" value={s.fog.height} onChange={v => updateEffect('fog', { height: v })} />
-                <SliderRow label="Distance" value={s.fog.distance} onChange={v => updateEffect('fog', { distance: v })} />
+                <SliderRow label="Density" value={s.fog.density} onPreview={v => previewEffect('fog', { density: v })} onCommit={v => { previewEffect('fog', { density: v }); commitPreview(); }} />
+                <SliderRow label="Intensity" value={s.fog.intensity} onPreview={v => previewEffect('fog', { intensity: v })} onCommit={v => { previewEffect('fog', { intensity: v }); commitPreview(); }} />
+                <SliderRow label="Height" value={s.fog.height} onPreview={v => previewEffect('fog', { height: v })} onCommit={v => { previewEffect('fog', { height: v }); commitPreview(); }} />
+                <SliderRow label="Distance" value={s.fog.distance} onPreview={v => previewEffect('fog', { distance: v })} onCommit={v => { previewEffect('fog', { distance: v }); commitPreview(); }} />
                 <ColorRow label="Color" value={s.fog.color} onChange={v => updateEffect('fog', { color: v })} />
               </Section>
               <Section title="Halation" effectKey="halation" on={s.halation.on}>
-                <SliderRow label="Intensity" value={s.halation.intensity} onChange={v => updateEffect('halation', { intensity: v })} />
-                <SliderRow label="Radius" value={s.halation.radius} onChange={v => updateEffect('halation', { radius: v })} />
-                <SliderRow label="Threshold" value={s.halation.threshold} onChange={v => updateEffect('halation', { threshold: v })} />
+                <SliderRow label="Intensity" value={s.halation.intensity} onPreview={v => previewEffect('halation', { intensity: v })} onCommit={v => { previewEffect('halation', { intensity: v }); commitPreview(); }} />
+                <SliderRow label="Radius" value={s.halation.radius} onPreview={v => previewEffect('halation', { radius: v })} onCommit={v => { previewEffect('halation', { radius: v }); commitPreview(); }} />
+                <SliderRow label="Threshold" value={s.halation.threshold} onPreview={v => previewEffect('halation', { threshold: v })} onCommit={v => { previewEffect('halation', { threshold: v }); commitPreview(); }} />
                 <ColorRow label="Color" value={s.halation.color} onChange={v => updateEffect('halation', { color: v })} />
               </Section>
               <Section title="Lens distortion" effectKey="distortion" on={s.distortion.on}>
-                <SliderRow label="Amount" value={s.distortion.amount} onChange={v => updateEffect('distortion', { amount: v })} />
-                <SliderRow label="Chromatic aberration" value={s.distortion.chromatic} onChange={v => updateEffect('distortion', { chromatic: v })} />
+                <SliderRow label="Amount" value={s.distortion.amount} onPreview={v => previewEffect('distortion', { amount: v })} onCommit={v => { previewEffect('distortion', { amount: v }); commitPreview(); }} />
+                <SliderRow label="Chromatic aberration" value={s.distortion.chromatic} onPreview={v => previewEffect('distortion', { chromatic: v })} onCommit={v => { previewEffect('distortion', { chromatic: v }); commitPreview(); }} />
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-300 w-[104px] shrink-0">Type</span>
                   <div className="flex gap-1.5">
@@ -165,16 +185,16 @@ export default function FilmPanel() {
                 </div>
               </Section>
               <Section title="Lens flare" effectKey="flare" on={s.flare.on}>
-                <SliderRow label="Intensity" value={s.flare.intensity} onChange={v => updateEffect('flare', { intensity: v })} />
-                <SliderRow label="Threshold" value={s.flare.threshold} onChange={v => updateEffect('flare', { threshold: v })} />
-                <SliderRow label="Size" value={s.flare.size} onChange={v => updateEffect('flare', { size: v })} />
+                <SliderRow label="Intensity" value={s.flare.intensity} onPreview={v => previewEffect('flare', { intensity: v })} onCommit={v => { previewEffect('flare', { intensity: v }); commitPreview(); }} />
+                <SliderRow label="Threshold" value={s.flare.threshold} onPreview={v => previewEffect('flare', { threshold: v })} onCommit={v => { previewEffect('flare', { threshold: v }); commitPreview(); }} />
+                <SliderRow label="Size" value={s.flare.size} onPreview={v => previewEffect('flare', { size: v })} onCommit={v => { previewEffect('flare', { size: v }); commitPreview(); }} />
                 <ColorRow label="Color" value={s.flare.color} onChange={v => updateEffect('flare', { color: v })} />
               </Section>
               <Section title="Vignette" effectKey="vignette" on={s.vignette.on}>
-                <SliderRow label="Intensity" value={s.vignette.intensity} onChange={v => updateEffect('vignette', { intensity: v })} />
-                <SliderRow label="Size" value={s.vignette.size} onChange={v => updateEffect('vignette', { size: v })} />
-                <SliderRow label="Smoothness" value={s.vignette.smoothness} onChange={v => updateEffect('vignette', { smoothness: v })} />
-                <SliderRow label="Roundness" value={s.vignette.roundness} onChange={v => updateEffect('vignette', { roundness: v })} />
+                <SliderRow label="Intensity" value={s.vignette.intensity} onPreview={v => previewEffect('vignette', { intensity: v })} onCommit={v => { previewEffect('vignette', { intensity: v }); commitPreview(); }} />
+                <SliderRow label="Size" value={s.vignette.size} onPreview={v => previewEffect('vignette', { size: v })} onCommit={v => { previewEffect('vignette', { size: v }); commitPreview(); }} />
+                <SliderRow label="Smoothness" value={s.vignette.smoothness} onPreview={v => previewEffect('vignette', { smoothness: v })} onCommit={v => { previewEffect('vignette', { smoothness: v }); commitPreview(); }} />
+                <SliderRow label="Roundness" value={s.vignette.roundness} onPreview={v => previewEffect('vignette', { roundness: v })} onCommit={v => { previewEffect('vignette', { roundness: v }); commitPreview(); }} />
               </Section>
             </div>
             <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Applied by a GPU shader pass in every 3D view. Settings save automatically.</p>

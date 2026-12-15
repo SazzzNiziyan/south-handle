@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getFilmSettings, subscribeFilmSettings } from './store';
 import { blurFrag, brightFrag, compositeFrag, fullscreenVert } from './shaders';
-import type { FilmSettings } from './settings';
+import { effectiveDensity, type FilmSettings } from './settings';
 
 /* One manual post pass per canvas (no @react-three/postprocessing dependency):
    scene → RT(multisampled, HalfFloat) → bright-pass separable blur ×2
@@ -49,9 +49,12 @@ export default function FilmPass() {
   const viewportDpr = useThree(s => s.viewport.dpr);
   const state = useRef<PassState | null>(null);
 
-  /* Fog bridge: capture the scene's original fog once, then scale it from the
-     Haze/Fog controls. Master off (or negligible boost) restores it exactly. */
+  /* Fog bridge: capture the scene's original fog once, then MUTATE one
+     reusable fog instance from the Haze/Fog controls (effective densities,
+     so Global Density applies here too). No per-event allocations; master
+     off (or negligible boost) restores the original fog object exactly. */
   const fogOrig = useRef<{ fog: THREE.Fog | THREE.FogExp2 | null; captured: boolean }>({ fog: null, captured: false });
+  const fogLive = useRef<THREE.Fog | THREE.FogExp2 | null>(null);
   useEffect(() => {
     if (!fogOrig.current.captured) {
       fogOrig.current = { fog: (scene.fog as THREE.Fog | THREE.FogExp2 | null) ?? null, captured: true };
@@ -59,23 +62,37 @@ export default function FilmPass() {
     const apply = () => {
       const s = getFilmSettings();
       const orig = fogOrig.current.fog;
-      if (!s.master || !orig) { if (orig) scene.fog = orig; return; }
-      const boost = (s.haze.on ? n01(s.haze.density) * (0.4 + n01(s.haze.depth)) * 0.9 : 0)
-        + (s.fog.on ? n01(s.fog.density) * (1.1 - n01(s.fog.distance) * 0.85) : 0);
-      if (boost <= 0.001) { scene.fog = orig; return; }
-      const hex = s.fog.on && s.fog.density >= s.haze.density ? s.fog.color : s.haze.color;
+      if (!s.master || !orig) { if (orig) scene.fog = orig; fogLive.current = null; return; }
+      const effHaze = s.haze.on ? effectiveDensity(s, 'haze') : 0;
+      const effFog = s.fog.on ? effectiveDensity(s, 'fog') : 0;
+      const boost = (s.haze.on ? n01(effHaze) * (0.4 + n01(s.haze.depth)) * 0.9 : 0)
+        + (s.fog.on ? n01(effFog) * (1.1 - n01(s.fog.distance) * 0.85) : 0);
+      if (boost <= 0.001) { scene.fog = orig; fogLive.current = null; return; }
+      const hex = effFog >= effHaze ? s.fog.color : s.haze.color;
       if (orig instanceof THREE.FogExp2) {
-        const f = new THREE.FogExp2(new THREE.Color(hex), 0);
+        let f = fogLive.current as THREE.FogExp2 | null;
+        if (!f || !(f instanceof THREE.FogExp2)) { f = new THREE.FogExp2(new THREE.Color(hex), 0); fogLive.current = f; }
+        f.color.set(hex);
         f.density = orig.density * (0.35 + boost * 2.2);
         scene.fog = f;
       } else {
+        let f = fogLive.current as THREE.Fog | null;
+        if (!f || !(f instanceof THREE.Fog)) { f = new THREE.Fog(new THREE.Color(hex), orig.near, orig.far); fogLive.current = f; }
         const range = Math.max(1, orig.far - orig.near);
         const pull = THREE.MathUtils.clamp(boost * 0.55, 0, 0.92);
-        scene.fog = new THREE.Fog(new THREE.Color(hex), orig.near, orig.far - range * pull);
+        f.color.set(hex);
+        f.near = orig.near;
+        f.far = orig.far - range * pull;
+        scene.fog = f;
       }
     };
     apply();
-    return subscribeFilmSettings(apply);
+    let raf = 0;
+    const unsub = subscribeFilmSettings(() => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { raf = 0; apply(); });
+    });
+    return () => { unsub(); if (raf) cancelAnimationFrame(raf); };
   }, [scene]);
 
   const built = useMemo(() => {
@@ -94,7 +111,7 @@ export default function FilmPass() {
     });
     const comp = makeQuad(compositeFrag, {
       tDiffuse: { value: null }, tHalation: { value: null }, tFlareBlur: { value: null },
-      uResolution: { value: new THREE.Vector2(w, h) }, uTime: { value: 0 }, uGlobal: { value: 1 },
+      uResolution: { value: new THREE.Vector2(w, h) }, uTime: { value: 0 }, uExposure: { value: 1 },
       uGrainOn: { value: 0 }, uGrainDensity: { value: 0 }, uGrainSize: { value: 0 }, uGrainSpeed: { value: 0 }, uGrainIntensity: { value: 0 },
       uHazeOn: { value: 0 }, uHazeStrength: { value: 0 }, uHazeColor: { value: new THREE.Color() },
       uFogOn: { value: 0 }, uFogStrength: { value: 0 }, uFogHeight: { value: 0 }, uFogColor: { value: new THREE.Color() },
@@ -112,8 +129,15 @@ export default function FilmPass() {
   useEffect(() => {
     const prevRT = gl.toneMapping;
     const prevOut = gl.outputColorSpace;
+    const prevExposure = gl.toneMappingExposure;
+    let lastMaster: boolean | null = null;
     const syncRenderer = () => {
-      if (getFilmSettings().master) {
+      const master = getFilmSettings().master;
+      // Only touch renderer state when master actually flips — slider drags
+      // must never trigger program recompilation.
+      if (master === lastMaster) return;
+      lastMaster = master;
+      if (master) {
         gl.toneMapping = THREE.NoToneMapping;
         gl.outputColorSpace = THREE.LinearSRGBColorSpace;
       } else {
@@ -121,7 +145,7 @@ export default function FilmPass() {
         gl.outputColorSpace = prevOut;
       }
       // three.js keys programs by toneMapping/outputColorSpace, so existing
-      // materials recompile automatically on the next frame — no manual flag.
+      // materials recompile automatically on the next (master-flip) frame.
     };
     syncRenderer();
     const unsub = subscribeFilmSettings(syncRenderer);
@@ -129,6 +153,7 @@ export default function FilmPass() {
       unsub();
       gl.toneMapping = prevRT;
       gl.outputColorSpace = prevOut;
+      gl.toneMappingExposure = prevExposure;
       const s = state.current;
       if (s) {
         [s.sceneRT, s.blurA, s.blurB].forEach(rt => rt.dispose());
@@ -146,18 +171,20 @@ export default function FilmPass() {
     const u = s.comp.mat.uniforms;
     u.uTime.value = rootState.clock.elapsedTime;
     u.uResolution.value.set(gl.domElement.width, gl.domElement.height);
-    u.uGlobal.value = g;
+    // Exposure is captured from the canvas config (1.04–1.10 per scene) and
+    // applied exactly once in-shader — Global Intensity never dims the scene.
+    u.uExposure.value = (gl as THREE.WebGLRenderer & { toneMappingExposure?: number }).toneMappingExposure ?? 1;
     const gr = settings.grain;
     u.uGrainOn.value = gr.on ? 1 : 0;
-    u.uGrainDensity.value = n01(gr.density); u.uGrainSize.value = n01(gr.size);
+    u.uGrainDensity.value = n01(effectiveDensity(settings, 'grain')); u.uGrainSize.value = n01(gr.size);
     u.uGrainSpeed.value = n01(gr.speed); u.uGrainIntensity.value = n01(gr.intensity) * g;
     const hz = settings.haze;
     u.uHazeOn.value = hz.on ? 1 : 0;
-    u.uHazeStrength.value = (n01(hz.density) * 0.55 + n01(hz.intensity) * 0.7) * (0.35 + n01(hz.depth) * 0.85) * g;
+    u.uHazeStrength.value = (n01(effectiveDensity(settings, 'haze')) * 0.55 + n01(hz.intensity) * 0.7) * (0.35 + n01(hz.depth) * 0.85) * g;
     col3(hz.color, u.uHazeColor.value as THREE.Color);
     const fg = settings.fog;
     u.uFogOn.value = fg.on ? 1 : 0;
-    u.uFogStrength.value = (n01(fg.density) * 0.55 + n01(fg.intensity) * 0.7) * (1.1 - n01(fg.distance) * 0.5) * g;
+    u.uFogStrength.value = (n01(effectiveDensity(settings, 'fog')) * 0.55 + n01(fg.intensity) * 0.7) * (1.1 - n01(fg.distance) * 0.5) * g;
     u.uFogHeight.value = 1 - n01(fg.height);
     col3(fg.color, u.uFogColor.value as THREE.Color);
     const hal = settings.halation;
