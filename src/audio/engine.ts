@@ -1,7 +1,25 @@
-/* SOLARIS procedural audio engine.
-   All sound is synthesized live with WebAudio — no audio files, no licensing issues.
+/* SOLARIS audio engine.
+   Ambience + SFX are synthesized live with WebAudio. The music player plays
+   user-supplied soundtrack MP3s (registry: src/data/musicTracks.ts) through a
+   single HTMLAudioElement on its own gain bus; the legacy synth film score
+   yields the music bus whenever a soundtrack track is active.
    Nothing plays until start() is called from an explicit user gesture. */
-export type Soundscape = 'space' | 'sahara' | 'amazon' | 'city';
+import { DEFAULT_TRACK_ID, MUSIC_TRACKS, nextTrackId, trackById } from '../data/musicTracks';
+
+export type Soundscape = 'space' | 'sahara' | 'city';
+export type RepeatMode = 'off' | 'all' | 'one';
+/** Default crossfade length between soundtrack tracks (seconds). */
+export const CROSSFADE_SEC = 3;
+
+export interface MusicPlaybackState {
+  trackId: string | null;
+  playing: boolean;
+  currentTime: number;
+  duration: number;
+  error: string | null;
+}
+
+const AUDIO_STORE_KEY = 'solaris-audio-v1';
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -25,6 +43,67 @@ class AudioEngine {
   musicOn = true;
   musicVolume = 0.55;
   environment: Soundscape = 'space';
+  /** Independent ambient level (0..1); default ~18% so beds sit under music. */
+  ambientVolume = 0.18;
+  private deckEls: HTMLAudioElement[] = [];
+  private deckGains: GainNode[] = [];
+  private activeDeck = 0;
+  private mp3Gain: GainNode | null = null;
+  private mp3Active = false;
+  private fadeGen = 0;
+  private fadeInFlight = false;
+  private fadeFromTrackId: string | null = null;
+  private fadeArmedFor: string | null = null;
+  repeatMode: RepeatMode = 'all';
+  currentTrackId: string | null = null;
+  musicState: MusicPlaybackState = { trackId: null, playing: false, currentTime: 0, duration: 0, error: null };
+  private musicListeners = new Set<() => void>();
+
+  constructor() { this.loadPersisted(); }
+
+  /* ---- persistence (volumes, mutes, last track — never any credential) ---- */
+  private loadPersisted() {
+    try {
+      const raw = localStorage.getItem(AUDIO_STORE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, unknown>;
+      const num = (k: string, cur: number) => { const v = d[k]; return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : cur; };
+      const bool = (k: string, cur: boolean) => (typeof d[k] === 'boolean' ? d[k] : cur);
+      this.volume = num('volume', this.volume);
+      this.muted = bool('muted', this.muted);
+      this.musicVolume = num('musicVolume', this.musicVolume);
+      this.musicOn = bool('musicOn', this.musicOn);
+      this.ambientVolume = num('ambientVolume', this.ambientVolume);
+      this.ambientOn = bool('ambientOn', this.ambientOn);
+      this.sfxOn = bool('sfxOn', this.sfxOn);
+      if (d.repeatMode === 'off' || d.repeatMode === 'all' || d.repeatMode === 'one') this.repeatMode = d.repeatMode;
+      if (typeof d.currentTrackId === 'string' && trackById(d.currentTrackId)) this.currentTrackId = d.currentTrackId;
+    } catch { /* storage unavailable — defaults apply */ }
+  }
+  private savePersisted() {
+    try {
+      localStorage.setItem(AUDIO_STORE_KEY, JSON.stringify({
+        volume: this.volume, muted: this.muted, musicVolume: this.musicVolume, musicOn: this.musicOn,
+        ambientVolume: this.ambientVolume, ambientOn: this.ambientOn, sfxOn: this.sfxOn,
+        currentTrackId: this.currentTrackId, repeatMode: this.repeatMode,
+      }));
+    } catch { /* ignore */ }
+  }
+
+  /* ---- read accessors for UI seeding ---- */
+  getVolume() { return this.volume; }
+  getMuted() { return this.muted; }
+  getMusicVolume() { return this.musicVolume; }
+  getMusicOn() { return this.musicOn; }
+  getAmbientVolume() { return this.ambientVolume; }
+  getAmbientOn() { return this.ambientOn; }
+  getSfxOn() { return this.sfxOn; }
+  getEnvironment() { return this.environment; }
+  subscribeMusic(fn: () => void): () => void {
+    this.musicListeners.add(fn);
+    return () => { this.musicListeners.delete(fn); };
+  }
+  private emitMusic() { this.musicListeners.forEach((f) => f()); }
 
   get isStarted() { return this.started; }
 
@@ -44,7 +123,7 @@ class AudioEngine {
     const ctx = this.ctx;
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(ctx.destination);
-    this.ambientGain = ctx.createGain(); this.ambientGain.gain.value = this.ambientOn ? 1 : 0; this.ambientGain.connect(this.master);
+    this.ambientGain = ctx.createGain(); this.ambientGain.gain.value = this.ambientOn ? this.ambientVolume : 0; this.ambientGain.connect(this.master);
     this.sfxGain = ctx.createGain(); this.sfxGain.gain.value = this.sfxOn ? 1 : 0; this.sfxGain.connect(this.master);
     /* Independent cinematic music bus — separate gain + lowpass so music
        fades/volume never disturb ambience or SFX, and vice versa. */
@@ -54,32 +133,51 @@ class AudioEngine {
     this.started = true;
     this.startPad();
     this.applyEnvironment(this.environment);
-    if (this.musicOn) this.startMusic();
+    // Opening music: soundtrack MP3 playback owns the music bus from the
+    // first gesture (default Soft Piano, or the persisted last track). The
+    // legacy synth score yields via mp3Active (see startMusic guard).
+    this.ensureMp3();
+    this.loadTrack(this.currentTrackId ?? DEFAULT_TRACK_ID, this.musicOn);
   }
 
-  setVolume(v: number) { this.volume = v; if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.08); }
-  setMuted(m: boolean) { this.muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.08); }
-  setAmbientOn(on: boolean) { this.ambientOn = on; if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.25); }
-  setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); }
+  setVolume(v: number) { this.volume = v; if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.08); this.savePersisted(); }
+  setMuted(m: boolean) { this.muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.08); this.savePersisted(); }
+  setAmbientOn(on: boolean) { this.ambientOn = on; if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(on ? this.ambientVolume : 0, this.ctx.currentTime, 0.25); this.savePersisted(); }
+  setAmbientVolume(v: number) {
+    this.ambientVolume = Math.max(0, Math.min(1, v));
+    if (this.ambientGain && this.ctx && this.ambientOn) this.ambientGain.gain.setTargetAtTime(this.ambientVolume, this.ctx.currentTime, 0.15);
+    this.savePersisted();
+  }
+  setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); this.savePersisted(); }
   setMusicVolume(v: number) {
     this.musicVolume = Math.max(0, Math.min(1, v));
     if (this.musicGain && this.ctx && this.musicOn && !this.muted) this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.6, this.ctx.currentTime, 0.4);
+    this.applyMusicGains();
+    this.savePersisted();
   }
   setMusicOn(on: boolean) {
     this.musicOn = on;
+    this.savePersisted();
     if (!this.ctx || !this.started) return;
-    if (on) { this.startMusic(); }
+    if (on) {
+      this.startMusic(); // no-ops while an MP3 track owns the bus
+      const el = this.activeEl();
+      if (this.mp3Active && el && el.paused && this.currentTrackId) el.play().catch(() => {});
+    }
     else {
       if (this.musicGain) this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.8);
       if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
       const nodes = this.musicNodes; this.musicNodes = [];
       window.setTimeout(() => nodes.forEach(n => { try { n.stop(); } catch {} }), 2600);
+      this.cancelTransition();
+      this.deckEls.forEach((el) => el.pause());
     }
+    this.applyMusicGains();
   }
   /* Gentle emotional swell for discoveries/transitions — raises the music
      filter brightness + level briefly, then settles back. No new voices. */
   musicIntensity() {
-    if (!this.ctx || !this.musicOn || this.muted || !this.musicGain || !this.musicFilter) return;
+    if (!this.ctx || !this.musicOn || this.muted || !this.musicGain || !this.musicFilter || this.mp3Active) return;
     const t = this.ctx.currentTime;
     this.musicFilter.frequency.setTargetAtTime(2100, t, 1.2);
     this.musicGain.gain.setTargetAtTime(Math.min(1, this.musicVolume * 0.85), t, 1.2);
@@ -97,6 +195,7 @@ class AudioEngine {
      stack tracks because startMusic() stops any existing layer first. ---- */
   private startMusic() {
     if (!this.ctx || !this.musicGain || !this.musicFilter) return;
+    if (this.mp3Active) return; // soundtrack MP3 owns the music bus — synth score yields
     const ctx = this.ctx;
     // stop any previous music layer (single-track guarantee)
     if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
@@ -207,31 +306,6 @@ class AudioEngine {
     if (env === 'sahara') {
       mkNoise('bandpass', 380, 0.6, 0.055, 'wind', 0.09, 0.03);       // desert wind
       mkNoise('highpass', 3800, 0.5, 0.006, 'sand');                  // fine sand hiss
-    } else if (env === 'amazon') {
-      mkNoise('lowpass', 700, 0.4, 0.05, 'river', 0.13, 0.015);       // river / rain wash
-      mkNoise('bandpass', 2400, 0.8, 0.012, 'insects', 0.4, 0.007);   // insect shimmer
-      const chirp = () => {
-        if (!this.ctx || this.environment !== 'amazon') return;
-        const t = ctx.currentTime;
-        const o = ctx.createOscillator(); o.type = 'sine';
-        const base = 2200 + Math.random() * 1600;
-        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-        const g = ctx.createGain(); g.gain.value = 0;
-        if (pan) { pan.pan.value = Math.random() * 1.6 - 0.8; o.connect(g); g.connect(pan); pan.connect(this.ambientGain!); }
-        else { o.connect(g); g.connect(this.ambientGain!); }
-        const n = 2 + (Math.random() * 3 | 0);
-        for (let i = 0; i < n; i++) {
-          const st = t + i * 0.16;
-          o.frequency.setValueAtTime(base, st);
-          o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.3), st + 0.08);
-          g.gain.setValueAtTime(0, st);
-          g.gain.linearRampToValueAtTime(0.035, st + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
-        }
-        o.start(t); o.stop(t + n * 0.16 + 0.2);
-      };
-      chirp();
-      this.birdTimer = window.setInterval(() => { if (Math.random() < 0.75) chirp(); }, 3400);
     } else if (env === 'city') {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
@@ -272,5 +346,266 @@ class AudioEngine {
   discovery() { this.tone(880, 880, 0.5, 0.045); this.tone(1318, 1318, 0.7, 0.04, 'sine', 0.14); }
   monument() { [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, f, 0.9, 0.03, 'sine', i * 0.09)); }
   shipWhoosh() { this.zoom(); }
+
+  /* ---- soundtrack MP3 player: TWO decks (elements) alternating through
+     per-deck GainNodes into the shared mp3 bus gain -> master. Crossfades
+     (default 3 s, linear ramps) start the incoming deck at gain 0 — never at
+     full volume. A generation counter makes superseded/cancelled transitions
+     inert; only the active deck drives UI progress. ---- */
+  private ensureMp3() {
+    if (this.deckEls.length || !this.ctx || !this.master) return;
+    this.mp3Gain = this.ctx.createGain();
+    this.mp3Gain.gain.value = 0;
+    this.mp3Gain.connect(this.master);
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio();
+      el.preload = 'auto';
+      const src = this.ctx.createMediaElementSource(el);
+      const g = this.ctx.createGain();
+      g.gain.value = i === 0 ? 1 : 0;
+      src.connect(g);
+      g.connect(this.mp3Gain);
+      this.deckEls.push(el);
+      this.deckGains.push(g);
+      el.addEventListener('timeupdate', () => this.onDeckTime(i));
+      el.addEventListener('loadedmetadata', () => {
+        if (i !== this.activeDeck) return;
+        if (Number.isFinite(el.duration) && el.duration > 0) this.musicState.duration = el.duration;
+        this.emitMusic();
+      });
+      el.addEventListener('play', () => { if (i === this.activeDeck) { this.musicState.playing = true; this.emitMusic(); } });
+      el.addEventListener('pause', () => { if (i === this.activeDeck && !this.fadeInFlight) { this.musicState.playing = false; this.emitMusic(); } });
+      el.addEventListener('ended', () => this.onDeckEnded(i));
+      el.addEventListener('error', () => this.onDeckError(i));
+    }
+  }
+
+  private applyMusicGains() {
+    if (!this.ctx || !this.mp3Gain) return;
+    const target = this.musicOn && this.mp3Active ? this.musicVolume : 0;
+    this.mp3Gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+  }
+
+  private stopSynthScore() {
+    if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+    const nodes = this.musicNodes; this.musicNodes = [];
+    nodes.forEach((n) => { try { n.stop(); } catch {} });
+    if (this.musicGain && this.ctx) this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3);
+  }
+
+  private nextIdByRepeat(): string | null {
+    if (this.repeatMode === 'one') return null;
+    const idx = MUSIC_TRACKS.findIndex((t) => t.id === this.currentTrackId);
+    if (this.repeatMode === 'off' && idx >= MUSIC_TRACKS.length - 1) return null;
+    return nextTrackId(this.currentTrackId, 1);
+  }
+
+  private onDeckTime(i: number) {
+    if (i !== this.activeDeck) return;
+    const el = this.deckEls[i];
+    this.musicState.currentTime = el.currentTime || 0;
+    if (Number.isFinite(el.duration) && el.duration > 0) this.musicState.duration = el.duration;
+    // anticipatory crossfade: arm once when the tail enters the fade window
+    if (!this.fadeInFlight && this.fadeArmedFor !== this.currentTrackId && this.musicOn && this.repeatMode !== 'one'
+      && Number.isFinite(el.duration) && el.duration > CROSSFADE_SEC + 1) {
+      const remaining = el.duration - el.currentTime;
+      if (remaining <= CROSSFADE_SEC) {
+        const nxt = this.nextIdByRepeat();
+        if (nxt) {
+          this.fadeArmedFor = this.currentTrackId;
+          this.crossfadeTo(nxt, Math.max(0.6, Math.min(CROSSFADE_SEC, remaining)));
+        }
+      }
+    }
+    this.emitMusic();
+  }
+
+  private onDeckEnded(i: number) {
+    if (i !== this.activeDeck || this.fadeInFlight) return;
+    this.musicState.playing = false;
+    this.musicState.currentTime = 0;
+    if (this.repeatMode === 'one') { this.emitMusic(); return; } // el.loop handles it
+    const nxt = this.nextIdByRepeat();
+    if (nxt && this.musicOn) { this.loadTrack(nxt, true); return; }
+    this.emitMusic();
+  }
+
+  private onDeckError(i: number) {
+    if (this.fadeInFlight && i === this.activeDeck) {
+      // incoming deck failed mid-crossfade — restore the outgoing track
+      const from = 1 - i;
+      this.abortFade(from, i);
+      this.musicState.error = 'Next track failed to load — continuing current track';
+      this.emitMusic();
+      return;
+    }
+    if (i !== this.activeDeck) return;
+    this.musicState.playing = false;
+    this.musicState.error = 'Audio file could not be loaded';
+    this.emitMusic();
+  }
+
+  private abortFade(from: number, _to: number) {
+    this.fadeGen++;
+    this.fadeInFlight = false;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const inc = this.deckGains[this.activeDeck];
+    const out = this.deckGains[from];
+    inc.gain.cancelScheduledValues(t); inc.gain.setValueAtTime(0, t);
+    out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(1, t);
+    const incEl = this.deckEls[this.activeDeck];
+    incEl.pause(); incEl.removeAttribute('src'); incEl.load();
+    this.activeDeck = from;
+    if (this.fadeFromTrackId) {
+      this.currentTrackId = this.fadeFromTrackId;
+      const outEl = this.deckEls[from];
+      this.musicState = { trackId: this.fadeFromTrackId, playing: !outEl.paused, currentTime: outEl.currentTime || 0, duration: outEl.duration || this.musicState.duration, error: null };
+    }
+    this.fadeArmedFor = null;
+  }
+
+  /** Cancel an in-flight crossfade, restoring the outgoing deck at unity. */
+  private cancelTransition() {
+    if (!this.fadeInFlight) return;
+    const from = 1 - this.activeDeck;
+    this.abortFade(from, this.activeDeck);
+  }
+
+  private crossfadeTo(id: string, durSec: number) {
+    const track = trackById(id);
+    if (!track || !this.started || !this.ctx || !this.deckEls.length) return;
+    if (id === this.currentTrackId && !this.fadeInFlight) return;
+    this.cancelTransition();
+    const from = this.activeDeck;
+    const to = 1 - from;
+    const fromEl = this.deckEls[from];
+    const toEl = this.deckEls[to];
+    const fromGain = this.deckGains[from];
+    const toGain = this.deckGains[to];
+    const gen = ++this.fadeGen;
+    this.fadeInFlight = true;
+    this.fadeFromTrackId = this.currentTrackId;
+    this.fadeArmedFor = id;
+    this.currentTrackId = id;
+    this.mp3Active = true;
+    this.stopSynthScore();
+    toEl.loop = this.repeatMode === 'one';
+    fromEl.loop = false;
+    toEl.src = track.audioPath;
+    toEl.load();
+    toEl.currentTime = 0;
+    const t = this.ctx.currentTime;
+    fromGain.gain.cancelScheduledValues(t);
+    fromGain.gain.setValueAtTime(fromGain.gain.value, t);
+    fromGain.gain.linearRampToValueAtTime(0, t + durSec);
+    toGain.gain.cancelScheduledValues(t);
+    toGain.gain.setValueAtTime(0, t);
+    toGain.gain.linearRampToValueAtTime(1, t + durSec);
+    this.activeDeck = to;
+    this.musicState = { trackId: id, playing: true, currentTime: 0, duration: track.durationSec, error: null };
+    this.applyMusicGains();
+    this.emitMusic();
+    this.savePersisted();
+    toEl.play().catch(() => { if (gen === this.fadeGen && this.fadeInFlight) this.onDeckError(to); });
+    window.setTimeout(() => {
+      if (gen !== this.fadeGen || !this.fadeInFlight) return;
+      fromEl.pause();
+      fromEl.removeAttribute('src');
+      fromEl.load();
+      const now = this.ctx!.currentTime;
+      fromGain.gain.cancelScheduledValues(now); fromGain.gain.setValueAtTime(0, now);
+      toGain.gain.cancelScheduledValues(now); toGain.gain.setValueAtTime(1, now);
+      this.fadeInFlight = false;
+      this.emitMusic();
+    }, Math.round(durSec * 1000) + 80);
+  }
+
+  private loadTrack(id: string, autoplay: boolean) {
+    const track = trackById(id);
+    if (!track) return;
+    this.ensureMp3();
+    if (!this.deckEls.length) return;
+    this.cancelTransition();
+    this.currentTrackId = id;
+    this.mp3Active = true;
+    this.fadeArmedFor = null;
+    this.stopSynthScore();
+    const i = this.activeDeck;
+    const el = this.deckEls[i];
+    el.loop = this.repeatMode === 'one';
+    if (this.ctx) {
+      this.deckGains[i].gain.cancelScheduledValues(this.ctx.currentTime);
+      this.deckGains[i].gain.setValueAtTime(1, this.ctx.currentTime);
+    }
+    this.musicState = { trackId: id, playing: false, currentTime: 0, duration: track.durationSec, error: null };
+    el.src = track.audioPath;
+    el.load();
+    this.applyMusicGains();
+    if (autoplay && this.musicOn) {
+      el.play().catch(() => {
+        this.musicState.error = 'Playback was blocked or the file is missing';
+        this.emitMusic();
+      });
+    }
+    this.emitMusic();
+    this.savePersisted();
+  }
+
+  private activeEl(): HTMLAudioElement | undefined { return this.deckEls[this.activeDeck]; }
+
+  playTrack(id: string) {
+    if (!this.started) return;
+    this.ensureMp3();
+    if (!trackById(id) || !this.deckEls.length) return;
+    if (id === this.currentTrackId) {
+      if (!this.musicOn) { this.setMusicOn(true); return; }
+      this.activeEl()?.play().catch(() => {});
+      return;
+    }
+    const audible = this.fadeInFlight || (this.activeEl() ? !this.activeEl()!.paused : false);
+    if (this.musicOn && audible && this.currentTrackId) this.crossfadeTo(id, CROSSFADE_SEC);
+    else this.loadTrack(id, this.musicOn);
+  }
+
+  togglePlay() {
+    if (!this.started) return;
+    this.ensureMp3();
+    if (!this.deckEls.length || !this.currentTrackId) { this.playTrack(this.currentTrackId ?? DEFAULT_TRACK_ID); return; }
+    if (this.fadeInFlight) this.cancelTransition();
+    if (!this.musicOn) { this.setMusicOn(true); return; }
+    const el = this.activeEl();
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {});
+    else el.pause();
+  }
+
+  playNext(dir: 1 | -1 = 1) {
+    if (!this.started) return;
+    const target = nextTrackId(this.currentTrackId, dir);
+    const audible = this.fadeInFlight || (this.activeEl() ? !this.activeEl()!.paused : false);
+    if (this.musicOn && audible && this.currentTrackId) this.crossfadeTo(target, CROSSFADE_SEC);
+    else this.loadTrack(target, this.musicOn);
+  }
+
+  seekTo(seconds: number) {
+    if (this.fadeInFlight) this.cancelTransition();
+    const el = this.activeEl();
+    if (!el || !Number.isFinite(seconds)) return;
+    const d = el.duration;
+    const t = Number.isFinite(d) && d > 0 ? Math.max(0, Math.min(d, seconds)) : Math.max(0, seconds);
+    el.currentTime = t;
+    this.musicState.currentTime = t;
+    this.emitMusic();
+  }
+
+  setRepeatMode(m: RepeatMode) {
+    this.repeatMode = m;
+    if (this.deckEls.length) {
+      this.deckEls.forEach((el, i) => { el.loop = m === 'one' && i === this.activeDeck; });
+    }
+    this.savePersisted();
+  }
+  getRepeatMode(): RepeatMode { return this.repeatMode; }
 }
 export const audio = new AudioEngine();
