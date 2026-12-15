@@ -76,7 +76,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '268c6de95078c47aec6022d4d956fed9b69ac899f73179c387438106cb01d43a',
     sizeBytes: 1252984,
     faceCount: 23156,
-    lodDistance: 16,
+    lodDistance: 45,
     targetHeight: 1.9,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 1,913,204 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt) to 1,252,984 bytes. Reference model: https://skfb.ly/6TYpC',
   },
@@ -99,26 +99,13 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 0.58,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,198,456 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; skin/animation preserved) to 1,889,608 bytes.',
   },
-  {
-    key: 'monument:humayuns-tomb',
-    uid: 'cc265aafe6114c4384d200a773a02dcb',
-    title: "Humayan's Tomb, Delhi, India",
-    creator: 'bryanwhitney',
-    sourceUrl: 'https://sketchfab.com/3d-models/humayans-tomb-delhi-india-cc265aafe6114c4384d200a773a02dcb',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'india',
-    glbPath: '/models/sketchfab/monuments/humayuns-tomb.glb',
-    // NORMAL FIX (2026-12-15): shared pipeline prune() dropped NORMAL on
-    // this unlit material → black once converted to lit PBR. Re-optimized
-    // without prune/quantize (dedup/flatten/join/Meshopt); normals restored.
-    sha256: '9004e733128bd667d9708f163a577a7a8b85104dd025e9dc81672712c4aa7376',
-    sizeBytes: 525744,
-    faceCount: 39600,
-    lodDistance: 12,
-    targetHeight: 3.2,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,437,568 bytes). Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Re-optimized 2026-12-15 without prune/quantize to 525,744 bytes (prune had dropped NORMAL → black renders).',
-  },
+  // monument:humayuns-tomb WITHDRAWN (quality audit 2026-12-15): source is
+  // a 360 photosphere — single equal-axis sphere mesh (88.66^3, Blender-
+  // verified) with one equirectangular texture, not architectural geometry.
+  // Archived at .sketchfab-staging/archive-amazon-2026-12-15/monuments/.
+  // Procedural fallback would be a labelled reconstruction; subject is
+  // excluded from the India picker until a real model is supplied
+  // (docs/model-quality-audit.md).
   {
     key: 'monument:lotus-temple',
     uid: '0a81d18db3c947fbbdc8d60edd1ef323',
@@ -183,7 +170,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2',
     sizeBytes: 1070632,
     faceCount: 58404,
-    lodDistance: 14,
+    lodDistance: 45,
     // SCALE FIX (2026-12-15): 1.0 tall ≈ 5× real proportion; 0.16 = real 0.20 m × 0.823.
     targetHeight: 0.16,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 3,422,400 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 1,070,632 bytes.',
@@ -268,7 +255,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce',
     sizeBytes: 6343284,
     faceCount: 373607,
-    lodDistance: 20,
+    lodDistance: 45,
     targetHeight: 3.4,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 25,087,776 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 18 textures preserved) to 6,343,284 bytes. Phoenix dactylifera, mature/thriving preset.',
   },
@@ -285,7 +272,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '56b6e1894346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3',
     sizeBytes: 8387532,
     faceCount: 209398,
-    lodDistance: 18,
+    lodDistance: 45,
     targetHeight: 2.2,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 23,334,876 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 16 textures preserved) to 8,387,532 bytes. Tamarix gallica, old/small-tree preset (genus Tamarix matches the Sahara tamarisk).',
   },
@@ -309,7 +296,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a',
     sizeBytes: 7583416,
     faceCount: 8123,
-    lodDistance: 18,
+    lodDistance: 45,
     targetHeight: 2.6,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
   },
@@ -438,7 +425,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'd99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c',
     sizeBytes: 9277740,
     faceCount: 1312088,
-    lodDistance: 14,
+    lodDistance: 45,
     targetHeight: 1.35,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 42,797,688 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 9,277,740 bytes. Blender-verified textured (body/eye/teeth/tongue meshes); world length 281.7 units (X-long) → length-fit.',

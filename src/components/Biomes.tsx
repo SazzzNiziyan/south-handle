@@ -726,17 +726,17 @@ export function SaharaExplorer() {
         {/* oasis pool + palms */}
         <OasisPool />
         <Palm pos={[12.5, 0.2, 4]} s={1.15} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [12.5, 2, 4], 9)} />
-        <Palm pos={[8.2, 0.2, 8.4]} s={0.95} onClick={() => pickPlant(SAHARA_PLANTS[0], [8.2, 2, 8.4], 9)} />
+        <Palm pos={[8.2, 0.2, 8.4]} s={0.95} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [8.2, 2, 8.4], 9)} />
         <Palm pos={[10.5, 0.2, 3.2]} s={0.8} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [10.5, 1.6, 3.2], 9)} />
         <Acacia pos={[-4, groundY(-4, 12), 12]} s={1.2} assetKey="acacia" onClick={() => pickPlant(SAHARA_PLANTS[1], [-4, groundY(-4, 12) + 1.8, 12], 10)} />
         <Acacia pos={[-12, groundY(-12, 2), 2]} s={0.9} onClick={() => pickPlant(SAHARA_PLANTS[1], [-12, groundY(-12, 2) + 1.8, 2], 10)} />
         <Tamarisk pos={[7.5, 0.25, 5]} assetKey="tamarisk" onClick={() => pickPlant(SAHARA_PLANTS[2], [7.5, 1.4, 5], 7)} />
-        <Tamarisk pos={[12.8, 0.25, 8.6]} onClick={() => pickPlant(SAHARA_PLANTS[2], [12.8, 1.4, 8.6], 7)} />
+        <Tamarisk pos={[12.8, 0.25, 8.6]} assetKey="tamarisk" onClick={() => pickPlant(SAHARA_PLANTS[2], [12.8, 1.4, 8.6], 7)} />
         <Settlement pos={[16, 0.15, 10]} />
         {/* a few larger hamada outcrops (instanced scatter covers the rest) */}
         <HamadaOutcrops groundY={groundY} />
         {/* animals */}
-        {SAHARA_ANIMALS.map(sp => {
+        {SAHARA_ANIMALS.filter(sp => sketchfabAssetForSpecies(sp.id)).map(sp => {
           const p = SAHARA_SPOTS[sp.id] ?? [0, 1, 0];
           return (
             <group key={sp.id} position={[p[0], groundY(p[0], p[2]) + (sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : 0.55), p[2]]} rotation={[0, sp.id.length * 0.9, 0]} scale={sp.kind === 'camel' ? 1.25 : sp.kind === 'scorpion' ? 0.8 : 1}>
@@ -744,11 +744,9 @@ export function SaharaExplorer() {
             </group>
           );
         })}
-        {/* desert grass tufts marker */}
-        <group position={[-3, groundY(-3, -10) + 0.4, -10]} onClick={(e) => { e.stopPropagation(); pickPlant(SAHARA_PLANTS[3], [-3, groundY(-3, -10) + 0.8, -10], 6); }}>
-          <GrassMarker />
-          <mesh><sphereGeometry args={[0.5, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
-        </group>
+        {/* desert grasses subject disabled (quality audit): no GLB exists;
+            terrain tuft dressing elsewhere is untouched. See
+            docs/model-quality-audit.md. */}
         {animal && <group position={[SAHARA_SPOTS[animal.id][0], groundY(SAHARA_SPOTS[animal.id][0], SAHARA_SPOTS[animal.id][2]) + 2.4, SAHARA_SPOTS[animal.id][2]]}>{markerHtml(animal.common)}</group>}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={1.2} maxDistance={70} target={[0, 1, 0]} />
         <FocusRig focus={focus} homePos={SAH_HOME_POS} homeTarget={SAH_HOME_TGT} />
@@ -762,9 +760,9 @@ export function SaharaExplorer() {
       <button onClick={() => setNight(n => !n)} className="absolute top-4 right-4 z-30 glass-soft rounded-full px-4 py-2 text-xs flex items-center gap-2 text-amber-100 hover:border-amber-300/50">
         {night ? <Sun size={14} /> : <Moon size={14} />} {night ? 'Desert day' : 'Desert night'}
       </button>
-      <Picker animals={SAHARA_ANIMALS} plants={SAHARA_PLANTS} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />
+      <Picker animals={SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id))} plants={SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id))} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />
       <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
-        {[...SAHARA_ANIMALS.map(a => a.common), ...SAHARA_PLANTS.map(p => p.common)].map(label => {
+        {[...SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id)).map(a => a.common), ...SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id)).map(p => p.common)].map(label => {
           const a = SAHARA_ANIMALS.find(x => x.common === label);
           const p = SAHARA_PLANTS.find(x => x.common === label);
           return <button key={label} onClick={() => { if (a) pickAnimal(a); else if (p) pickPlant(p); }} className="shrink-0 px-3 py-1.5 rounded-full text-[11px] glass-soft text-slate-100">{label}</button>;
