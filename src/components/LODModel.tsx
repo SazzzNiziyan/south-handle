@@ -25,7 +25,10 @@ function normalizeScene(scene: THREE.Object3D, asset: SketchfabAsset) {
   box.getSize(size);
   const center = new THREE.Vector3();
   box.getCenter(center);
-  const h = Math.max(0.001, size.y);
+  // fitMode 'width' for flat assets (giant water lily): scale by footprint
+  // diameter instead of height, which is near-zero for a flat pad.
+  const fitH = asset.fitMode === 'width' ? Math.max(size.x, size.z) : size.y;
+  const h = Math.max(0.001, fitH);
   const s = asset.targetHeight / h;
   scene.scale.setScalar(s);
   scene.position.set(-center.x * s, -box.min.y * s, -center.z * s);
@@ -33,10 +36,39 @@ function normalizeScene(scene: THREE.Object3D, asset: SketchfabAsset) {
   return scene;
 }
 
+/* Some Sketchfab exports ship KHR_materials_unlit (perfectly flat, no light
+   response) — convert those materials to lit PBR so models receive sun,
+   shadows and IBL like everything else in the scene. */
+function relightUnlit(scene: THREE.Object3D) {
+  scene.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const convert = (m: THREE.Material) => {
+      const mat = m as THREE.MeshBasicMaterial & { map?: THREE.Texture | null };
+      if (!('isMeshBasicMaterial' in mat) || !mat.isMeshBasicMaterial) return m;
+      // NB: clone shares materials with the useGLTF cache — never dispose the
+      // source material here; the new PBR material is owned by this clone.
+      return new THREE.MeshStandardMaterial({
+        color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
+        map: mat.map ?? null,
+        roughness: 0.9,
+        metalness: 0.0,
+        envMapIntensity: 0.6,
+        side: mat.side,
+        transparent: mat.transparent,
+        opacity: mat.opacity,
+      });
+    };
+    if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(convert);
+    else if (mesh.material) mesh.material = convert(mesh.material);
+  });
+}
+
 function GLBContent({ asset }: { asset: SketchfabAsset }) {
   const { scene } = useGLTF(asset.glbPath);
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
+    relightUnlit(clone);
     normalizeScene(clone, asset);
     return clone;
   }, [scene, asset]);

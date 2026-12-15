@@ -10,10 +10,30 @@ the git-ignored `.sketchfab-staging/` directory.
 | `monument:taj-mahal` | Taj Mahal | meshick | CC Attribution 4.0 | https://sketchfab.com/3d-models/taj-mahal-1c7e6ccc93d74681ae74c3d71c252789 | `models/sketchfab/monuments/taj-mahal.glb` | 4,219,308 bytes | `9cff17d639a1efcea0b55bb1ff37c7b6ff39c8347ad103c68c0a2e58b0be64ba` |
 | `animal:camel` | camel | omarme37 | CC Attribution 4.0 | https://sketchfab.com/3d-models/camel-44ef2ea4b50a49e395e5e3ebbdc99f98 | `models/sketchfab/animals/camel.glb` | 1,252,984 bytes | `268c6de95078c47aec6022d4d956fed9b69ac899f73179c387438106cb01d43a` |
 | `animal:jaguar` | jaguar | Ear.Rodriguez | CC Attribution 4.0 | https://sketchfab.com/3d-models/jaguar-91c61c329d2a4668816f81f08dfcd492 | `models/sketchfab/animals/jaguar.glb` | 1,889,608 bytes | `5808fd49f0835812f0723285833972f67c15f98dfa4943ac21db896e527947c8` |
+| `monument:humayuns-tomb` | Humayan's Tomb, Delhi, India | bryanwhitney | CC Attribution 4.0 | https://sketchfab.com/3d-models/humayans-tomb-delhi-india-cc265aafe6114c4384d200a773a02dcb | `models/sketchfab/monuments/humayuns-tomb.glb` | 507,876 bytes | `61b710b97cf012ee264331bc2e4958de2509f99a5ab6f3f4453ba4a6b437807a` |
+| `monument:lotus-temple` | Lotus Temple | jvillar | CC Attribution 4.0 | https://sketchfab.com/3d-models/lotus-temple-0a81d18db3c947fbbdc8d60edd1ef323 | `models/sketchfab/monuments/lotus-temple.glb` | 3,404,932 bytes | `49502f8fb3ac857d437aa58e49f86fb23fa8a7979fa41a6e398d9c94e1861cbd` |
+| `monument:red-fort` | Red Fort Glory | kadamom313 | CC Attribution 4.0 | https://sketchfab.com/3d-models/red-fort-glory-dbf7f5dacd28431ab585aede35b4ce3e (user link: https://skfb.ly/pBnSU) | `models/sketchfab/monuments/red-fort.glb` | 10,554,380 bytes | `394f8f28417821497406f4ac6e47aab210addc45da43bac1c0aed38268a1be6c` |
+| `monument:qutub-minar` | Qutubminar | popingo | CC Attribution 4.0 | https://sketchfab.com/3d-models/qutubminar-8777afc0c80549d1abb7c0f28832bb4b | `models/sketchfab/monuments/qutub-minar.glb` | 166,660 bytes | `09669cb2c85d90d8f9c455f89c29e41cba6f6a082e2df3d0d1c44881c9dc5bce` |
+| `animal:fennec` | Fennec Fox | yanix | CC Attribution 4.0 | https://sketchfab.com/3d-models/fennec-fox-32bdd73dbf4949c28e56fe350d036033 | `models/sketchfab/animals/fennec.glb` | 1,070,632 bytes | `380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2` |
+| `animal:capybara` | Capybara | artoire | CC Attribution 4.0 | https://sketchfab.com/3d-models/capybara-56845a31b9ec41f6b4124b9a7ecb64b8 | `models/sketchfab/animals/capybara.glb` | 2,844,772 bytes | `11f52d8c464c8f142aa56e1a797ef202ff1db009ad1866db0d3298281211edc7` |
+| `animal:anteater` | Giant Anteater | gustavo.adam | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-anteater-d14fd22af95348f8b7e2b05dcb67a446 | `models/sketchfab/animals/anteater.glb` | 598,796 bytes | `08f2b4ee97f7c0bd4cc7cf9c832a042abf53fdf92740fdb250542c64d3b9e430` |
+| `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,192 bytes | `3cab5998176769a928af2e9df643748775e63976115fa91e84553bd1b39d2246` |
+| `plant:datepalm` | Realistic HD Date palm (13/78) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-date-palm-1378-f59f6acc24bd42e5a5d59fc0a5ec686b | `models/sketchfab/plants/date-palm.glb` | 6,343,284 bytes | `3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce` |
+| `plant:tamarisk` | Realistic HD French tamarisk (10/20) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-french-tamarisk-1020-3ca081a9654a469f98e497b43d9cf1b9 | `models/sketchfab/plants/tamarisk.glb` | 8,387,532 bytes | `56b6e1894346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3` |
+| `plant:acacia` | Umbrella Thorn Acacia Tree white | nicmitham | CC Attribution 4.0 | https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c | `models/sketchfab/plants/acacia.glb` | 176,624 bytes | `28e1d60ea4e044dbd4cbca723de0587a08244005fb30c11ceef901b428f628c3` |
+| `plant:kapok` | Ceiba Pentandra Tree | Valery.Li | CC Attribution 4.0 | https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a | `models/sketchfab/plants/kapok.glb` | 29,792,032 bytes | `08c389ed747a8b1f13e66039f5e4bd907726e8b8b20b228da2d727f134d0ffd8` |
+| `plant:lily` | giant water lily | Skuft | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec | `models/sketchfab/plants/water-lily.glb` | 955,464 bytes | `f64c8f110db94860568007defdbb46545a0d2f09e3408780281b73bdd6082ecc` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
-Meshopt compression; skins/animations preserved where present (jaguar). Original GLB sizes:
-Taj Mahal 24,617,704 bytes · camel 1,913,204 bytes · jaguar 7,198,456 bytes.
+Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
+triangle counts verified unchanged after optimization. Original GLB sizes:
+Taj Mahal 24,617,704 bytes · camel 1,913,204 bytes · jaguar 7,198,456 bytes ·
+Humayun's Tomb 1,437,568 · Lotus Temple 21,840,852 · Red Fort (theankitempire, superseded) 42,491,040 ·
+Red Fort Glory (current, kadamom313) 60,217,004 · Qutub Minar 1,213,820 ·
+Fennec Fox 3,422,400 · Capybara 7,800,820 · Giant Anteater 2,715,960 · Amazon River Dolphin 1,278,248 ·
+Date Palm 25,087,776 · Tamarisk 23,334,876 · Umbrella Acacia 4,274,284 · Kapok 177,720,808 · Water Lily 6,408,080 bytes.
+Humayun's Tomb and Giant Anteater sources use `KHR_materials_unlit`; `LODModel` converts
+unlit materials to lit PBR at runtime so they receive light/shadows like the rest of the scene.
 
 ## Reference models inspected (not integrated)
 
@@ -22,6 +42,155 @@ Taj Mahal 24,617,704 bytes · camel 1,913,204 bytes · jaguar 7,198,456 bytes.
 | https://skfb.ly/prtVz — “Taj Mahal” by udayjeet | `7b43e635cbfb47719d5a124302b78579` | **Not downloadable** (Download API 403; 1,271,646 faces). Used as a quality benchmark only. |
 | https://skfb.ly/6TYpC — “camel” by omarme37 | `44ef2ea4b50a49e395e5e3ebbdc99f98` | Integrated (see table above; CC-BY, 23,156 faces). |
 | https://skfb.ly/oIIyu — “Bactrian Camel (Low Poly)” by Nyilonelycompany | `1fb4d897df2e4d12ab185302a36b3d5f` | **Excluded**: CC-BY-NC-SA licence (non-commercial) is incompatible with redistribution. |
+
+## Photorealism round audit (Sketchfab + SketchUp 3D Warehouse)
+
+Licence policy for this round: **CC-BY / CC0 + downloadable only**. Rejected regardless of
+polygon count: CC-BY-NC / CC-BY-NC-SA / CC-BY-NC-ND / CC-BY-ND licences, non-downloadable
+models, AI-generated (Meshy) models, skull-only/specimen scans, wrong-subject models
+(e.g. Jaguar E-Type cars, firearm "scorpions", pattern tiles), and explicitly low-poly/voxel/
+stylized-cartoon models. SketchUp 3D Warehouse was probed directly: its search pages are
+JavaScript-only and the legacy `/warehouse/v1/search` endpoint returns HTTP 426
+("Upgrade Required"), so **no Warehouse model could be verified or licensed in this
+session** — Warehouse results are treated as "model missing, awaiting a user-supplied
+direct link" (see below), never silently substituted.
+
+### Integrated this round (high-poly, CC-BY, triangles preserved through Meshopt)
+
+- Monuments: Humayun's Tomb (39.6k tris, bryanwhitney), Lotus Temple (362k, jvillar),
+  Red Fort (931k, theankitempire), Qutub Minar (19.5k, popingo). Plus existing Taj Mahal.
+- Animals: Fennec Fox (58k, yanix), Capybara (83k + animation, artoire), Giant Anteater
+  (113k + animations, gustavo.adam — creator describes it as a detailed stylized
+  representation, used only as the close-range tier), Amazon River Dolphin (30k,
+  ShinGoji729). Plus existing camel and jaguar.
+- Hero plants: Date Palm *Phoenix dactylifera* (374k, 18 textures, PlantCatalog),
+  Tamarisk *Tamarix gallica* (209k, 16 textures, PlantCatalog — correct genus),
+  Umbrella Thorn Acacia (25k, nicmitham), Kapok/Ceiba (1.62M, 9 textures, Valery.Li),
+  Giant Water Lily *Victoria amazonica* (183k, Skuft).
+
+### Missing — suitable authentic model not found; awaiting a direct user link (§8)
+
+No downloadable CC-BY/CC0 high-poly model of the **actual subject** exists on Sketchfab,
+and SketchUp Warehouse could not be verified (above). The in-app procedural reconstruction
+remains visible as the instant/LOD representation and is labelled honestly in the UI; it
+is **not** presented as an authentic model. Send a direct model link for any of these and
+it will be inspected, licence-checked and dropped into the same LOD slot.
+
+Monuments (13 of 18 displayed): India Gate (only a 653-face "lowpoly" and a 9.4k-face
+"Simpoly" model exist), Agra Fort (0 downloadable results), Hawa Mahal (only a 4-face
+"wall" plane), Amber Fort (0; an NC-SA "Amber Palace" was rejected on licence), City Palace
+Jaipur (0), Gateway of India Mumbai (only a 6.5k-face CC-BY-NC stylized model), CSMT
+Mumbai (0), Dashashwamedh Ghat (0 under all spellings), Assi Ghat (0), Kashi Vishwanath
+Temple (0), Bara Imambara (0), Rumi Darwaza (0), Chota Imambara (0).
+
+Animals: Addax (only 1.8k low-poly / voxel / NC taxidermy), Dorcas Gazelle (no gazelle at
+all; Thomson's gazelle is the wrong species), Desert Monitor (best hits are Komodo dragons —
+wrong species — plus a Meshy-generated model, rejected), Desert Scorpion (no real scorpion;
+hits were firearms/drones), Brown-throated Sloth (only an NC specimen scan and a stuffed-toy
+model), South American Tapir (only a 1M-face X-ray skull scan of *Tapirus terrestris*),
+Howler Monkey (skull scans + 846-face Poly model), Toco Toucan (full-bird hits are
+overweight AI-era packs at 25–50 MB raw with toy-like previews; the 1.55M-face hit is a
+skull), Scarlet Macaw (1.9M-face/112 MB rigged model rejected on size; rest are skulls/NC),
+Green Anaconda (1.49M-face rigged model exists but its download descriptor is rate-limited
+and unverified — deferred, not integrated blind), Poison Dart Frog (228k model is a
+sandstone 3D-print file), Spectacled Caiman (only skull/jaw scans and NC-ND models).
+
+Plants: Brazil Nut Tree (only an 812-face Poly model), Rubber Tree (only NC-ND fig),
+Açaí Palm (0 results). Kapok, date palm, tamarisk, acacia and water lily above cover the
+remaining hero plants; heliconia/orchid/bromeliad markers remain procedural reconstructions
+(no CC-BY downloadable candidates found; an NCND heliconia was rejected).
+
+### Rejected candidates worth noting (do not re-audit blindly)
+
+- Qutub Minar by kadamom313 (1.16M faces): **Meshy AI-generated** — rejected per photorealism
+  requirement; human-authored model integrated instead (popingo).
+- Red Fort Glory by kadamom313 (UID `dbf7f5dacd28431ab585aede35b4ce3e`): **Meshy AI-generated** —
+  originally rejected under the same rule above. **Update (2026-12-15, later same day):** the user
+  explicitly overrode this — declined the thumbnail-reference procedural rebuilds and instructed
+  "just use the model" from their pasted link. The actual GLB was therefore downloaded via the
+  official Download API (`scripts/sketchfab-fetch.mjs`; raw 60,217,004 bytes, staged in
+  `.sketchfab-staging/`), Blender-audited (10 textured chunks, 999,290 faces, single `material_0`
+  with linked image texture, UV-mapped; renders as the textured diorama in the thumbnail),
+  optimized with glTF-Transform to 10,554,380 bytes and render-verified after re-import. It now
+  occupies the `monument:red-fort` slot with full CC-BY attribution (table above). This is a
+  recorded **user-requested exception** to the "no AI-generated models" photorealism rule — the
+  rule remains in force for all other assets. Superseded backups: procedural v2 web asset
+  (`red-fort-procedural-v2-web-backup.glb`, thumbnail-reference Blender rebuild), procedural v1
+  (`red-fort-procedural-v1-web-backup.glb`), theankitempire repaired GLB — all in
+  `.sketchfab-staging/blender-work/`.
+- Humayun's Tomb pattern by robinfredericf (175k): a geometric tile pattern, not the tomb — wrong subject.
+- Taj Mahal reference `prtVz` remains **not downloadable** (403); meshick's CC-BY model stays integrated.
+- Bactrian Camel reference `oIIyu` remains excluded (CC-BY-NC-SA).
+- User-supplied links (audited 2026-12-15): `https://skfb.ly/o9CqO` = "Low Poly Indian Monuments,
+  Low-poly Landmarks 3D" by quaintgames (UID 643007d2737946539e98be567807f478): explicitly low-poly
+  (315k faces pack), Sketchfab Standard licence, **not downloadable** (403) — rejected.
+  `https://skfb.ly/owOxS` = "india gate" by Graphical_Gurujii (UID 3918a70f0cbb4987a44547dda5c037d9):
+  153k faces but **no licence recorded and not downloadable** (403), and the page viewer reports the
+  model is too heavy to render — rejected; India Gate remains on the missing list (§8 above).
+  If the India Gate author enables downloads with a CC-BY/CC0 licence, this exact model can be
+  re-audited and integrated without code changes beyond a registry entry.
+- User-supplied link (audited 2026-12-15): `https://sketchfab.com/3d-models/red-fort-delhi-74ff6d703a174f9fb1ba266003f5c4fc`
+  = "Red Fort- Delhi" by STHAPATYA (UID `74ff6d703a174f9fb1ba266003f5c4fc`): 1,658,855 faces /
+  934,518 vertices (heaviest Red Fort candidate found), but **no licence recorded** and
+  **downloads disabled** (`isDownloadable=false`, Download API 403 "You do not have permission to
+  perform this action"; public page shows no licence text) — rejected under the CC-BY/CC0 +
+  downloadable-only policy; the fetch helper correctly refuses it before staging any file.
+  The integrated theankitempire CC-BY Red Fort (Blender-repaired to red sandstone above) stayed
+  in place at audit time. **Update (same day):** at user request, an **original procedural Red Fort
+  was modelled in Blender 5.3 using that model's public thumbnail only as a layout reference**
+  (massing/footprint/gate+palace placement/garden — no geometry copied; the thumbnail itself is a
+  Sketchfab CDN preview image, not redistributed). The new model (36,304 tris, 15 PBR materials,
+  elongated octagonal walls, Lahori + Delhi gates, Mumtaz/Rang/Khas Mahal cluster, Diwan-i-Aam,
+  charbagh, moat, trees) was exported, optimized to 365,052 bytes and verified in Blender, and now
+  occupies the `monument:red-fort` slot; the theankitempire asset is backed up in
+  `.sketchfab-staging/blender-work/red-fort-theankitempire-repaired-backup.glb` (revert =
+  copy it back + restore the previous registry hash/size). If STHAPATYA enables downloads on
+  their model under CC-BY/CC0, that exact model can still be re-audited for a future swap; its
+  1.66M faces would warrant a decimated tier (see follow-ups).
+
+## Critical realism update audit (2026-12-15)
+
+Blender 5.3.1 audit of integrated GLBs:
+
+- **Pure-white defects confirmed:** `acacia` and `qutub-minar` shipped with Principled base colour
+  (1,1,1), no UV layer, no image texture, and (acacia) no vertex colours. Repaired in Blender from
+  staged copies: height-graded vertex colours bound to Principled Base Color (acacia bark→canopy;
+  Qutub warm sandstone), re-exported, re-optimized with glTF-Transform. Triangle counts preserved
+  (25,064 / 17,970). Optimized files re-imported and verified in Blender (vertex-colour layer `Color`
+  present and base-colour linked). Registry hashes/sizes updated.
+- **Pure-white defect diagnosed — Red Fort (superseded):** the previous theankitempire CC-BY mesh
+  (927,624 of 930,514 faces) shipped with Principled base colour (1,1,1), no UV layer, no image
+  texture and no vertex colours; the two small detail meshes were flat grey (0.588 / 0.400). It was
+  repaired in Blender 5.3 with height-graded vertex colours (courtyard earth → red sandstone →
+  pale marble caps, roughness 0.85) and re-optimized to 5,857,732 bytes, verified rendering red
+  sandstone. **That repaired asset was subsequently replaced twice** — first by procedural
+  reconstructions modelled in Blender after reference thumbnails (STHAPATYA layout, then Red Fort
+  Glory appearance), then, at explicit user request to "just use the model" from their pasted link,
+  by the **actual CC-BY Red Fort Glory GLB** now at the top of this table (see rejected-candidates
+  update above). All prior files remain backed up in `.sketchfab-staging/blender-work/`
+  (`red-fort-repaired.glb`/`.blend`, `red-fort-theankitempire-repaired-backup.glb`,
+  `red-fort-grey-backup.glb`, `red-fort-procedural-v1.blend`,
+  `red-fort-procedural-v1-web-backup.glb`, `red-fort-procedural-v2-web-backup.glb`).
+  The superseded models have no image textures (do not describe them as photoreal-textured);
+  the current Red Fort Glory **does** carry its source image texture but is Meshy AI-generated —
+  neither fact should be conflated.
+- **Flat-grey / flat-colour models (no UVs/textures; not yet repaired):**
+  Water Lily (green/olive flat), Dolphin (vertex-coloured). These now receive consistent HDRI/IBL and
+  shadows, but their source geometry has no image textures to restore; do not describe them as
+  photoreal-textured.
+- **Properly textured:** Humayun's Tomb and Giant Anteater (UV + 1024×512 image textures).
+- **Cacao candidate rejected:** Sketchfab UID `5556eabe3d7f44fcb819c29dd50b106f` ("Theobroma cacao",
+  CC-BY, 100k faces) downloaded and rendered in Blender — it is a potted seedling in a nursery pot,
+  not a forest cacao tree. Not integrated.
+- **Discovery (no suitable CC-BY downloadable tree found):** doum palm / Hyphaene, Brazil nut
+  (Bertholletia), açaí (Euterpe oleracea), mahogany (Swietenia), andiroba (Carapa), walking palm,
+  rubber tree (only an unverified 7k-face Hevea result). Suitable cactus models exist (PlantCatalog
+  saguaro, CC-BY) but were **not** placed in the Sahara per the geographical-accuracy decision:
+  true cacti are American; Sahara vegetation remains date palm, acacia, tamarisk, and desert grasses/shrubs.
+- **Amazon forest:** generic instanced trees are now restricted to a distant perimeter backdrop.
+  The explorable centre uses specialist clickable subjects only (kapok GLB emergent, water lily GLB,
+  heliconia/orchid reconstructions). The 8–9 authentic specialist tree-species target is **not yet met**
+  for brazil nut, rubber, açaí, walking palm, cacao, mahogany, and andiroba — direct licensed model links are required.
 
 ## Follow-ups noted during integration
 

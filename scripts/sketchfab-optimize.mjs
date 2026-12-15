@@ -19,20 +19,32 @@ import { NodeIO } from '@gltf-transform/core';
 import { dedup, flatten, join as joinFn, prune, quantize, meshopt, simplify } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import { EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, KHRMaterialsPBRSpecularGlossiness, KHRMaterialsUnlit } from '@gltf-transform/extensions';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const staging = join(root, '.sketchfab-staging');
 const outRoot = join(root, 'public', 'models', 'sketchfab');
 mkdirSync(staging, { recursive: true });
 
-await MeshoptEncoder.ready;
+await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+
+function countTriangles(doc) {
+  let tris = 0;
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const idx = prim.getIndices();
+      tris += Math.floor((idx ? idx.getCount() : prim.getAttribute('POSITION')?.getCount() || 0) / 3);
+    }
+  }
+  return tris;
+}
 
 async function optimize(uid, destRel, { low = false } = {}) {
   const io = new NodeIO()
-    .registerExtensions([EXTMeshoptCompression])
-    .registerDependencies({ MeshoptEncoder, MeshoptDecoder, 'meshoptimizer': { MeshoptDecoder, MeshoptSimplifier } });
+    .registerExtensions([EXTMeshoptCompression, KHRMaterialsPBRSpecularGlossiness, KHRMaterialsUnlit])
+    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, MeshoptDecoder, 'meshoptimizer': { MeshoptDecoder, MeshoptSimplifier } });
   const doc = await io.read(join(staging, `${uid}.glb`));
+  const trisBefore = countTriangles(doc);
   const transforms = [prune(), dedup(), flatten()];
   // join only when no skins/animations would be broken by merging nodes
   const hasSkin = doc.getRoot().listSkins().length > 0;
@@ -48,15 +60,21 @@ async function optimize(uid, destRel, { low = false } = {}) {
     transforms.push(simplify({ ratio: 0.06, error: 0.01, simplifier: MeshoptSimplifier }));
   }
   await doc.transform(...transforms);
+  const trisAfter = countTriangles(doc);
   const outDir = join(outRoot, dirname(destRel));
   mkdirSync(outDir, { recursive: true });
-  const outFile = join(outRoot, destRel);
+  // Always write a single-file .glb: a dest without the .glb extension makes
+  // NodeIO emit glTF + external .bin/texture sidecars instead.
+  const outRel = destRel.endsWith('.glb') ? destRel : `${destRel}.glb`;
+  const outFile = join(outRoot, outRel);
   await io.write(outFile, doc);
   const bytes = readFileSync(outFile);
   return {
     uid,
-    dest: `models/sketchfab/${destRel}`,
+    dest: `models/sketchfab/${outRel}`,
     tier: low ? 'low' : 'high',
+    trianglesBefore: trisBefore,
+    trianglesAfter: trisAfter,
     bytes: statSync(outFile).size,
     sha256: createHash('sha256').update(bytes).digest('hex'),
   };
