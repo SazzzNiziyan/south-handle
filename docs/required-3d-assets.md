@@ -44,8 +44,9 @@ minimum 7** for subjects already integrated below ~150k tris (jaguar, camel, dol
 capybara, anteater, fennec, Qutub Minar), plus one per newly supplied model whose
 optimised environment version lands under ~150k tris / lacks close-up texture detail.
 
-Existing pipeline preserved: `LODModel` (procedural instant tier → GLB swap with
-hysteresis, ground-normalisation, shadow/material conversion, GPU disposal) and
+Existing pipeline preserved: `LODModel` (single-model wrapper: selected GLB at
+every distance since the 2026-12-15 quality audit removed distance switching;
+ground-normalisation, shadow/material conversion, GPU disposal) and
 `ImmersiveExplorer` (full-screen stage, `normalizeForStage` max-dimension fit,
 orbit/zoom/pan, panels, browser-history integration) are kept as-is; the explorer
 currently reuses the environment GLB — rows flagged *Explorer: separate* need a
@@ -196,8 +197,9 @@ only: date palm ✓, umbrella acacia, tamarisk ✓, doum palm, desert grasses/sh
 ## 7 · Inventory — Monuments (India, 18 displayed)
 
 Procedural fallback for every monument is built from boxes/cylinders/lathes
-(`MonumentModels.tsx`) — acceptable as the far/instant tier only; each subject
-needs its authentic GLB for close range and exploration.
+(`MonumentModels.tsx`) — it renders only on GLB load error (subjects without a
+GLB are disabled in the picker per the quality audit); each subject needs its
+authentic GLB for close range and exploration.
 
 | ID | Model name | Category | Qty | Environment | Current model | Problem | Required quality | Explorer model | Priority | Search status | Model link |
 |---|---|---|---|---|---|---|---|---|---|---|---|
