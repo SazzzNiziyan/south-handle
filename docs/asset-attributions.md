@@ -33,15 +33,10 @@ the git-ignored `.sketchfab-staging/` directory.
 | `animal:toucan` | Toucan Bird | sevketkabatas6153 | CC Attribution 4.0 | https://sketchfab.com/3d-models/toucan-bird-eb77223ebfd946e69fb58ffe9ad32adf | `models/sketchfab/animals/toucan.glb` | 1,552,360 bytes | `36d2037723991f2ae02750c670235967dcbdbe8157ceabc97da50858fe1af3a0` |
 | `animal:caiman` | Black caiman | darwinmuseum.ru | CC0 Public Domain | https://sketchfab.com/3d-models/black-caiman-fe345a7b30a7452b976fd1f43262dbea | `models/sketchfab/animals/caiman.glb` | 6,920,896 bytes | `923c7bc580231a2f2b0efc98773a4d01fb2ada956b55327c41f32de5e51bf72c` |
 | `animal:monitor` | Monitor Lizard | FreddyFoxFreddy | CC Attribution 4.0 | https://sketchfab.com/3d-models/monitor-lizard-a5a85a3f48da456fb61c9a3f432943aa | `models/sketchfab/animals/monitor.glb` | 9,277,740 bytes | `d99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c` |
-| `plant:forest-mahogany` | Mahogany tree model (forest-instance decimation) | Maskable | CC Attribution 4.0 | https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df | `models/sketchfab/plants/forest-mahogany.glb` | 1,838,080 bytes | `debd676e6e1af47d317231014be9ad0cf627f47c5feec1981a92780fd73333ba` |
-| `plant:forest-bush-a` | [UPDATE] Dirt Road Through Forest — Forest_Bush cluster A (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-bush-a.glb` | 91,816 bytes | `73926cb0a78192413f598cec9a826ab6118256dbb7e1d0f76ce641e34fc68e11` |
-| `plant:forest-bush-b` | [UPDATE] Dirt Road Through Forest — Forest_Bush cluster B (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-bush-b.glb` | 91,196 bytes | `deeb1f26489c81ab8ff0218757de4190528875566b7b4dedfc10476423838a61` |
-| `plant:forest-tuft` | [UPDATE] Dirt Road Through Forest — Grass_Vegetation_Green tuft (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-tuft.glb` | 159,880 bytes | `8971ff167a51b57f401a70b107029fb9d04a883d8ce7d2d549efa2770a2873b9` |
-| `plant:forest-rock-a` | [UPDATE] Dirt Road Through Forest — Broken_Rocks cluster A (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-rock-a.glb` | 471,468 bytes | `446f11dab4596ffd82571786cf15a2a4933b6ad24949e1339aaa1e11c4085740` |
-| `plant:forest-rock-b` | [UPDATE] Dirt Road Through Forest — Broken_Rocks cluster B (extracted) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-rock-b.glb` | 466,056 bytes | `087a6cbda22bf551c3b5ecb78b1bc106bded669d9217e704c1fb055482e8b452` |
 | `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
 | `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
 | `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
+| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 23,898,088 bytes | `caefb8b52ce411ad8dae7e1c563a65bebc65d4721df3c9cb7da45709dd0a8375` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -64,7 +59,11 @@ and billboard canopies; its conifer clusters were cropped, inspected, and
 **rejected for Amazon canopy** (wrong growth forms). Only species-neutral
 ground cover was integrated from it (Forest_Bush, Grass_Vegetation_Green,
 Broken_Rocks clusters above). Canopy/mid layers instead instance the tropical
-mahogany GLB (`plant:forest-mahogany`, decimated from `plant:mahogany`).
+mahogany GLB (`plant:forest-mahogany`, decimated from `plant:mahogany`). **Superseded (final Amazon decision, 2026-12-15):** the extracted-instance
+layers (`plant:forest-mahogany/bush-a/b/tuft/rock-a/b`) were removed; the whole
+`[UPDATE] Dirt Road Through Forest` model (`plant:forest-model`, scaled 0.35,
+river-carved, heightfield in `src/data/forestHeight.ts`) is now the sole forest
+foundation, with the existing river/wildlife/hero plants integrated onto it.
 
 **2026-12-15 river-phase evaluation notes:** `WATERFALL MOUNTAIN River`
 (vrcityphoto, `446f36f2…`) — temperate photogrammetry chunks with conifers
