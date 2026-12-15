@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
+import { OrbitControls, Stars, Html, useTexture, useGLTF, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { INDIA_CITIES, ALL_INDIA_MONUMENTS, type IndiaMonument } from '../data/india'
 import { latLonToVec3 } from '../data/earth'
@@ -15,7 +15,7 @@ class B extends React.Component<{ fb: React.ReactNode; children: React.ReactNode
   state = { e: false }; static getDerivedStateFromError() { return { e: true } } render() { return this.state.e ? this.props.fb : this.props.children }
 }
 function EarthMesh() {
-  const m = useRef<THREE.Mesh>(null!); const loaded = useTexture(TEX + 'earthmap1k.jpg') as THREE.Texture;
+  const m = useRef<THREE.Mesh>(null!); const loaded = useTexture('https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg') as THREE.Texture;
   useFrame((_, dt) => { if (m.current) m.current.rotation.y += dt * 0.004; });
   return <mesh ref={m}><sphereGeometry args={[R, 64, 64]} /><meshStandardMaterial map={loaded} roughness={0.72} metalness={0.05} /></mesh>;
 }
@@ -91,6 +91,19 @@ function useWikiImage(title: string | null) {
   }, [title]);
   return { url, loading };
 }
+/* GLB slot: used only when a monument carries a licensed `glb` URL (none do
+   today). Loaded on demand via useGLTF; shadows enabled on every mesh.
+   Draco/Meshopt-compressed assets drop in here unchanged. */
+function MonumentGLB({ url }: { url: string }) {
+  const { scene } = useGLTF(url);
+  useEffect(() => {
+    scene.traverse(o => {
+      if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+  }, [scene]);
+  return <primitive object={scene} />;
+}
+
 function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => void }) {
   const [spin, setSpin] = useState(true);
   const { url, loading } = useWikiImage(mon.wiki);
@@ -105,13 +118,18 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
         <button onClick={onClose} className="text-slate-400 hover:text-white p-1" aria-label="Close monument viewer"><X size={18} /></button>
       </div>
       <div className="relative h-[280px] mx-4 mt-3 rounded-xl overflow-hidden border border-white/10 bg-gradient-to-b from-[#1a2440] to-[#0a101e]">
-        <Canvas camera={{ position: [6.5, 4.2, 7.5], fov: 42, near: 0.1, far: 100 }} dpr={[1, 1.75]} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}>
+        <Canvas shadows="soft" camera={{ position: [6.5, 4.2, 7.5], fov: 42, near: 0.1, far: 100 }} dpr={[1, 1.75]} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}>
           <fogExp2 attach="fog" args={['#141c2e', 0.028]} />
-          <ambientLight intensity={0.65} color="#ffe8d0" />
-          <directionalLight position={[6, 9, 5]} intensity={1.8} color="#fff2d8" />
+          <ambientLight intensity={0.5} color="#ffe8d0" />
+          <hemisphereLight args={['#bcd2ff', '#5a4630', 0.55]} />
+          <directionalLight position={[6, 9, 5]} intensity={1.9} color="#fff2d8" castShadow
+            shadow-mapSize={[2048, 2048]} shadow-camera-left={-6} shadow-camera-right={6}
+            shadow-camera-top={7} shadow-camera-bottom={-4} shadow-bias={-0.0004} shadow-normalBias={0.03} />
+          <directionalLight position={[-5, 3, -4]} intensity={0.35} color="#9fb8ff" />
+          <Environment preset="city" resolution={64} background={false} />
           <group position={[0, -1.4, 0]}>
-            <mesh><cylinderGeometry args={[3.2, 3.5, 0.4, 32]} /><meshStandardMaterial color="#7a6a52" roughness={1} /></mesh>
-            <MonumentModel kind={mon.model} />
+            <mesh receiveShadow><cylinderGeometry args={[3.2, 3.5, 0.4, 32]} /><meshStandardMaterial color="#7a6a52" roughness={1} /></mesh>
+            {mon.glb ? <MonumentGLB url={mon.glb} /> : <MonumentModel kind={mon.model} />}
           </group>
           <OrbitControls makeDefault enableDamping dampingFactor={0.08} autoRotate={spin} autoRotateSpeed={1.1} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI / 1.8} target={[0, 0.4, 0]} />
           <FilmPass/>
@@ -121,7 +139,7 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
           <button onClick={() => setSpin(s => !s)} className={`glass-soft rounded-full px-2.5 py-1 text-[11px] flex items-center gap-1.5 ${spin ? 'text-amber-200' : 'text-slate-300'}`}><RotateCw size={12} /> Auto-rotate {spin ? 'on' : 'off'}</button>
         </div>
       </div>
-      <p className="text-[11px] text-slate-500 px-4 mt-2">Simplified procedural reconstruction built for SOLARIS (no licensed GLB asset was available) — a recognisable silhouette, not an exact architectural survey.</p>
+      <p className="text-[11px] text-slate-500 px-4 mt-2">{mon.glb ? 'Licensed GLB model loaded on demand.' : 'Procedural reconstruction built for SOLARIS from architectural profiles (no licensed GLB asset was available) — recognisable proportions and silhouette, not an exact architectural survey.'}</p>
       <div className="p-4 pt-3 max-h-[40vh] overflow-y-auto">
         <div className="rounded-xl overflow-hidden border border-white/10 bg-black/40 min-h-[130px] flex items-center justify-center">
           {loading && <p className="text-xs text-slate-400 py-10">Loading photograph from Wikipedia…</p>}

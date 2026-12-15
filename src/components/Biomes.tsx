@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
 import FilmPass from '../film/FilmPass'
+import { barkTexture, leafAlphaTexture } from './textures'
 import { Sun, Moon, X, Sprout, PawPrint } from 'lucide-react'
 
 /* ---------------- shared chrome ---------------- */
@@ -96,12 +97,23 @@ function fbm(x: number, y: number, oct = 4) {
   for (let i = 0; i < oct; i++) { sum += amp * vnoise(x * f, y * f); norm += amp; amp *= 0.5; f *= 2.03; }
   return sum / norm;
 }
-/* Barchan-style ridges: crests elongated along wind (x), modulated by fBm. */
+/* Asymmetric barchan ridges: gentle windward (x−) rise, steep lee slip face.
+   A sawtooth phase along wind direction gives the classic crescent profile,
+   warped by fBm so crests wander naturally. A dry wadi channel is carved
+   along a meandering line for drainage-pattern realism. */
 function duneHeight(x: number, z: number) {
-  const ridge = Math.pow(0.5 + 0.5 * Math.sin(z * 0.34 + fbm(x * 0.05, z * 0.05, 3) * 3.2), 2.0);
+  const warp = fbm(x * 0.05, z * 0.05, 3) * 3.2;
+  const phase = (z * 0.055 + warp * 0.055 + x * 0.004) % 1;
+  const p = phase < 0 ? phase + 1 : phase;
+  const crest = p < 0.72
+    ? Math.sin((p / 0.72) * Math.PI * 0.5)          // long gentle stoss slope
+    : 1 - (p - 0.72) / 0.28;                        // steep slip face
+  const ridge = Math.pow(Math.max(0, crest), 1.6);
   const swell = fbm(x * 0.055, z * 0.055, 4) - 0.5;
   const detail = fbm(x * 0.35, z * 0.35, 3) - 0.5;
-  return (ridge * 1.55 + swell * 3.4 + detail * 0.55);
+  const wadiX = Math.sin(z * 0.11) * 9 + 4;
+  const wadi = Math.exp(-Math.pow((x - wadiX) / 2.4, 2)) * -1.15; // carved dry channel
+  return (ridge * 1.9 + swell * 3.2 + detail * 0.5 + wadi);
 }
 function sandTextures() {
   const dots = (base: string, speck: string[]) => {
@@ -162,10 +174,38 @@ function SaharaTerrain() {
     return g;
   }, []);
   return (
-    <mesh geometry={geo} receiveShadow>
+    <mesh geometry={geo} castShadow receiveShadow>
       <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.6} vertexColors roughness={1} metalness={0} />
     </mesh>
   )
+}
+
+/* Distant hamada plateau ridge ringing the horizon — layered silhouettes
+   give the erg real geographic depth instead of an abrupt plane edge. */
+function HamadaBackdrop() {
+  const geo = useMemo(() => {
+    const pts: number[] = [];
+    const idx: number[] = [];
+    const SEG = 72, R0 = 62, R1 = 96;
+    for (let i = 0; i <= SEG; i++) {
+      const a = (i / SEG) * Math.PI * 2;
+      const h = 4.5 + fbm(Math.cos(a) * 3 + 9, Math.sin(a) * 3, 3) * 9;
+      const x0 = Math.cos(a) * R0, z0 = Math.sin(a) * R0;
+      const x1 = Math.cos(a) * R1, z1 = Math.sin(a) * R1;
+      pts.push(x0, -1.5, z0, x1, h, z1);
+      if (i < SEG) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setFromPoints(pts.map((_, i) => new THREE.Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2])));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return (
+    <mesh geometry={geo}>
+      <meshStandardMaterial color="#8a6a4a" roughness={1} flatShading side={THREE.DoubleSide} />
+    </mesh>
+  );
 }
 /* Instanced hamada rocks + dry grass: one draw call each instead of meshes. */
 function RockScatter({ groundY }: { groundY: (x: number, z: number) => number }) {
@@ -261,28 +301,57 @@ function WindSand({ night }: { night: boolean }) {
   )
 }
 function Palm({ pos, s = 1, onClick }: { pos: [number, number, number]; s?: number; onClick?: () => void }) {
+  const bark = useMemo(() => barkTexture(2), []);
+  // curved frond: 3 chained segments drooping from the crown (no cones)
+  const fronds = useMemo(() => Array.from({ length: 9 }).map((_, i) => {
+    const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.2;
+    return { a, droop: 0.55 + (i % 3) * 0.18 };
+  }), []);
   return (
     <group position={pos} scale={s} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}
       onPointerOver={onClick ? (e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; } : undefined}>
-      <mesh position={[0, 1.4, 0]} rotation={[0.08, 0, 0.12]}><cylinderGeometry args={[0.09, 0.16, 2.8, 8]} /><meshStandardMaterial color="#8a6a48" roughness={0.95} /></mesh>
-      {[0, 1, 2, 3, 4, 5, 6, 7].map(i => {
-        const a = (i / 8) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 0.85, 2.95, Math.sin(a) * 0.85]} rotation={[Math.sin(a) * 0.85, 0, -Math.cos(a) * 0.85]}>
-            <coneGeometry args={[0.14, 1.7, 6]} /><meshStandardMaterial color="#4a7a34" roughness={0.9} />
-          </mesh>
-        );
-      })}
+      <mesh position={[0, 1.4, 0]} rotation={[0.06, 0, 0.1]} castShadow><cylinderGeometry args={[0.09, 0.17, 2.8, 9]} /><meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#9a7a58" roughness={0.95} /></mesh>
+      {fronds.map((f, i) => (
+        <group key={i} position={[0, 2.82, 0]} rotation={[0, -f.a, 0]}>
+          {[0, 1, 2].map(seg => (
+            <mesh key={seg} position={[0.55 + seg * 0.52, 0.34 - seg * seg * 0.16 - seg * f.droop * 0.22, 0]}
+              rotation={[0, 0, -0.5 - seg * 0.42 - f.droop * 0.2]} castShadow>
+              <boxGeometry args={[0.62, 0.035, 0.3]} />
+              <meshStandardMaterial color={seg === 2 ? '#5a8a3c' : '#4a7a34'} roughness={0.9} side={THREE.DoubleSide} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* hanging date clusters */}
+      {[0.5, 2.6, 4.4].map(a => (
+        <group key={a} position={[Math.cos(a) * 0.34, 2.45, Math.sin(a) * 0.34]}>
+          <mesh position={[0, -0.22, 0]}><cylinderGeometry args={[0.05, 0.09, 0.45, 7]} /><meshStandardMaterial color="#b87c2a" roughness={0.6} /></mesh>
+          <mesh position={[0, -0.5, 0]}><sphereGeometry args={[0.11, 9, 8]} /><meshStandardMaterial color="#c98a34" roughness={0.5} /></mesh>
+        </group>
+      ))}
       <mesh><sphereGeometry args={[1, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     </group>
   )
 }
 function Acacia({ pos, s = 1, onClick }: { pos: [number, number, number]; s?: number; onClick?: () => void }) {
+  const bark = useMemo(() => barkTexture(2), []);
+  const leaf = useMemo(() => leafAlphaTexture(), []);
   return (
     <group position={pos} scale={s} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}>
-      <mesh position={[0, 1, 0]}><cylinderGeometry args={[0.12, 0.2, 2, 8]} /><meshStandardMaterial color="#6a4c30" roughness={0.95} /></mesh>
-      <mesh position={[0, 2.25, 0]} scale={[1.5, 0.35, 1.5]}><sphereGeometry args={[1, 14, 10]} /><meshStandardMaterial color="#5a7035" roughness={0.95} /></mesh>
-      <mesh position={[0.7, 2.0, 0.3]} scale={[1.1, 0.3, 1.1]}><sphereGeometry args={[1, 12, 10]} /><meshStandardMaterial color="#687d3d" roughness={0.95} /></mesh>
+      <mesh position={[0, 1.05, 0]} castShadow><cylinderGeometry args={[0.1, 0.22, 2.1, 8]} /><meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#7a5c3e" roughness={1} /></mesh>
+      {/* branching limbs reaching the umbrella canopy */}
+      {[0.45, 1.3, 2.15, 3.0, 3.9, 4.8].map((a, i) => (
+        <mesh key={i} position={[Math.cos(a) * 0.55, 1.95, Math.sin(a) * 0.55]} rotation={[Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75]} castShadow>
+          <cylinderGeometry args={[0.035, 0.06, 1.25, 6]} /><meshStandardMaterial map={bark} color="#7a5c3e" roughness={1} />
+        </mesh>
+      ))}
+      {/* flat-topped umbrella canopy: layered alpha-leaf cards, not spheres */}
+      {[0, 1, 2].map(layer => (
+        <mesh key={layer} position={[layer * 0.22 - 0.2, 2.42 + layer * 0.1, (layer % 2) * 0.24 - 0.1]} rotation={[-Math.PI / 2 + 0.12 * layer, 0, layer * 0.5]} castShadow>
+          <planeGeometry args={[2.5 - layer * 0.35, 2.5 - layer * 0.35]} />
+          <meshStandardMaterial map={leaf} alphaTest={0.35} side={THREE.DoubleSide} color="#8aa868" roughness={0.95} />
+        </mesh>
+      ))}
       <mesh><sphereGeometry args={[1, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     </group>
   )
@@ -329,12 +398,17 @@ export function SaharaExplorer() {
   }, []);
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
-      <Canvas camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
+      <Canvas camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
         <color attach="background" args={[night ? '#0a1226' : '#e8b06a']} />
-        <fog attach="fog" args={[night ? '#0a1226' : '#e8b06a', night ? 38 : 45, 120]} />
-        <ambientLight intensity={night ? 0.25 : 0.55} color={night ? '#8fb4ff' : '#ffe8c0'} />
-        <directionalLight position={night ? [-14, 10, -8] : [18, 24, 10]} intensity={night ? 0.5 : 1.9} color={night ? '#bcd2ff' : '#fff0c8'} castShadow />
+        <fog attach="fog" args={[night ? '#0a1226' : '#e8b06a', night ? 38 : 45, 130]} />
+        <ambientLight intensity={night ? 0.18 : 0.4} color={night ? '#8fb4ff' : '#ffe8c0'} />
+        <hemisphereLight args={[night ? '#33457a' : '#ffe0b0', night ? '#1a140e' : '#8a6a48', night ? 0.4 : 0.65]} />
+        <directionalLight position={night ? [-14, 10, -8] : [18, 24, 10]} intensity={night ? 0.5 : 2.0} color={night ? '#bcd2ff' : '#fff0c8'} castShadow
+          shadow-mapSize={[2048, 2048]} shadow-camera-left={-34} shadow-camera-right={34}
+          shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-near={1} shadow-camera-far={90}
+          shadow-bias={-0.0004} shadow-normalBias={0.06} />
         <SaharaTerrain />
+        <HamadaBackdrop />
         <RockScatter groundY={groundY} />
         <GrassTufts groundY={groundY} />
         <WindSand night={night} />
@@ -430,43 +504,69 @@ function AmazonTerrain() {
     return g;
   }, []);
   return (
-    <mesh geometry={geo} receiveShadow>
+    <mesh geometry={geo} castShadow receiveShadow>
       <meshStandardMaterial vertexColors roughness={0.97} metalness={0} />
     </mesh>
   )
 }
+function ribbonGeo(zs: number[], cxAt: (z: number) => number, half: number, y: number) {
+  const pts: THREE.Vector3[] = []; const uvs: number[] = []; const idx: number[] = [];
+  zs.forEach((z, i) => {
+    const cx = cxAt(z);
+    const dx = (cxAt(z + 0.6) - cxAt(z - 0.6)) || 0.001;
+    const len = Math.hypot(dx, 1.2);
+    const nx = 1.2 / len, nz = -dx / len;
+    pts.push(new THREE.Vector3(cx - nx * half, y, z - nz * half));
+    pts.push(new THREE.Vector3(cx + nx * half, y, z + nz * half));
+    uvs.push(0, i * 0.7, 1, i * 0.7);
+    if (i < zs.length - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setFromPoints(pts);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 function River() {
-  const ref = useRef<THREE.Mesh>(null!);
-  const geo = useMemo(() => {
-    // ribbon following the carved channel so the river never cuts the bank
-    const pts: THREE.Vector3[] = [];
-    const idx: number[] = [];
-    const SEG = 60, HALF = 2.4;
-    for (let i = 0; i <= SEG; i++) {
-      const z = -42 + (i / SEG) * 84;
-      const cx = riverXAt(z);
-      const dx = (riverXAt(z + 0.6) - riverXAt(z - 0.6)) || 0.001;
-      const len = Math.hypot(dx, 1.2);
-      const nx = 1.2 / len, nz = -dx / len;
-      pts.push(new THREE.Vector3(cx - nx * HALF, -0.55, z - nz * HALF));
-      pts.push(new THREE.Vector3(cx + nx * HALF, -0.55, z + nz * HALF));
-      if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const matRef = useRef<THREE.MeshStandardMaterial>(null!);
+  const bump = useMemo(() => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const c = cv.getContext('2d')!;
+    c.fillStyle = '#808080'; c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 700; i++) {
+      const y = Math.random() * 256;
+      c.strokeStyle = Math.random() < 0.5 ? 'rgba(200,200,200,0.5)' : 'rgba(90,90,90,0.5)';
+      c.lineWidth = 1 + Math.random() * 2.5;
+      c.beginPath(); c.moveTo(Math.random() * 200, y);
+      c.lineTo(40 + Math.random() * 216, y + (Math.random() - 0.5) * 6); c.stroke();
     }
-    const g = new THREE.BufferGeometry();
-    g.setFromPoints(pts);
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return g;
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }, []);
+  const { main, trib } = useMemo(() => {
+    const zs = Array.from({ length: 61 }, (_, i) => -42 + (i / 60) * 84);
+    const main = ribbonGeo(zs, riverXAt, 2.4, -0.55);
+    // tributary joining at z≈8, heading east: parametrise by t along its own path
+    const tzs = Array.from({ length: 25 }, (_, i) => 8 - i * 0.9);
+    const trib = ribbonGeo(tzs, (z: number) => riverXAt(8) + (8 - z) * 1.15, 1.15, -0.62);
+    return { main, trib };
   }, []);
   useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const m = ref.current.material as THREE.MeshStandardMaterial;
-    m.roughness = 0.16 + Math.sin(clock.elapsedTime * 1.3) * 0.04;
+    if (!matRef.current) return;
+    matRef.current.roughness = 0.16 + Math.sin(clock.elapsedTime * 1.3) * 0.04;
+    bump.offset.y = (clock.elapsedTime * 0.06) % 1;
   });
   return (
-    <mesh ref={ref} geometry={geo}>
-      <meshStandardMaterial color="#2e6a82" roughness={0.18} metalness={0.18} transparent opacity={0.93} side={THREE.DoubleSide} />
-    </mesh>
+    <group>
+      <mesh geometry={main}>
+        <meshStandardMaterial ref={matRef} color="#2e6a82" roughness={0.18} metalness={0.18} transparent opacity={0.93} side={THREE.DoubleSide} bumpMap={bump} bumpScale={0.7} />
+      </mesh>
+      <mesh geometry={trib}>
+        <meshStandardMaterial color="#2e6a82" roughness={0.2} metalness={0.18} transparent opacity={0.9} side={THREE.DoubleSide} bumpMap={bump} bumpScale={0.7} />
+      </mesh>
+    </group>
   )
 }
 function CanopyTree({ pos, h = 4, onPlant }: { pos: [number, number, number]; h?: number; onPlant?: () => void }) {
@@ -493,16 +593,32 @@ function Emergent({ pos, onPlant }: { pos: [number, number, number]; onPlant?: (
     </group>
   )
 }
-/* Instanced forest: trunks + clustered canopy blobs with per-instance
-   scale/rotation/colour variation. Replaces dozens of individual tree
-   groups (hundreds of draw calls) with a few instanced draws. */
+/* Instanced forest tiers: curved trunks (bark texture) + clustered leaf-card
+   canopies with per-instance scale/rotation/colour. Replaces dozens of
+   individual tree groups with a few instanced draws. */
+function curvedTrunkGeo() {
+  const g = new THREE.CylinderGeometry(0.13, 0.3, 1, 7, 6);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) + 0.5;
+    const bend = y * y * 0.16;
+    pos.setX(i, pos.getX(i) + bend);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 function ForestInstances({ trees }: { trees: [number, number, number][] }) {
   const trunkRef = useRef<THREE.InstancedMesh>(null!);
   const canRef = useRef<THREE.InstancedMesh>(null!);
-  const trunkGeo = useMemo(() => new THREE.CylinderGeometry(0.14, 0.3, 1, 7), []);
+  const cardRef = useRef<THREE.InstancedMesh>(null!);
+  const trunkGeo = useMemo(() => curvedTrunkGeo(), []);
   const canGeo = useMemo(() => new THREE.IcosahedronGeometry(1.15, 1), []);
-  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a4230', roughness: 1 }), []);
+  const cardGeo = useMemo(() => new THREE.PlaneGeometry(2.1, 2.1), []);
+  const bark = useMemo(() => barkTexture(2), []);
+  const leaf = useMemo(() => leafAlphaTexture(), []);
+  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ map: bark, bumpMap: bark, bumpScale: 0.4, color: '#8a6c4e', roughness: 1 }), [bark]);
   const canMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true }), []);
+  const cardMat = useMemo(() => new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.32, side: THREE.DoubleSide, color: '#ffffff', roughness: 0.95 }), [leaf]);
   useEffect(() => {
     if (!trunkRef.current || !canRef.current) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -531,24 +647,44 @@ function ForestInstances({ trees }: { trees: [number, number, number][] }) {
       canRef.current.setColorAt(i * 3, col);
       col.offsetHSL(0.01, 0, 0.04); canRef.current.setColorAt(i * 3 + 1, col);
       col.offsetHSL(-0.015, 0, -0.03); canRef.current.setColorAt(i * 3 + 2, col);
+      // leaf cards: 3 crossed alpha planes per crown for feathery silhouette
+      if (cardRef.current) {
+        for (let k = 0; k < 3; k++) {
+          e.set(rnd() * 0.7 - 0.2, rnd() * Math.PI, rnd() * 0.5 - 0.25); q.setFromEuler(e);
+          v.set(x + (rnd() - 0.5) * 1.2, y + h + 0.75 + (rnd() - 0.5) * 0.5, z + (rnd() - 0.5) * 1.2);
+          const cs = cw * (1.5 + rnd() * 0.5); sc.set(cs, cs, cs);
+          m.compose(v, q, sc);
+          cardRef.current.setMatrixAt(i * 3 + k, m);
+          col.set(greens[rnd() * greens.length | 0]).offsetHSL(0.01, 0.05, 0.06);
+          cardRef.current.setColorAt(i * 3 + k, col);
+        }
+      }
     });
     trunkRef.current.instanceMatrix.needsUpdate = true;
     canRef.current.instanceMatrix.needsUpdate = true;
     if (canRef.current.instanceColor) canRef.current.instanceColor.needsUpdate = true;
-    trunkRef.current.castShadow = true; canRef.current.castShadow = true;
+    trunkRef.current.castShadow = true; trunkRef.current.receiveShadow = true;
+    canRef.current.castShadow = true;
+    if (cardRef.current) {
+      cardRef.current.instanceMatrix.needsUpdate = true;
+      if (cardRef.current.instanceColor) cardRef.current.instanceColor.needsUpdate = true;
+      cardRef.current.castShadow = false; // alpha cards: shadow cost without shape benefit
+    }
   }, [trees]);
   return (
     <>
       <instancedMesh ref={trunkRef} args={[trunkGeo, trunkMat, trees.length]} />
       <instancedMesh ref={canRef} args={[canGeo, canMat, trees.length * 3]} />
+      <instancedMesh ref={cardRef} args={[cardGeo, cardMat, trees.length * 3]} />
     </>
   )
 }
-/* Instanced fern/undergrowth tufts carpeting the forest floor. */
+/* Instanced fern fronds (crossed leaf-alpha cards) carpeting the forest floor. */
 function Undergrowth({ count = 420 }: { count?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null!);
-  const geo = useMemo(() => new THREE.ConeGeometry(0.34, 0.5, 6), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), []);
+  const geo = useMemo(() => new THREE.PlaneGeometry(0.9, 0.9), []);
+  const leaf = useMemo(() => leafAlphaTexture(), []);
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.32, side: THREE.DoubleSide, color: '#ffffff', roughness: 1 }), [leaf]);
   useEffect(() => {
     if (!ref.current) return;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -560,9 +696,9 @@ function Undergrowth({ count = 420 }: { count?: number }) {
       const x = (rnd() - 0.5) * 72, z = (rnd() - 0.5) * 72;
       const dR = Math.abs(x - riverXAt(z));
       if (dR < 3.1) continue;
-      const s = 0.6 + rnd() * 1.5;
-      e.set((rnd() - 0.5) * 0.3, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.3); q.setFromEuler(e);
-      v.set(x, amazonGroundH(x, z) + 0.2 * s, z); sc.set(s, s * (0.8 + rnd() * 0.5), s);
+      const s = 0.7 + rnd() * 1.6;
+      e.set(-Math.PI / 2 + (rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.6); q.setFromEuler(e);
+      v.set(x, amazonGroundH(x, z) + 0.32 * s, z); sc.set(s, s * (0.8 + rnd() * 0.5), s);
       m.compose(v, q, sc); ref.current.setMatrixAt(placed, m);
       col.setHSL(0.26 + rnd() * 0.05, 0.42, 0.24 + rnd() * 0.14);
       ref.current.setColorAt(placed, col);
@@ -581,10 +717,33 @@ function Waterfall({ pos }: { pos: [number, number, number] }) {
   });
   return (
     <group position={pos}>
-      <mesh position={[0, 1.2, 0]}><dodecahedronGeometry args={[1.4, 0]} /><meshStandardMaterial color="#6a6a5f" roughness={1} flatShading /></mesh>
-      <mesh ref={ref} position={[0, 0.8, 0.9]}><boxGeometry args={[1.4, 2.2, 0.12]} /><meshStandardMaterial color="#a8d0dc" transparent opacity={0.6} roughness={0.15} /></mesh>
+      <mesh position={[0, 1.2, 0]} castShadow receiveShadow><dodecahedronGeometry args={[1.4, 0]} /><meshStandardMaterial color="#6a6a5f" roughness={1} flatShading /></mesh>
+      <mesh position={[-1.1, 0.5, 0.5]} castShadow><dodecahedronGeometry args={[0.7, 0]} /><meshStandardMaterial color="#5f5f55" roughness={1} flatShading /></mesh>
+      <mesh position={[1.15, 0.4, 0.4]} castShadow><dodecahedronGeometry args={[0.6, 0]} /><meshStandardMaterial color="#75755f" roughness={1} flatShading /></mesh>
+      {/* layered falls: bright core sheet, softer outer sheets, foam ring */}
+      <mesh ref={ref} position={[0, 0.85, 0.95]}><boxGeometry args={[1.1, 2.3, 0.08]} /><meshStandardMaterial color="#cfeaf2" transparent opacity={0.62} roughness={0.12} /></mesh>
+      <mesh position={[-0.55, 0.7, 0.8]} rotation={[0, 0.35, 0]}><boxGeometry args={[0.55, 1.9, 0.06]} /><meshStandardMaterial color="#a8d0dc" transparent opacity={0.38} roughness={0.2} /></mesh>
+      <mesh position={[0.55, 0.7, 0.8]} rotation={[0, -0.35, 0]}><boxGeometry args={[0.55, 1.9, 0.06]} /><meshStandardMaterial color="#a8d0dc" transparent opacity={0.38} roughness={0.2} /></mesh>
+      <mesh position={[0, 0.08, 1.25]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.5, 1.15, 24]} /><meshStandardMaterial color="#dff2f2" transparent opacity={0.55} roughness={0.3} /></mesh>
     </group>
   )
+}
+/* Fallen nurse logs on the forest floor — bark-textured, mossy ends. */
+function FallenLogs() {
+  const bark = useMemo(() => barkTexture(2), []);
+  const logs: { p: [number, number, number]; ry: number; len: number }[] = [
+    { p: [-9, 0, 5], ry: 0.7, len: 5.2 }, { p: [7, 0, -13], ry: 2.2, len: 4.4 }, { p: [-3, 0, 17], ry: 1.4, len: 3.8 },
+  ];
+  return (
+    <group>
+      {logs.map((l, i) => (
+        <group key={i} position={[l.p[0], amazonGroundH(l.p[0], l.p[2]) + 0.22, l.p[2]]} rotation={[0, l.ry, Math.PI / 2]}>
+          <mesh castShadow receiveShadow><cylinderGeometry args={[0.2, 0.26, l.len, 9]} /><meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#6e5c44" roughness={1} /></mesh>
+          <mesh position={[0, l.len / 2, 0]}><circleGeometry args={[0.2, 12]} /><meshStandardMaterial color="#c8a878" roughness={0.9} /></mesh>
+        </group>
+      ))}
+    </group>
+  );
 }
 function WaterLily({ pos, onPlant }: { pos: [number, number, number]; onPlant?: () => void }) {
   return (
@@ -649,30 +808,44 @@ export function AmazonExplorer() {
   const pickAnimal = (s: Species) => { setAnimal(s); setPlant(null); };
   const pickPlant = (p: PlantInfo) => { setPlant(p); setAnimal(null); };
   const treePositions = useMemo(() => {
+    // Tiered by height: sparse emergents, dense mid-canopy, palms understory.
     const out: [number, number, number][] = [];
     let seed = 42;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 46; i++) {
-      const x = (rnd() - 0.5) * 68, z = (rnd() - 0.5) * 68;
-      if (Math.abs(x - riverXAt(z)) < 4.5) continue;
-      out.push([x, z, 3.2 + rnd() * 2.2]);
-    }
+    const scatter = (n: number, hMin: number, hMax: number) => {
+      let placed = 0, guard = 0;
+      while (placed < n && guard++ < n * 30) {
+        const x = (rnd() - 0.5) * 68, z = (rnd() - 0.5) * 68;
+        if (Math.abs(x - riverXAt(z)) < 4.5) continue;
+        if (out.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 2.6)) continue;
+        out.push([x, z, hMin + rnd() * (hMax - hMin)]);
+        placed++;
+      }
+    };
+    scatter(7, 7.5, 9.5);   // emergents
+    scatter(44, 3.4, 5.6);  // mid-canopy
+    scatter(26, 1.9, 3.0);  // palms / understory trees
     return out;
   }, []);
   const groundAt = (x: number, z: number) => amazonGroundH(x, z);
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
-      <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
+      <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
         <color attach="background" args={['#1d3d26']} />
         <fog attach="fog" args={['#27402c', 24, 88]} />
-        <ambientLight intensity={0.6} color="#cfe8c8" />
-        <directionalLight position={[16, 26, 10]} intensity={1.6} color="#eef5c8" castShadow />
+        <ambientLight intensity={0.42} color="#cfe8c8" />
+        <hemisphereLight args={['#cfe8b8', '#2e4420', 0.55]} />
+        <directionalLight position={[16, 26, 10]} intensity={1.7} color="#eef5c8" castShadow
+          shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
+          shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
+          shadow-bias={-0.0004} shadow-normalBias={0.05} />
         <AmazonTerrain />
         <River />
         <Mist />
         <LightShafts />
         <ForestInstances trees={treePositions} />
         <Undergrowth />
+        <FallenLogs />
         <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0])} />
         <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0])} />
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2])} />
