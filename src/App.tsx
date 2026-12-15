@@ -351,7 +351,7 @@ export default function App(){
       {view==='discover' && <LearnSection/>}
       </div>
 
-      <AudioControls/>
+      <AudioControls view={view} />
       <footer id="about" className="border-t border-white/[0.07] bg-[#04060f] scroll-mt-16">
         <div className="max-w-7xl mx-auto px-5 py-14 grid md:grid-cols-3 gap-10">
           <div>
