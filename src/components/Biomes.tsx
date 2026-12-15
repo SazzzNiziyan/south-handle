@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, Html, Environment } from '@react-three/drei'
+import { OrbitControls, Html, Environment, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
@@ -957,123 +957,158 @@ function Emergent({ pos, onPlant }: { pos: [number, number, number]; onPlant?: (
     </group>
   )
 }
-/* Instanced forest tiers: curved trunks (bark texture) + clustered leaf-card
-   canopies with per-instance scale/rotation/colour. Replaces dozens of
-   individual tree groups with a few instanced draws. */
-function curvedTrunkGeo() {
-  const g = new THREE.CylinderGeometry(0.13, 0.3, 1, 7, 6);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) + 0.5;
-    const bend = y * y * 0.16;
-    pos.setX(i, pos.getX(i) + bend);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-function ForestInstances({ trees }: { trees: [number, number, number][] }) {
-  const trunkRef = useRef<THREE.InstancedMesh>(null!);
-  const canRef = useRef<THREE.InstancedMesh>(null!);
-  const cardRef = useRef<THREE.InstancedMesh>(null!);
-  const trunkGeo = useMemo(() => curvedTrunkGeo(), []);
-  const canGeo = useMemo(() => displacedCanopyGeo(1.15, 7), []);
-  const cardGeo = useMemo(() => new THREE.PlaneGeometry(2.1, 2.1), []);
-  const bark = useMemo(() => barkTexture(2), []);
-  const leaf = useMemo(() => leafAlphaTexture(), []);
-  const trunkMat = useMemo(() => new THREE.MeshStandardMaterial({ map: bark, bumpMap: bark, bumpScale: 0.4, color: '#8a6c4e', roughness: 1 }), [bark]);
-  const canMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true }), []);
-  const cardMat = useMemo(() => new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.32, side: THREE.DoubleSide, color: '#ffffff', roughness: 0.95 }), [leaf]);
-  useEffect(() => {
-    if (!trunkRef.current || !canRef.current) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const col = new THREE.Color();
-    let seed = 1234;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    trees.forEach(([x, z, h], i) => {
-      const y = amazonGroundH(x, z);
-      const lean = (rnd() - 0.5) * 0.12;
-      e.set(lean, rnd() * Math.PI * 2, lean); q.setFromEuler(e);
-      v.set(x, y + h / 2, z); sc.set(1, h, 1);
-      m.compose(v, q, sc); trunkRef.current.setMatrixAt(i, m);
-      // canopy: main blob + 2 offset satellites for an irregular crown
-      const cw = 1.35 + rnd() * 0.9;
-      const greens = ['#2f5c28', '#3d6e32', '#355f2a', '#447a36', '#2a5224'];
-      const blob = (ox: number, oy: number, oz: number, s: number) => {
-        e.set(rnd() * 0.6, rnd() * Math.PI * 2, rnd() * 0.6); q.setFromEuler(e);
-        v.set(x + ox, y + h + oy, z + oz); sc.set(s * cw, s * cw * 0.62, s * cw);
-        m.compose(v, q, sc); return m.clone();
-      };
-      canRef.current.setMatrixAt(i * 3, blob(0, 0.7, 0, 1));
-      canRef.current.setMatrixAt(i * 3 + 1, blob(0.85, 0.35, 0.4, 0.62));
-      canRef.current.setMatrixAt(i * 3 + 2, blob(-0.75, 0.45, -0.3, 0.58));
-      col.set(greens[rnd() * greens.length | 0]);
-      col.offsetHSL(0, 0, (rnd() - 0.5) * 0.05);
-      canRef.current.setColorAt(i * 3, col);
-      col.offsetHSL(0.01, 0, 0.04); canRef.current.setColorAt(i * 3 + 1, col);
-      col.offsetHSL(-0.015, 0, -0.03); canRef.current.setColorAt(i * 3 + 2, col);
-      // leaf cards: 3 crossed alpha planes per crown for feathery silhouette
-      if (cardRef.current) {
-        for (let k = 0; k < 3; k++) {
-          e.set(rnd() * 0.7 - 0.2, rnd() * Math.PI, rnd() * 0.5 - 0.25); q.setFromEuler(e);
-          v.set(x + (rnd() - 0.5) * 1.2, y + h + 0.75 + (rnd() - 0.5) * 0.5, z + (rnd() - 0.5) * 1.2);
-          const cs = cw * (1.5 + rnd() * 0.5); sc.set(cs, cs, cs);
-          m.compose(v, q, sc);
-          cardRef.current.setMatrixAt(i * 3 + k, m);
-          col.set(greens[rnd() * greens.length | 0]).offsetHSL(0.01, 0.05, 0.06);
-          cardRef.current.setColorAt(i * 3 + k, col);
-        }
-      }
+/* ---- GLB instance layers (Amazon rebuild 2026-12-15) ----
+   Backdrop/understory tiers are now real GLB geometry instanced in bulk:
+   - canopy/mid trees: decimated mahogany GLB (plant:forest-mahogany) at the
+     curated treePositions (perimeter backdrop) plus a sparse mid ring;
+   - understory: bush clusters + grass tufts spatially extracted from the
+     user-provided Dirt Road model (99.Miles, CC-BY) — species-neutral
+     ground cover; its conifer canopy/trunks were evaluated and rejected
+     for Amazon (temperate growth forms);
+   - rocks: Broken_Rocks clusters from the same source, riverbank-biased.
+   This replaces the previous displaced-icosahedron canopy blobs + grey
+   leaf-alpha cards (the translucent-square artifact). Each GLB is loaded
+   once and instanced (one draw call per mesh part); placements are seeded
+   and grounded with amazonGroundH so nothing floats. */
+type InstancePlacement = { x: number; z: number; s: number; rot: number };
+
+function GLBInstanceLayer({ assetKey, placements, sink = 0.2, castShadow = true, receiveShadow = false, alphaCutout = 0 }: {
+  assetKey: string; placements: InstancePlacement[]; sink?: number; castShadow?: boolean; receiveShadow?: boolean; alphaCutout?: number;
+}) {
+  const asset = sketchfabAssetForPlant(assetKey);
+  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/plants/forest-mahogany.glb');
+  const meshes = useMemo(() => {
+    if (!asset || placements.length === 0) return [];
+    const scene = gltf.scene.clone(true);
+    const box = new THREE.Box3().setFromObject(scene);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const s0 = asset.targetHeight / Math.max(size.y, 1e-6);
+    const parts: THREE.InstancedMesh[] = [];
+    const M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), C = new THREE.Matrix4();
+    const q = new THREE.Quaternion(), e = new THREE.Euler();
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as THREE.Material).clone();
+      // Extracted bush/tuft cards export opaque (Blender alpha unconnected);
+      // force alpha cutout so only foliage pixels render (no grey squares).
+      if (alphaCutout > 0 && 'alphaTest' in mat) { (mat as THREE.MeshStandardMaterial).alphaTest = alphaCutout; }
+      const im = new THREE.InstancedMesh(mesh.geometry, mat, placements.length);
+      placements.forEach((pl, i) => {
+        const k = s0 * pl.s;
+        e.set(0, pl.rot, 0); q.setFromEuler(e);
+        T.makeTranslation(pl.x, amazonGroundH(pl.x, pl.z) - sink, pl.z);
+        R.makeRotationFromQuaternion(q);
+        S.makeScale(k, k, k);
+        C.makeTranslation(-center.x, -box.min.y, -center.z);
+        M.copy(T).multiply(R).multiply(S).multiply(C);
+        im.setMatrixAt(i, M);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = castShadow;
+      im.receiveShadow = receiveShadow;
+      im.frustumCulled = false;
+      parts.push(im);
     });
-    trunkRef.current.instanceMatrix.needsUpdate = true;
-    canRef.current.instanceMatrix.needsUpdate = true;
-    if (canRef.current.instanceColor) canRef.current.instanceColor.needsUpdate = true;
-    trunkRef.current.castShadow = true; trunkRef.current.receiveShadow = true;
-    canRef.current.castShadow = true;
-    if (cardRef.current) {
-      cardRef.current.instanceMatrix.needsUpdate = true;
-      if (cardRef.current.instanceColor) cardRef.current.instanceColor.needsUpdate = true;
-      cardRef.current.castShadow = false; // alpha cards: shadow cost without shape benefit
-    }
-  }, [trees]);
-  return (
-    <>
-      <instancedMesh ref={trunkRef} args={[trunkGeo, trunkMat, trees.length]} />
-      <instancedMesh ref={canRef} args={[canGeo, canMat, trees.length * 3]} />
-      <instancedMesh ref={cardRef} args={[cardGeo, cardMat, trees.length * 3]} />
-    </>
-  )
+    return parts;
+  }, [gltf, asset, placements, sink, castShadow, receiveShadow]);
+  if (!asset) return null;
+  return <group>{meshes.map((m, i) => <primitive key={i} object={m} />)}</group>;
 }
-/* Instanced fern fronds (crossed leaf-alpha cards) carpeting the forest floor. */
-function Undergrowth({ count = 420 }: { count?: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null!);
-  const geo = useMemo(() => new THREE.PlaneGeometry(0.9, 0.9), []);
-  const leaf = useMemo(() => leafAlphaTexture(), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.32, side: THREE.DoubleSide, color: '#ffffff', roughness: 1 }), [leaf]);
-  useEffect(() => {
-    if (!ref.current) return;
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    const col = new THREE.Color();
-    let seed = 555;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+function seededRnd(seed: number) {
+  let s = seed;
+  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+}
+
+/* Canopy layer: mahogany instances at the curated backdrop positions plus a
+   sparse mid ring for depth. Heights come from treePositions (h in world
+   units; forest-mahogany targetHeight is 6). */
+function ForestInstances({ trees }: { trees: [number, number, number][] }) {
+  const placements = useMemo<InstancePlacement[]>(() => {
+    const out: InstancePlacement[] = trees.map(([x, z, h], i) => ({ x, z, s: h / 6, rot: (i * 2.399963) % (Math.PI * 2) }));
+    const rnd = seededRnd(2024);
     let placed = 0, guard = 0;
-    while (placed < count && guard++ < count * 20) {
-      const x = (rnd() - 0.5) * 72, z = (rnd() - 0.5) * 72;
-      const dR = Math.abs(x - riverXAt(z));
-      if (dR < 3.1) continue;
-      const s = 0.7 + rnd() * 1.6;
-      e.set(-Math.PI / 2 + (rnd() - 0.5) * 0.9, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.6); q.setFromEuler(e);
-      v.set(x, amazonGroundH(x, z) + 0.32 * s, z); sc.set(s, s * (0.8 + rnd() * 0.5), s);
-      m.compose(v, q, sc); ref.current.setMatrixAt(placed, m);
-      col.setHSL(0.26 + rnd() * 0.05, 0.42, 0.24 + rnd() * 0.14);
-      ref.current.setColorAt(placed, col);
+    while (placed < 16 && guard++ < 600) {
+      const ang = rnd() * Math.PI * 2;
+      const rad = 18 + rnd() * 9;
+      const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad;
+      if (Math.abs(x - riverXAt(z)) < 4.5) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 3.4)) continue;
+      out.push({ x, z, s: 0.75 + rnd() * 0.45, rot: rnd() * Math.PI * 2 });
       placed++;
     }
-    ref.current.count = placed;
-    ref.current.instanceMatrix.needsUpdate = true;
-    if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
-  }, [count]);
-  return <instancedMesh ref={ref} args={[geo, mat, count]} />;
+    return out;
+  }, [trees]);
+  return <GLBInstanceLayer assetKey="forest-mahogany" placements={placements} sink={0.35} receiveShadow />;
 }
+
+/* Understory: extracted bush clusters + grass tufts (species-neutral ground
+   cover from the Dirt Road model). Replaces the crossed fern-card planes. */
+function Undergrowth({ count = 420 }: { count?: number }) {
+  const { bushesA, bushesB, tufts } = useMemo(() => {
+    const rnd = seededRnd(555);
+    const a: InstancePlacement[] = [], b: InstancePlacement[] = [], t: InstancePlacement[] = [];
+    const scatter = (n: number, minDR: number, sMin: number, sMax: number) => {
+      const res: InstancePlacement[] = [];
+      let placed = 0, guard = 0;
+      while (placed < n && guard++ < n * 20) {
+        const x = (rnd() - 0.5) * 76, z = (rnd() - 0.5) * 76;
+        if (Math.hypot(x, z) > 40) continue;
+        if (Math.abs(x - riverXAt(z)) < minDR) continue;
+        const s = sMin + rnd() * (sMax - sMin);
+        res.push({ x, z, s, rot: rnd() * Math.PI * 2 });
+        placed++;
+      }
+      return res;
+    };
+    const bushCount = Math.round(count * 0.36);
+    scatter(bushCount, 3.3, 0.8, 1.9).forEach((pl, i) => (i % 2 === 0 ? a : b).push(pl));
+    scatter(count - bushCount, 3.0, 0.7, 1.7).forEach((pl) => t.push(pl));
+    return { bushesA: a, bushesB: b, tufts: t };
+  }, [count]);
+  return (
+    <>
+      <GLBInstanceLayer assetKey="forest-bush-a" placements={bushesA} sink={0.12} alphaCutout={0.45} />
+      <GLBInstanceLayer assetKey="forest-bush-b" placements={bushesB} sink={0.12} alphaCutout={0.45} />
+      <GLBInstanceLayer assetKey="forest-tuft" placements={tufts} sink={0.05} castShadow={false} alphaCutout={0.45} />
+    </>
+  );
+}
+
+/* Riverbank rocks: extracted Broken_Rocks clusters, biased to the waterline
+   (dR 3.2–7 from the centreline) plus general forest-floor scatter. */
+function ForestRocks() {
+  const { rocksA, rocksB } = useMemo(() => {
+    const rnd = seededRnd(777);
+    const a: InstancePlacement[] = [], b: InstancePlacement[] = [];
+    let placed = 0, guard = 0;
+    while (placed < 36 && guard++ < 800) {
+      let x: number, z: number;
+      if (rnd() < 0.6) {
+        z = (rnd() - 0.5) * 60;
+        const side = rnd() < 0.5 ? -1 : 1;
+        x = riverXAt(z) + side * (3.2 + rnd() * 3.8);
+      } else {
+        x = (rnd() - 0.5) * 72; z = (rnd() - 0.5) * 72;
+        if (Math.abs(x - riverXAt(z)) < 3.4) continue;
+      }
+      if (Math.hypot(x, z) > 38) continue;
+      const pl = { x, z, s: 0.7 + rnd() * 1.7, rot: rnd() * Math.PI * 2 };
+      (placed % 2 === 0 ? a : b).push(pl);
+      placed++;
+    }
+    return { rocksA: a, rocksB: b };
+  }, []);
+  return (
+    <>
+      <GLBInstanceLayer assetKey="forest-rock-a" placements={rocksA} sink={0.3} receiveShadow />
+      <GLBInstanceLayer assetKey="forest-rock-b" placements={rocksB} sink={0.3} receiveShadow />
+    </>
+  );
+}
+
 function Waterfall({ pos }: { pos: [number, number, number] }) {
   const sheetRef = useRef<THREE.MeshPhysicalMaterial>(null!);
   const sprayRef = useRef<THREE.Points>(null!);
@@ -1233,9 +1268,23 @@ function Mist() {
     }
     p.needsUpdate = true;
   });
+  // Soft radial sprite: without a map, THREE.Points render as hard squares
+  // (the "grey squares" artifact seen across the Amazon scene).
+  const sprite = useMemo(() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const ctx = cv.getContext('2d')!;
+    const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grd.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(cv);
+  }, []);
   return (
     <points ref={ref} geometry={geo}>
-      <pointsMaterial size={1.8} color="#dff0e2" transparent opacity={0.1} depthWrite={false} sizeAttenuation />
+      <pointsMaterial size={2.6} map={sprite} alphaMap={sprite} color="#dff0e2" transparent opacity={0.16} depthWrite={false} sizeAttenuation />
     </points>
   )
 }
@@ -1433,8 +1482,11 @@ export function AmazonExplorer() {
         <River />
         <Mist />
         <LightShafts />
-        <ForestInstances trees={treePositions} />
-        <Undergrowth />
+        <React.Suspense fallback={null}>
+          <ForestInstances trees={treePositions} />
+          <Undergrowth />
+          <ForestRocks />
+        </React.Suspense>
         <FallenLogs />
         {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
             the inherited camera direction put these shots inside the trunk
