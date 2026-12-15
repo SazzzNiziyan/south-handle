@@ -2,23 +2,13 @@
 $ErrorActionPreference = 'SilentlyContinue'
 New-Item -ItemType Directory -Force '.sketchfab-staging' | Out-Null
 $lines = @()
-$envPath = '.env.local'
-$lines += ".env.local exists=$(Test-Path $envPath)"
-if (Test-Path $envPath) {
-  $hasApi = $false
-  $hasAccess = $false
-  foreach ($line in (Get-Content $envPath)) {
-    if ($line -match '^\s*(export\s+)?SKETCHFAB_API_TOKEN\s*=\s*(.+)$') {
-      $v = $matches[2].Trim().Trim('"').Trim("'")
-      if ($v.Length -gt 0) { $hasApi = $true }
-    }
-    if ($line -match '^\s*(export\s+)?SKETCHFAB_ACCESS_TOKEN\s*=\s*(.+)$') {
-      $v = $matches[2].Trim().Trim('"').Trim("'")
-      if ($v.Length -gt 0) { $hasAccess = $true }
-    }
-  }
-  $lines += "SKETCHFAB_API_TOKEN configured=$hasApi"
-  $lines += "SKETCHFAB_ACCESS_TOKEN configured=$hasAccess"
+$lines += ".env.local exists=$(Test-Path '.env.local')"
+$svc = $null
+try { $svc = Invoke-RestMethod -Uri 'http://127.0.0.1:8917/health' -TimeoutSec 3 } catch { $svc = $null }
+if ($svc) {
+  $lines += "sketchfab-ops service=up keyConfigured=$($svc.keyConfigured) credentialKind=$($svc.credentialKind)"
+} else {
+  $lines += 'sketchfab-ops service=DOWN (start C:\Users\as319\.config\kilo-secure\sketchfab-ops\start-service.ps1)'
 }
 $lines += ".vscode/mcp.json exists=$(Test-Path '.vscode/mcp.json')"
 $glbs = @()

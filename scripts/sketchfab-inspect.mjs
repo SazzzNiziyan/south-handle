@@ -1,36 +1,39 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+/**
+ * Sketchfab model inspection helper (via local ops service).
+ *
+ * Credential handling lives outside this workspace in the sketchfab-ops
+ * service (C:\Users\as319\.config\kilo-secure\sketchfab-ops, http://127.0.0.1:8917).
+ * This script never sees or prints the credential, and never prints download
+ * URLs (signed/expiring) — only kinds/sizes/expiry presence.
+ *
+ * Usage:
+ *   node scripts/sketchfab-inspect.mjs <uid> [<uid> ...]
+ */
+const SVC = process.env.SOLARIS_SKETCHFAB_SERVICE_URL || 'http://127.0.0.1:8917';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const envPath = join(root, '.env.local');
-function loadLocalEnv() {
-  const out = {};
-  if (!existsSync(envPath)) return out;
-  for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
-    if (!m) continue;
-    let value = m[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    out[m[1]] = value;
+async function fetchCredentialKind() {
+  try {
+    const res = await fetch(`${SVC}/health`);
+    if (!res.ok) return 'service-unavailable';
+    const data = await res.json();
+    return data.credentialKind ?? 'none';
+  } catch {
+    return 'service-unavailable';
   }
-  return out;
 }
-const localEnv = loadLocalEnv();
-const apiToken = process.env.SKETCHFAB_API_TOKEN || localEnv.SKETCHFAB_API_TOKEN || '';
-const accessToken = process.env.SKETCHFAB_ACCESS_TOKEN || localEnv.SKETCHFAB_ACCESS_TOKEN || '';
-function headers() {
-  if (apiToken) return { Authorization: `Token ${apiToken}`, Accept: 'application/json' };
-  if (accessToken) return { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' };
-  return { Accept: 'application/json' };
-}
-async function getJson(path) {
-  const res = await fetch(`https://api.sketchfab.com${path}`, { headers: headers() });
+
+async function svcPost(op, uid) {
+  const res = await fetch(`${SVC}${op}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uid }),
+  });
   const text = await res.text();
   let data = null;
   try { data = JSON.parse(text); } catch { /* keep null */ }
   return { status: res.status, ok: res.ok, data };
 }
+
 function summarizeDownload(data) {
   if (!data || typeof data !== 'object') return null;
   // Do not print URLs (they may be signed/expiring); report only kinds/sizes/expiry presence.
@@ -44,6 +47,12 @@ function summarizeDownload(data) {
   return out;
 }
 
+const credentialKind = await fetchCredentialKind();
+if (credentialKind === 'service-unavailable') {
+  console.log(JSON.stringify({ error: 'Sketchfab ops service unavailable. Start it with C:\\Users\\as319\\.config\\kilo-secure\\sketchfab-ops\\start-service.ps1' }, null, 2));
+  process.exit(2);
+}
+
 const uids = process.argv.slice(2);
 if (uids.length === 0) {
   console.log(JSON.stringify({ error: 'Pass one or more Sketchfab UIDs' }, null, 2));
@@ -51,9 +60,9 @@ if (uids.length === 0) {
 }
 const results = [];
 for (const uid of uids) {
-  const model = await getJson(`/v3/models/${uid}`);
+  const model = await svcPost('/model', uid);
   const m = model.data ?? {};
-  const download = await getJson(`/v3/models/${uid}/download`);
+  const download = await svcPost('/download', uid);
   results.push({
     uid,
     modelStatus: model.status,
@@ -62,7 +71,7 @@ for (const uid of uids) {
     isDownloadable: m.isDownloadable ?? null,
     license: m.license?.label ?? null,
     licenseUrl: m.license?.url ?? null,
-    vertexCount: m.vertexCount ?? null,
+    vertexCount: model.data?.vertexCount ?? m.vertexCount ?? null,
     faceCount: m.faceCount ?? null,
     animationCount: m.animationCount ?? null,
     viewerUrl: m.viewerUrl ?? null,
@@ -70,4 +79,4 @@ for (const uid of uids) {
     download: summarizeDownload(download.data),
   });
 }
-console.log(JSON.stringify({ credentialKind: apiToken ? 'api-token' : accessToken ? 'access-token' : 'none', results }, null, 2));
+console.log(JSON.stringify({ credentialKind, results }, null, 2));
