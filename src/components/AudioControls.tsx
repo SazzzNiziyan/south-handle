@@ -1,10 +1,10 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Volume2, VolumeX, Music, Waves, Zap, X, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, ListMusic } from 'lucide-react'
+import { Volume2, VolumeX, Music, Waves, Zap, X, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1 } from 'lucide-react'
 import { audio, type Soundscape, type RepeatMode } from '../audio/engine'
 import { MUSIC_TRACKS, trackById, type MusicTrack } from '../data/musicTracks'
 
-const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', amazon: 'Amazon rainforest', city: 'City ambience' };
+const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', city: 'City ambience' };
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -25,7 +25,7 @@ function Artwork({ track, size }: { track: MusicTrack; size: number }) {
   );
 }
 
-export default function AudioControls({ view }: { view?: string } = {}) {
+export default function AudioControls() {
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => audio.subscribeMusic(force), []);
   const [started, setStarted] = useState(audio.isStarted);
@@ -39,25 +39,6 @@ export default function AudioControls({ view }: { view?: string } = {}) {
   const [musicVol, setMusicVol] = useState(audio.getMusicVolume());
   const [env, setEnv] = useState<Soundscape>(audio.getEnvironment());
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(audio.getRepeatMode());
-  // Queue (playlist) is hidden by default on every load/navigation; toggled
-  // by the Queue button, closed by Escape / outside click / track selection.
-  const [queueOpen, setQueueOpen] = useState(false);
-  // Navigating between sections always returns the queue to hidden.
-  useEffect(() => { setQueueOpen(false); }, [view]);
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!queueOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) setQueueOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setQueueOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [queueOpen]);
 
   const ms = audio.musicState;
   const current = trackById(ms.trackId ?? audio.currentTrackId) ?? MUSIC_TRACKS[MUSIC_TRACKS.length - 1];
@@ -119,16 +100,11 @@ export default function AudioControls({ view }: { view?: string } = {}) {
                   }} className="p-2 rounded-full bg-white/[0.06] hover:bg-white/10" aria-label={`Repeat ${repeatMode}. Cycle repeat mode`} aria-pressed={repeatMode !== 'off'}>
                   {repeatMode === 'one' ? <Repeat1 size={15} className="text-amber-300" /> : <Repeat size={15} className={repeatMode === 'all' ? 'text-amber-300' : 'text-slate-400'} />}
                 </button>
-                <button onClick={() => setQueueOpen(o => !o)} aria-expanded={queueOpen}
-                  className={`px-2.5 py-1.5 rounded-full text-[11px] flex items-center gap-1.5 border ${queueOpen ? 'border-amber-300/60 bg-amber-300/10 text-amber-100' : 'border-white/10 text-slate-300 hover:bg-white/10'}`}>
-                  <ListMusic size={13} /> Queue
-                </button>
               </div>
               {ms.error && <p className="text-[11px] text-red-300 mt-2">{ms.error}</p>}
             </div>
 
-            {/* playlist / queue — hidden by default; occupies no space when closed */}
-            {queueOpen && (<>
+            {/* playlist */}
             <p className="eyebrow flex items-center gap-1.5 mt-4"><Music size={12} /> Soundtrack</p>
             <div className="mt-2 space-y-1 max-h-44 overflow-y-auto pr-1">
               {MUSIC_TRACKS.map((t) => {
@@ -148,7 +124,6 @@ export default function AudioControls({ view }: { view?: string } = {}) {
                 );
               })}
             </div>
-            </>)}
 
             {/* three independent volume buses */}
             <div className="mt-4 space-y-2.5">
@@ -182,7 +157,7 @@ export default function AudioControls({ view }: { view?: string } = {}) {
               <span className="text-[11px] text-amber-100/80 flex items-center gap-1.5 ml-auto"><Waves size={12} /> {ENV_LABEL[env]}</span>
             </div>
             <div className="flex gap-1.5 mt-2.5 flex-wrap">
-              {(['space', 'sahara', 'amazon', 'city'] as Soundscape[]).map(e => (
+              {(['space', 'sahara', 'city'] as Soundscape[]).map(e => (
                 <button key={e} onClick={() => { setEnv(e); audio.setEnvironment(e); }}
                   className={`px-2.5 py-1 rounded-full text-[11px] capitalize border ${env === e ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 text-slate-400 hover:bg-white/10'}`}>{e}</button>
               ))}
