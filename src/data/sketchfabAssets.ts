@@ -99,26 +99,14 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 0.58,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,198,456 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; skin/animation preserved) to 1,889,608 bytes.',
   },
-  {
-    key: 'monument:humayuns-tomb',
-    uid: 'cc265aafe6114c4384d200a773a02dcb',
-    title: "Humayan's Tomb, Delhi, India",
-    creator: 'bryanwhitney',
-    sourceUrl: 'https://sketchfab.com/3d-models/humayans-tomb-delhi-india-cc265aafe6114c4384d200a773a02dcb',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'india',
-    glbPath: '/models/sketchfab/monuments/humayuns-tomb.glb',
-    // NORMAL FIX (2026-12-15): shared pipeline prune() dropped NORMAL on
-    // this unlit material → black once converted to lit PBR. Re-optimized
-    // without prune/quantize (dedup/flatten/join/Meshopt); normals restored.
-    sha256: '9004e733128bd667d9708f163a577a7a8b85104dd025e9dc81672712c4aa7376',
-    sizeBytes: 525744,
-    faceCount: 39600,
-    lodDistance: 12,
-    targetHeight: 3.2,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,437,568 bytes). Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Re-optimized 2026-12-15 without prune/quantize to 525,744 bytes (prune had dropped NORMAL → black renders).',
-  },
+  // monument:humayuns-tomb WITHDRAWN (2026-12-15 cleanup verification):
+  // the bryanwhitney source is a 360 photosphere — a single equal-axis
+  // sphere mesh (88.66 x 88.66 x 88.66, Blender-verified) with one
+  // equirectangular photo texture, NOT architectural geometry. It rendered
+  // as a reflective ball in the explorer. GLB archived at
+  // .sketchfab-staging/archive-amazon-2026-12-15/monuments/; procedural
+  // tomb fallback renders meanwhile. Replacement model required
+  // (docs/required-3d-assets.md MON-04).
   {
     key: 'monument:lotus-temple',
     uid: '0a81d18db3c947fbbdc8d60edd1ef323',
@@ -313,60 +301,16 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 2.6,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
   },
-  {
-    key: 'plant:kapok',
-    uid: '9142b8f06e384f1c9554c9b10da79d2a',
-    title: 'Ceiba Pentandra Tree',
-    creator: 'Valery.Li',
-    sourceUrl: 'https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/kapok.glb',
-    sha256: '08c389ed747a8b1f13e66039f5e4bd907726e8b8b20b228da2d727f134d0ffd8',
-    sizeBytes: 29792032,
-    faceCount: 1622318,
-    lodDistance: 26,
-    targetHeight: 9.0,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. Large hero asset: loads only within LOD distance; texture recompression (WebP/KTX2) remains a follow-up.',
-  },
-  {
-    key: 'plant:lily',
-    uid: '41bbdb58497247db951463864a21fdec',
-    title: 'giant water lily',
-    creator: 'Skuft',
-    sourceUrl: 'https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/water-lily.glb',
-    sha256: 'f64c8f110db94860568007defdbb46545a0d2f09e3408780281b73bdd6082ecc',
-    sizeBytes: 955464,
-    faceCount: 183069,
-    lodDistance: 16,
-    targetHeight: 1.7,
-    fitMode: 'width',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); vertex-coloured (Standard38A500/StandardA8A600).',
-  },
-  {
-    // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
-    // (AMZ-TREE-07). Blender-verified textured multi-part tree.
-    key: 'plant:mahogany',
-    uid: '49c224f1a46f46b48462b5c0c13022df',
-    title: 'Mahogany tree model',
-    creator: 'Maskable',
-    sourceUrl: 'https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/mahogany.glb',
-    sha256: 'b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161',
-    sizeBytes: 6162648,
-    faceCount: 356736,
-    lodDistance: 20,
-    targetHeight: 6.0,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,474,472 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 6,162,648 bytes. Blender-verified: 9 textured meshes (bark/leaf/stem materials, UVs), world 0.67 x 0.83 x 0.68.',
-  },
+  // plant:kapok / plant:lily / plant:mahogany REMOVED from the runtime
+  // registry (2026-12-15 Amazon cleanup): the Amazon environment that
+  // consumed them is unmounted. GLBs are ARCHIVED (not deleted) at
+  // .sketchfab-staging/archive-amazon-2026-12-15/plants/ with attribution
+  // rows retained in docs/asset-attributions.md. Re-register here when the
+  // rebuilt forest environment is integrated. UIDs were:
+  // kapok 9142b8f06e384f1c9554c9b10da79d2a (Valery.Li, CC-BY),
+  // lily 41bbdb58497247db951463864a21fdec (Skuft, CC-BY),
+  // mahogany 49c224f1a46f46b48462b5c0c13022df (Maskable, CC-BY).
+  // Amazon ANIMAL entries (animal:*) are intentionally preserved below.
   {
     // NEW (2026-12-15): toucan candidate (AMZ-ANI-07 substitute verified by
     // download + Blender dims/textures; visual check in browser pending —
