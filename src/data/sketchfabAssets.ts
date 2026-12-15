@@ -654,6 +654,60 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 0.7,
     modifications: 'Extracted component of GLB 89,545,848 bytes (99.Miles): Blender spatial crop of Broken_Rocks faces (radius 5), centred/grounded, textures downscaled 1024→512; @gltf-transform prune/dedup/flatten/join/quantize/Meshopt → 466,056 bytes.',
   },
+  {
+    // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
+    // Puddled Ground PBR material from .arthur's texture model (its preview
+    // planes are 129k-tri subdivisions — only the PBR texture set is used).
+    // Textures downscaled 1024→512. Placed as instanced forest-floor puddles.
+    key: 'plant:puddle-a',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc A, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-a.glb',
+    sha256: '5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f',
+    sizeBytes: 1344604,
+    faceCount: 28,
+    // Flat disc: targetHeight is used as footprint diameter by the
+    // instance layer's flat-asset fit (2 × authored radius 1.3).
+    targetHeight: 2.6,
+    modifications: 'Derived disc (r=1.3) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,604 bytes.',
+  },
+  {
+    key: 'plant:puddle-b',
+    uid: '1377e83822084479ac248dd887e43594',
+    title: 'Puddled Ground - PBR Seamless (disc B, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/puddle-b.glb',
+    sha256: '0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284',
+    sizeBytes: 1344780,
+    faceCount: 28,
+    targetHeight: 4.0,
+    modifications: 'Derived irregular disc (r=2.0) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,780 bytes.',
+  },
+  {
+    key: 'plant:wet-ground',
+    uid: 'b17c3653480542a587121ebf04229697',
+    title: 'Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived)',
+    creator: '.arthur',
+    sourceUrl: 'https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/wet-ground.glb',
+    sha256: '814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92',
+    sizeBytes: 1408976,
+    faceCount: 28,
+    targetHeight: 3.8,
+    modifications: 'Derived irregular disc (r=1.9) with wet-leaves PBR material from GLB 31,640,192 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,408,976 bytes.',
+  },
 ];
 
 export function sketchfabAsset(key: string): SketchfabAsset | undefined {

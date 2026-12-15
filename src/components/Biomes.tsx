@@ -797,12 +797,41 @@ export function SaharaExplorer() {
 }
 /* ---------------- AMAZON ---------------- */
 function riverXAt(z: number) { return Math.sin(z * 0.12) * 7; }
+/* Pool widening along the main channel (shared by terrain carve + ribbon). */
+function poolWidenAt(z: number) {
+  const g1 = Math.exp(-Math.pow((z + 14) / 4.5, 2));
+  const g2 = Math.exp(-Math.pow((z - 16) / 5.5, 2));
+  return 1.5 * g1 + 1.2 * g2;
+}
+/* West tributary path (XZ polyline) joining the main river at z≈-2 and
+   heading left/west with a gentle bend. */
+const WEST_TRIB_PATH: [number, number][] = [
+  [riverXAt(-2), -2], [-6, -4.2], [-12, -3.2], [-18, -6.0], [-26, -5.0],
+];
+function westTribDist(x: number, z: number) {
+  let best = Infinity;
+  for (let i = 0; i < WEST_TRIB_PATH.length - 1; i++) {
+    const [ax, az] = WEST_TRIB_PATH[i], [bx, bz] = WEST_TRIB_PATH[i + 1];
+    const abx = bx - ax, abz = bz - az;
+    const tt = THREE.MathUtils.clamp(((x - ax) * abx + (z - az) * abz) / (abx * abx + abz * abz), 0, 1);
+    const dx = x - (ax + abx * tt), dz = z - (az + abz * tt);
+    best = Math.min(best, Math.hypot(dx, dz));
+  }
+  return best;
+}
 function amazonGroundH(x: number, z: number) {
   const dR = Math.abs(x - riverXAt(z));
-  const carve = THREE.MathUtils.clamp((dR - 2.2) / 5, 0, 1);
+  const carve = THREE.MathUtils.clamp((dR - (2.2 + poolWidenAt(z))) / 5, 0, 1);
   const terra = (fbm(x * 0.09, z * 0.09, 4) - 0.35) * 2.4;
   const micro = (fbm(x * 0.6, z * 0.6, 3) - 0.5) * 0.45;
-  return -1.6 + carve * (1.6 + terra) + micro * carve;
+  let h = -1.6 + carve * (1.6 + terra) + micro * carve;
+  // west tributary channel carve (blended near the path)
+  const carveW = THREE.MathUtils.clamp((westTribDist(x, z) - 1.3) / 3.5, 0, 1);
+  if (carveW < 1) {
+    const tribH = -1.5 + carveW * (1.5 + terra * 0.4);
+    h = tribH * (1 - carveW) + h * carveW;
+  }
+  return h;
 }
 function AmazonTerrain() {
   const litter = useMemo(() => rockTexture(10), []);
@@ -823,6 +852,9 @@ function AmazonTerrain() {
       const litter = fbm(x * 0.22 + 40, z * 0.22, 3);
       tmp.copy(cWet).lerp(cNear, carve).lerp(cFar, THREE.MathUtils.clamp(Math.hypot(x, z) / 45, 0, 1));
       if (dR < 4) tmp.lerp(cBank, 0.55);
+      const dW = westTribDist(x, z);
+      if (dW < 3.4) tmp.lerp(cBank, 0.5); // west tributary muddy banks
+      if (dW < 1.8) tmp.lerp(cWet, 0.45);
       if (carve > 0.4) tmp.lerp(cLitter, Math.max(0, litter - 0.42) * 1.1); // leaf-litter patches
       if (litter > 0.62) tmp.lerp(cMoss, (litter - 0.62) * 1.6);            // mossy damp hollows
       colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
@@ -882,37 +914,169 @@ function makeFlowNormalTexture(seed = 7) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+/* Generic path ribbon (XZ points + per-point half-width) with length-based
+   UVs so flow texture scrolls along the path direction. */
+function pathRibbonGeo(pts: [number, number][], halfAt: (t: number) => number, y: number) {
+  const verts: THREE.Vector3[] = []; const uvs: number[] = []; const idx: number[] = [];
+  let dist = 0;
+  pts.forEach(([x, z], i) => {
+    const px = pts[Math.max(0, i - 1)], nx = pts[Math.min(pts.length - 1, i + 1)];
+    let tx = nx[0] - px[0], tz = nx[1] - px[1];
+    const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    if (i > 0) dist += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    const half = halfAt(i / (pts.length - 1));
+    // left normal in XZ
+    const nxv = -tz, nzv = tx;
+    verts.push(new THREE.Vector3(x - nxv * half, y, z - nzv * half));
+    verts.push(new THREE.Vector3(x + nxv * half, y, z + nzv * half));
+    uvs.push(0, dist * 0.35, 1, dist * 0.35);
+    if (i < pts.length - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setFromPoints(verts);
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 function River() {
   const matRef = useRef<THREE.MeshPhysicalMaterial>(null!);
+  const tribMatRef = useRef<THREE.MeshPhysicalMaterial>(null!);
   const bump = useMemo(() => makeFlowNormalTexture(7), []);
-  const { main, trib } = useMemo(() => {
-    const zs = Array.from({ length: 61 }, (_, i) => -42 + (i / 60) * 84);
-    const main = ribbonGeo(zs, riverXAt, 2.4, -0.55);
-    // tributary joining at z≈8, heading east: parametrise by t along its own path
+  const bump2 = useMemo(() => { const c = bump.clone(); c.needsUpdate = true; return c; }, [bump]);
+  const { main, trib, west } = useMemo(() => {
+    const zs = Array.from({ length: 85 }, (_, i) => -42 + (i / 84) * 84);
+    const mainPts: [number, number][] = zs.map((z) => [riverXAt(z), z]);
+    // main channel with pool widenings at z≈-14 and z≈16 (matches terrain carve)
+    const main = pathRibbonGeo(mainPts, (tt) => 2.4 + poolWidenAt(-42 + tt * 84), -0.55);
+    // tributary joining at z≈8, heading east
     const tzs = Array.from({ length: 25 }, (_, i) => 8 - i * 0.9);
     const trib = ribbonGeo(tzs, (z: number) => riverXAt(8) + (8 - z) * 1.15, 1.15, -0.62);
-    return { main, trib };
+    // west tributary (river phase): branches left from the main channel
+    const west = pathRibbonGeo(WEST_TRIB_PATH, (tt) => 1.7 - tt * 0.85, -0.62);
+    return { main, trib, west };
   }, []);
   useFrame(({ clock }) => {
-    if (!matRef.current) return;
     const t = clock.elapsedTime;
-    matRef.current.roughness = 0.15 + Math.sin(t * 1.3) * 0.035;
-    bump.offset.set((t * 0.018) % 1, (t * 0.085) % 1);
+    // Directional flow: normal layers scroll along the ribbon length (V axis,
+    // which runs downstream southward), counter-scrolling at different rates
+    // for depth. Roughness shimmer stays subtle.
+    bump.offset.set((t * 0.02) % 1, (t * 0.14) % 1);
+    bump2.offset.set((-t * 0.008) % 1, (-t * 0.09) % 1);
+    if (matRef.current) matRef.current.roughness = 0.16 + Math.sin(t * 1.3) * 0.03;
+    if (tribMatRef.current) tribMatRef.current.roughness = 0.18 + Math.sin(t * 1.1 + 2) * 0.03;
   });
   return (
     <group>
       <mesh geometry={main}>
-        <meshPhysicalMaterial ref={matRef} color="#2e6a82" roughness={0.16} metalness={0} transparent opacity={0.94} side={THREE.DoubleSide}
-          normalMap={bump} normalScale={new THREE.Vector2(0.5, 0.5)} envMapIntensity={1.15}
-          clearcoat={0.5} clearcoatRoughness={0.3} />
+        <meshPhysicalMaterial ref={matRef} color="#33523f" roughness={0.16} metalness={0} transparent opacity={0.95} side={THREE.DoubleSide}
+          normalMap={bump} normalScale={new THREE.Vector2(0.18, 0.18)} envMapIntensity={0.6}
+          clearcoat={0.45} clearcoatRoughness={0.35} />
       </mesh>
       <mesh geometry={trib}>
-        <meshPhysicalMaterial color="#2e6a82" roughness={0.18} metalness={0} transparent opacity={0.92} side={THREE.DoubleSide}
-          normalMap={bump} normalScale={new THREE.Vector2(0.45, 0.45)} envMapIntensity={1.05} clearcoat={0.45} clearcoatRoughness={0.32} />
+        <meshPhysicalMaterial ref={tribMatRef} color="#33523f" roughness={0.18} metalness={0} transparent opacity={0.93} side={THREE.DoubleSide}
+          normalMap={bump} normalScale={new THREE.Vector2(0.16, 0.16)} envMapIntensity={0.55}
+          clearcoat={0.4} clearcoatRoughness={0.35} />
+      </mesh>
+      <mesh geometry={west}>
+        <meshPhysicalMaterial color="#33523f" roughness={0.18} metalness={0} transparent opacity={0.93} side={THREE.DoubleSide}
+          normalMap={bump} normalScale={new THREE.Vector2(0.16, 0.16)} envMapIntensity={0.55}
+          clearcoat={0.4} clearcoatRoughness={0.35} />
       </mesh>
     </group>
   )
 }
+/* Stone footbridge across the main river at z≈2 (river phase). The provided
+   Stone Footbridge GLB is a photogrammetry chunk whose bridge deck cannot be
+   isolated cleanly (surrounding vegetation is fused into the same scan
+   tiles), so the bridge is assembled from approved extracted rock GLBs
+   (abutments) + displaced-rock slabs + bark posts/rails. */
+function StoneBridge() {
+  const rock = useMemo(() => rockTexture(2), []);
+  const bark = useMemo(() => barkTexture(2), []);
+  const slabGeos = useMemo(() => [displacedRockGeo(0.95, 5), displacedRockGeo(0.9, 19), displacedRockGeo(0.85, 31)], []);
+  const cx = riverXAt(2);
+  const yaw = Math.atan2(7 * 0.12 * Math.cos(0.24), 1); // +X maps across the flow
+  const abutments = useMemo<InstancePlacement[]>(() => {
+    const dir = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    const mk = (side: number, s: number, rot: number): InstancePlacement => ({
+      x: cx + dir.x * 5.6 * side, z: 2 + dir.z * 5.6 * side, s, rot,
+    });
+    return [mk(-1, 3.2, 0.4), mk(1, 2.8, 2.2)];
+  }, [cx, yaw]);
+  return (
+    <>
+      <group position={[cx, 0, 2]} rotation={[0, yaw, 0]}>
+        {[-4.3, -2.6, -0.9, 0.9, 2.6, 4.3].map((lx, i) => {
+          const t = (lx + 5.2) / 10.4;
+          const arcY = -0.18 + Math.sin(t * Math.PI) * 0.34;
+          return (
+            <mesh key={i} geometry={slabGeos[i % 3]} position={[lx, arcY, 0]} rotation={[0, i * 0.7, 0]} scale={[1.55, 0.34, 1.15]} castShadow receiveShadow>
+              <meshStandardMaterial map={rock.map} bumpMap={rock.bump} bumpScale={0.8} color="#8f8a7a" roughness={1} />
+            </mesh>
+          );
+        })}
+        {[-4.4, -2.2, 0, 2.2, 4.4].map((lx, i) => (
+          <group key={i}>
+            {[-0.62, 0.62].map((lz, j) => (
+              <mesh key={j} position={[lx, 0.45 + Math.sin(((lx + 5.2) / 10.4) * Math.PI) * 0.3, lz]} castShadow>
+                <cylinderGeometry args={[0.07, 0.09, 1.15, 8]} />
+                <meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#6e5138" roughness={1} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+        {[-0.62, 0.62].map((lz, j) => (
+          <mesh key={j} position={[0, 0.98, lz]} castShadow>
+            <boxGeometry args={[9.6, 0.09, 0.12]} />
+            <meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#77593c" roughness={1} />
+          </mesh>
+        ))}
+      </group>
+      <GLBInstanceLayer assetKey="forest-rock-a" placements={[abutments[0]]} sink={0.5} receiveShadow />
+      <GLBInstanceLayer assetKey="forest-rock-b" placements={[abutments[1]]} sink={0.5} receiveShadow />
+    </>
+  );
+}
+/* Puddles + wet-leaf ground patches (river phase): instanced discs using the
+   .arthur PBR texture sets (puddled ground / wet leaves), placed on forest
+   floor hollows and damp bank margins. Discs sit 3 cm proud of the terrain
+   to avoid z-fighting; polygonOffset in materials would also work but the
+   lift is invisible at these scales. */
+function RiverPuddles() {
+  const mk = (n: number, seed: number, bankBias: boolean, minDR: number) => {
+    const rnd = seededRnd(seed);
+    const out: InstancePlacement[] = [];
+    let placed = 0, guard = 0;
+    while (placed < n && guard++ < n * 30) {
+      let x: number, z: number;
+      if (bankBias && rnd() < 0.55) {
+        z = (rnd() - 0.5) * 64;
+        const side = rnd() < 0.5 ? -1 : 1;
+        x = riverXAt(z) + side * (3.0 + rnd() * 2.6);
+      } else {
+        x = (rnd() - 0.5) * 72; z = (rnd() - 0.5) * 72;
+        if (Math.abs(x - riverXAt(z)) < minDR) continue;
+        if (westTribDist(x, z) < 2.2) continue;
+      }
+      if (Math.hypot(x, z) > 38) continue;
+      out.push({ x, z, s: 0.8 + rnd() * 1.3, rot: rnd() * Math.PI * 2 });
+      placed++;
+    }
+    return out;
+  };
+  const pudA = useMemo(() => mk(9, 4242, false, 4.2), []);
+  const pudB = useMemo(() => mk(7, 5151, false, 4.2), []);
+  const wet = useMemo(() => mk(11, 6060, true, 3.4), []);
+  return (
+    <>
+      <GLBInstanceLayer assetKey="puddle-a" placements={pudA} sink={-0.03} castShadow={false} receiveShadow />
+      <GLBInstanceLayer assetKey="puddle-b" placements={pudB} sink={-0.03} castShadow={false} receiveShadow />
+      <GLBInstanceLayer assetKey="wet-ground" placements={wet} sink={-0.02} castShadow={false} receiveShadow />
+    </>
+  );
+}
+
 function CanopyTree({ pos, h = 4, onPlant, assetKey }: { pos: [number, number, number]; h?: number; onPlant?: () => void; assetKey?: string }) {
   const bark = useMemo(() => barkTexture(2), []);
   const leaf = useMemo(() => leafAlphaTexture(), []);
@@ -983,7 +1147,9 @@ function GLBInstanceLayer({ assetKey, placements, sink = 0.2, castShadow = true,
     const box = new THREE.Box3().setFromObject(scene);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const s0 = asset.targetHeight / Math.max(size.y, 1e-6);
+    // Flat assets (puddle discs) have ~zero height: fit by footprint instead.
+    const fitDim = size.y > 0.05 ? size.y : Math.max(size.x, size.z);
+    const s0 = asset.targetHeight / Math.max(fitDim, 1e-6);
     const parts: THREE.InstancedMesh[] = [];
     const M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), C = new THREE.Matrix4();
     const q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -1057,6 +1223,7 @@ function Undergrowth({ count = 420 }: { count?: number }) {
         const x = (rnd() - 0.5) * 76, z = (rnd() - 0.5) * 76;
         if (Math.hypot(x, z) > 40) continue;
         if (Math.abs(x - riverXAt(z)) < minDR) continue;
+        if (westTribDist(x, z) < 2.2) continue;
         const s = sMin + rnd() * (sMax - sMin);
         res.push({ x, z, s, rot: rnd() * Math.PI * 2 });
         placed++;
@@ -1066,6 +1233,31 @@ function Undergrowth({ count = 420 }: { count?: number }) {
     const bushCount = Math.round(count * 0.36);
     scatter(bushCount, 3.3, 0.8, 1.9).forEach((pl, i) => (i % 2 === 0 ? a : b).push(pl));
     scatter(count - bushCount, 3.0, 0.7, 1.7).forEach((pl) => t.push(pl));
+    // shoreline reeds: taller tufts right at the waterline (both channels)
+    {
+      let placed = 0, guard = 0;
+      while (placed < 80 && guard++ < 1600) {
+        const west = rnd() < 0.35;
+        let x: number, z: number;
+        if (west) {
+          const si = Math.min(WEST_TRIB_PATH.length - 2, Math.floor(rnd() * (WEST_TRIB_PATH.length - 1)));
+          const [ax, az] = WEST_TRIB_PATH[si], [bx, bz] = WEST_TRIB_PATH[si + 1];
+          const tt = rnd();
+          const px = ax + (bx - ax) * tt, pz = az + (bz - az) * tt;
+          const side = rnd() < 0.5 ? -1 : 1;
+          const off = 1.5 + rnd() * 1.1;
+          const dx = bx - ax, dz = bz - az, dl = Math.hypot(dx, dz) || 1;
+          x = px + (-dz / dl) * off * side; z = pz + (dx / dl) * off * side;
+        } else {
+          z = (rnd() - 0.5) * 68;
+          const side = rnd() < 0.5 ? -1 : 1;
+          x = riverXAt(z) + side * (2.3 + poolWidenAt(z) * 0.7 + rnd() * 1.1);
+        }
+        if (Math.hypot(x, z) > 40) continue;
+        t.push({ x, z, s: 1.3 + rnd() * 0.9, rot: rnd() * Math.PI * 2 });
+        placed++;
+      }
+    }
     return { bushesA: a, bushesB: b, tufts: t };
   }, [count]);
   return (
@@ -1425,6 +1617,12 @@ export function AmazonExplorer() {
       focusOn([spot[0], spot[1] + 0.05, spot[2]], 1.4);
       return;
     }
+    if (s.id === 'jaguar') {
+      // explicit river-side cam: inherited direction lands inside the trunk
+      // of a backdrop tree at this spot (verified in browser 2026-12-15).
+      focusOn([spot[0], amazonGroundH(spot[0], spot[2]) + 0.6, spot[2]], 6.5, [spot[0] - 7.5, amazonGroundH(spot[0], spot[2]) + 2.0, spot[2] + 3.0]);
+      return;
+    }
     const dist = s.kind === 'snake' ? 3.4 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
     const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw';
     focusOn([spot[0], (canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2])) + 0.6, spot[2]], dist);
@@ -1486,6 +1684,8 @@ export function AmazonExplorer() {
           <ForestInstances trees={treePositions} />
           <Undergrowth />
           <ForestRocks />
+          <StoneBridge />
+          <RiverPuddles />
         </React.Suspense>
         <FallenLogs />
         {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
@@ -1496,7 +1696,7 @@ export function AmazonExplorer() {
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
         <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
         <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
-        <Waterfall pos={[15, groundAt(15, -6), -6]} />
+        <Waterfall pos={[17.0, groundAt(17.0, -2), -2]} />
         <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
         <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
         <HeliconiaMarker pos={[-7, groundAt(-7, -3), -3]} onClick={() => pickPlant(AMAZON_PLANTS[4], [-7, groundAt(-7, -3) + 0.9, -3], 6)} />
