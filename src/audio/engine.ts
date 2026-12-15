@@ -8,6 +8,11 @@ class AudioEngine {
   private master: GainNode | null = null;
   private ambientGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private musicFilter: BiquadFilterNode | null = null;
+  private musicNodes: { stop: () => void }[] = [];
+  private musicTimer: number | null = null;
+  private musicStep = 0;
   private envNodes = new Map<string, { stop: () => void; gain: GainNode }>();
   private padNodes: OscillatorNode[] = [];
   private padTimer: number | null = null;
@@ -17,6 +22,8 @@ class AudioEngine {
   muted = false;
   ambientOn = true;
   sfxOn = true;
+  musicOn = true;
+  musicVolume = 0.55;
   environment: Soundscape = 'space';
 
   get isStarted() { return this.started; }
@@ -39,15 +46,111 @@ class AudioEngine {
     this.master.connect(ctx.destination);
     this.ambientGain = ctx.createGain(); this.ambientGain.gain.value = this.ambientOn ? 1 : 0; this.ambientGain.connect(this.master);
     this.sfxGain = ctx.createGain(); this.sfxGain.gain.value = this.sfxOn ? 1 : 0; this.sfxGain.connect(this.master);
+    /* Independent cinematic music bus — separate gain + lowpass so music
+       fades/volume never disturb ambience or SFX, and vice versa. */
+    this.musicFilter = ctx.createBiquadFilter(); this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 1100; this.musicFilter.Q.value = 0.4;
+    this.musicGain = ctx.createGain(); this.musicGain.gain.value = 0;
+    this.musicFilter.connect(this.musicGain); this.musicGain.connect(this.master);
     this.started = true;
     this.startPad();
     this.applyEnvironment(this.environment);
+    if (this.musicOn) this.startMusic();
   }
 
   setVolume(v: number) { this.volume = v; if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.08); }
   setMuted(m: boolean) { this.muted = m; if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.08); }
   setAmbientOn(on: boolean) { this.ambientOn = on; if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.25); }
   setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); }
+  setMusicVolume(v: number) {
+    this.musicVolume = Math.max(0, Math.min(1, v));
+    if (this.musicGain && this.ctx && this.musicOn && !this.muted) this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.6, this.ctx.currentTime, 0.4);
+  }
+  setMusicOn(on: boolean) {
+    this.musicOn = on;
+    if (!this.ctx || !this.started) return;
+    if (on) { this.startMusic(); }
+    else {
+      if (this.musicGain) this.musicGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.8);
+      if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+      const nodes = this.musicNodes; this.musicNodes = [];
+      window.setTimeout(() => nodes.forEach(n => { try { n.stop(); } catch {} }), 2600);
+    }
+  }
+  /* Gentle emotional swell for discoveries/transitions — raises the music
+     filter brightness + level briefly, then settles back. No new voices. */
+  musicIntensity() {
+    if (!this.ctx || !this.musicOn || this.muted || !this.musicGain || !this.musicFilter) return;
+    const t = this.ctx.currentTime;
+    this.musicFilter.frequency.setTargetAtTime(2100, t, 1.2);
+    this.musicGain.gain.setTargetAtTime(Math.min(1, this.musicVolume * 0.85), t, 1.2);
+    window.setTimeout(() => {
+      if (!this.ctx || !this.musicFilter || !this.musicGain) return;
+      const t2 = this.ctx.currentTime;
+      this.musicFilter.frequency.setTargetAtTime(1100, t2, 2.5);
+      if (this.musicOn && !this.muted) this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.6, t2, 2.5);
+    }, 3200);
+  }
+
+  /* ---- Original cinematic score (Interstellar-inspired atmosphere, no copying):
+     deep sustained root+fifth drone, slow evolving triads, sparse felt-piano
+     arpeggio with long decays. One voice set at a time — scene changes never
+     stack tracks because startMusic() stops any existing layer first. ---- */
+  private startMusic() {
+    if (!this.ctx || !this.musicGain || !this.musicFilter) return;
+    const ctx = this.ctx;
+    // stop any previous music layer (single-track guarantee)
+    if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+    const prev = this.musicNodes; this.musicNodes = [];
+    prev.forEach(n => { try { n.stop(); } catch {} });
+    const out = this.musicFilter;
+    const roots = [55, 65.41, 49, 73.42]; // A1 C2 G1 D2
+    const chords = [
+      [220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94],
+    ];
+    const oscs: OscillatorNode[] = [];
+    const mkOsc = (type: OscillatorType, freq: number, g0: number) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
+      const g = ctx.createGain(); g.gain.value = 0;
+      o.connect(g); g.connect(out); o.start();
+      g.gain.setTargetAtTime(g0, ctx.currentTime, 3.5);
+      oscs.push(o);
+      return { o, g };
+    };
+    const drone = [mkOsc('sine', roots[0], 0.16), mkOsc('sine', roots[0] * 1.5, 0.07), mkOsc('triangle', roots[0] * 2, 0.03)];
+    const pad = chords[0].map(f => mkOsc('sine', f, 0.045));
+    const pianoNote = (freq: number, when: number, vol: number) => {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+      const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2;
+      const g = ctx.createGain(); const g2 = ctx.createGain(); g2.gain.value = 0.25;
+      g.gain.setValueAtTime(0, when);
+      g.gain.linearRampToValueAtTime(vol, when + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0006, when + 3.4);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+      o.start(when); o2.start(when); o.stop(when + 3.6); o2.stop(when + 3.6);
+      oscs.push(o, o2);
+    };
+    this.musicNodes = [{ stop: () => { oscs.forEach(o => { try { o.stop(); } catch {} }); } }];
+    // fade in smoothly — never abrupt
+    this.musicGain.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume * 0.6, ctx.currentTime, 1.8);
+    this.musicStep = 0;
+    const tick = () => {
+      if (!this.ctx || !this.musicOn) return;
+      const t = this.ctx.currentTime;
+      this.musicStep++;
+      const ci = this.musicStep % chords.length;
+      const root = roots[ci];
+      drone[0].o.frequency.setTargetAtTime(root, t, 3);
+      drone[1].o.frequency.setTargetAtTime(root * 1.5, t, 3);
+      drone[2].o.frequency.setTargetAtTime(root * 2, t, 3);
+      pad.forEach((p, i) => p.o.frequency.setTargetAtTime(chords[ci][i], t, 3));
+      // sparse piano: 2–4 notes per 8s cycle from the current chord + octave
+      const scale = [...chords[ci], chords[ci][0] * 2, chords[ci][1] * 2];
+      const n = 2 + (Math.random() * 3 | 0);
+      for (let i = 0; i < n; i++) pianoNote(scale[Math.random() * scale.length | 0], t + 0.4 + i * (1.1 + Math.random() * 0.9), 0.05 + Math.random() * 0.035);
+    };
+    pianoNote(chords[0][1], ctx.currentTime + 1.2, 0.06);
+    this.musicTimer = window.setInterval(tick, 8000);
+  }
 
   /* ---- ambient pad: slow evolving chord (Am9 – Fmaj7 – Cmaj9 – G6) ---- */
   private startPad() {
