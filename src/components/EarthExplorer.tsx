@@ -4,7 +4,7 @@ import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { CONTINENTS, CITIES, MONUMENTS, GEO_FEATURES, latLonToVec3, type City, type Monument, type Continent } from '../data/earth'
 import { Search, MapPin, Landmark, Globe2, X, ExternalLink, Mountain, Waves, RotateCw, ChevronRight, Building2, Camera } from 'lucide-react'
-import FilmGrain, { useFilmEnabled } from './FilmGrain'
+import FilmPass from '../film/FilmPass'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 const R = 3;
@@ -84,6 +84,7 @@ function Scene({target,auto,showCities,showMonuments,showFeatures,selCity,selMon
       </group>
       <GlobeRig globeRef={globe} target={target} auto={auto}/>
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={3.6} maxDistance={22} enablePan={false}/>
+      <FilmPass/>
     </>
   );
 }
@@ -106,7 +107,6 @@ function useWikiImage(title:string|null){
 }
 
 export default function EarthExplorer(){
-  const filmOn = useFilmEnabled();
   const [continent,setContinent]=useState<Continent|null>(null);
   const [city,setCity]=useState<City|null>(null);
   const [mon,setMon]=useState<Monument|null>(null);
@@ -152,7 +152,7 @@ export default function EarthExplorer(){
           <Scene target={target} auto={auto} showCities={showCities} showMonuments={showMons} showFeatures={showFeats}
             selCity={city} selMon={mon} selFeature={feature} onCity={selectCity} onMon={selectMon} onFeature={selectFeature}/>
         </Canvas>
-        <FilmGrain preset="globe" enabled={filmOn}/>
+{/* film pass is in-canvas (FilmPass) */}
         <div className="absolute top-4 right-4 flex flex-wrap gap-2 justify-end max-w-[70vw] z-10">
           <button onClick={()=>setAuto(a=>!a)} className={`glass-soft rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5 ${auto?'text-amber-200':'text-slate-300'}`}><RotateCw size={13}/> Rotation {auto?'on':'off'}</button>
           <button onClick={()=>setShowCities(s=>!s)} className={`glass-soft rounded-full px-3 py-1.5 text-xs ${showCities?'text-amber-200':''}`}>Cities</button>

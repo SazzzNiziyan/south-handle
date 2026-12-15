@@ -1,0 +1,61 @@
+import { DEFAULT_FILM_SETTINGS, cloneSettings, type FilmSettings } from './settings';
+
+/* Named starting points — each one sets EVERY rendering parameter. Loading a
+   preset copies values into the live settings, so it stays fully editable. */
+export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }[] = [
+  {
+    id: 'imax', label: 'IMAX Documentary',
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+      grain: { on: true, density: 28, size: 14, speed: 26, intensity: 10 },
+      haze: { on: true, density: 10, intensity: 10, color: '#a8c0d8', depth: 20 },
+      fog: { on: true, density: 8, intensity: 8, height: 20, color: '#b8c4d4', distance: 75 },
+      halation: { on: true, intensity: 12, radius: 22, threshold: 78, color: '#ff8a50' },
+      distortion: { on: true, amount: 2, type: 'barrel', chromatic: 2 },
+      flare: { on: false, intensity: 10, threshold: 90, size: 25, color: '#ffd9a0' },
+      vignette: { on: true, intensity: 22, size: 60, smoothness: 60, roundness: 55 } },
+  },
+  {
+    id: 'interstellar', label: 'Interstellar Inspired',
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+      grain: { on: true, density: 45, size: 22, speed: 35, intensity: 18 },
+      haze: { on: true, density: 20, intensity: 18, color: '#9db4cc', depth: 38 },
+      fog: { on: true, density: 12, intensity: 12, height: 30, color: '#aebfd2', distance: 65 },
+      halation: { on: true, intensity: 30, radius: 38, threshold: 68, color: '#ff8a4a' },
+      distortion: { on: true, amount: 3, type: 'barrel', chromatic: 3 },
+      flare: { on: true, intensity: 16, threshold: 88, size: 24, color: '#ffe2b0' },
+      vignette: { on: true, intensity: 34, size: 52, smoothness: 58, roundness: 48 } },
+  },
+  {
+    id: '35mm', label: '35mm Film',
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+      grain: { on: true, density: 72, size: 36, speed: 48, intensity: 32 },
+      haze: { on: true, density: 8, intensity: 8, color: '#c8b490', depth: 15 },
+      fog: { on: true, density: 6, intensity: 6, height: 15, color: '#c4b49a', distance: 80 },
+      halation: { on: true, intensity: 42, radius: 48, threshold: 62, color: '#ff6a30' },
+      distortion: { on: true, amount: 4, type: 'barrel', chromatic: 5 },
+      flare: { on: false, intensity: 12, threshold: 88, size: 28, color: '#ffcf9a' },
+      vignette: { on: true, intensity: 40, size: 48, smoothness: 62, roundness: 45 } },
+  },
+  {
+    id: 'scifi', label: 'Sci-Fi Cinema',
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+      grain: { on: true, density: 42, size: 20, speed: 38, intensity: 18 },
+      haze: { on: true, density: 35, intensity: 30, color: '#7fb0ff', depth: 55 },
+      fog: { on: true, density: 25, intensity: 22, height: 35, color: '#6a8ac0', distance: 55 },
+      halation: { on: true, intensity: 22, radius: 30, threshold: 78, color: '#7ac8ff' },
+      distortion: { on: true, amount: 6, type: 'pincushion', chromatic: 9 },
+      flare: { on: true, intensity: 45, threshold: 74, size: 55, color: '#9fd8ff' },
+      vignette: { on: true, intensity: 32, size: 50, smoothness: 55, roundness: 60 } },
+  },
+  {
+    id: 'vintage', label: 'Vintage Film',
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+      grain: { on: true, density: 86, size: 56, speed: 62, intensity: 46 },
+      haze: { on: true, density: 26, intensity: 26, color: '#d8b98a', depth: 45 },
+      fog: { on: true, density: 20, intensity: 20, height: 40, color: '#cdb691', distance: 50 },
+      halation: { on: true, intensity: 62, radius: 66, threshold: 54, color: '#ff5a26' },
+      distortion: { on: true, amount: 10, type: 'barrel', chromatic: 12 },
+      flare: { on: true, intensity: 28, threshold: 82, size: 40, color: '#ffd2a0' },
+      vignette: { on: true, intensity: 56, size: 40, smoothness: 72, roundness: 40 } },
+  },
+];

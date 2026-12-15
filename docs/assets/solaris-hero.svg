@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="SOLARIS — animated stylised solar system">
+  <defs>
+    <radialGradient id="space" cx="50%" cy="46%" r="75%">
+      <stop offset="0%" stop-color="#0d1830"/>
+      <stop offset="55%" stop-color="#050a18"/>
+      <stop offset="100%" stop-color="#010208"/>
+    </radialGradient>
+    <radialGradient id="sun" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#ffe9b0"/>
+      <stop offset="45%" stop-color="#ffb340"/>
+      <stop offset="100%" stop-color="#ff6a00"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffb340" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#ff8a1e" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ff8a1e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbb98f"/>
+      <stop offset="50%" stop-color="#efe2b8"/>
+      <stop offset="100%" stop-color="#9a8a70"/>
+    </linearGradient>
+    <style>
+      .orbit { fill:none; stroke:#3d5578; stroke-width:1; opacity:.55; }
+      .spin-slow { transform-origin: 600px 262px; animation: spin 90s linear infinite; }
+      .spin-med  { transform-origin: 600px 262px; animation: spin 46s linear infinite; }
+      .spin-fast { transform-origin: 600px 262px; animation: spin 22s linear infinite; }
+      .spin-rev  { transform-origin: 600px 262px; animation: spinr 60s linear infinite; }
+      .twinkle { animation: tw 3.2s ease-in-out infinite; }
+      .twinkle2 { animation: tw 4.6s ease-in-out infinite reverse; }
+      .pulse { transform-origin: 600px 262px; animation: pulse 5s ease-in-out infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes spinr { to { transform: rotate(-360deg); } }
+      @keyframes tw { 0%,100% { opacity:.25; } 50% { opacity:1; } }
+      @keyframes pulse { 0%,100% { transform: scale(1); opacity:.85; } 50% { transform: scale(1.07); opacity:1; } }
+    </style>
+  </defs>
+
+  <rect width="1200" height="520" fill="url(#space)"/>
+
+  <!-- starfield -->
+  <g fill="#cfe0ff">
+    <circle class="twinkle" cx="90" cy="70" r="1.6"/><circle cx="210" cy="140" r="1.1"/>
+    <circle class="twinkle2" cx="330" cy="52" r="1.4"/><circle cx="470" cy="110" r="1"/>
+    <circle class="twinkle" cx="690" cy="64" r="1.5"/><circle cx="820" cy="120" r="1.1"/>
+    <circle class="twinkle2" cx="960" cy="58" r="1.7"/><circle cx="1080" cy="150" r="1.2"/>
+    <circle cx="150" cy="300" r="1.2"/><circle class="twinkle" cx="90" cy="420" r="1.4"/>
+    <circle cx="300" cy="452" r="1"/><circle class="twinkle2" cx="520" cy="470" r="1.3"/>
+    <circle cx="740" cy="448" r="1.1"/><circle class="twinkle" cx="930" cy="430" r="1.5"/>
+    <circle cx="1110" cy="330" r="1.2"/><circle class="twinkle2" cx="1150" cy="230" r="1.4"/>
+    <circle cx="60" cy="200" r="1"/><circle cx="420" cy="200" r="0.9"/><circle cx="880" cy="260" r="0.9"/>
+  </g>
+
+  <!-- orbits -->
+  <circle class="orbit" cx="600" cy="262" r="86"/>
+  <circle class="orbit" cx="600" cy="262" r="132"/>
+  <circle class="orbit" cx="600" cy="262" r="184"/>
+  <circle class="orbit" cx="600" cy="262" r="246"/>
+
+  <!-- sun + glow -->
+  <circle class="pulse" cx="600" cy="262" r="92" fill="url(#glow)"/>
+  <circle cx="600" cy="262" r="34" fill="url(#sun)"/>
+  <circle cx="600" cy="262" r="34" fill="none" stroke="#ffd9a0" stroke-width="1.5" opacity="0.7"/>
+
+  <!-- inner planets -->
+  <g class="spin-fast">
+    <circle cx="686" cy="262" r="5" fill="#b8a99a"/>
+    <circle cx="732" cy="262" r="7" fill="#e8c07a"/>
+  </g>
+  <g class="spin-med">
+    <circle cx="784" cy="262" r="7.5" fill="#5aa4e8"/>
+    <circle cx="800" cy="252" r="2.4" fill="#d8d8d8"/>
+  </g>
+  <g class="spin-slow">
+    <circle cx="846" cy="262" r="13" fill="#d8b48a"/>
+    <circle cx="846" cy="256" r="4" fill="#c86a4a" opacity="0.8"/>
+  </g>
+
+  <!-- Saturn with rings -->
+  <g class="spin-rev">
+    <g transform="translate(600 262)">
+      <ellipse cx="246" cy="0" rx="34" ry="9" fill="none" stroke="url(#ring)" stroke-width="5" transform="rotate(-14)"/>
+      <circle cx="246" cy="0" r="15" fill="#e6d3a3"/>
+      <ellipse cx="246" cy="0" rx="34" ry="9" fill="none" stroke="#ded0a8" stroke-width="2" opacity="0.75" transform="rotate(-14)"/>
+    </g>
+  </g>
+
+  <!-- exploration vessel trail -->
+  <g class="spin-med">
+    <path d="M 600 262 m -215 0 a 215 215 0 0 1 60 -52" fill="none" stroke="#7fe8ff" stroke-width="1.6" opacity="0.55" stroke-linecap="round"/>
+    <circle cx="660" cy="210" r="3" fill="#aef2ff"/>
+    <circle cx="660" cy="210" r="7" fill="none" stroke="#7fe8ff" stroke-width="1" opacity="0.6"/>
+  </g>
+
+  <!-- title lockup -->
+  <text x="600" y="468" text-anchor="middle" font-family="'Cinzel', 'Playfair Display', serif" font-size="44" letter-spacing="14" fill="#f5ead2">SOLARIS</text>
+  <text x="600" y="496" text-anchor="middle" font-family="'Space Grotesk', sans-serif" font-size="12.5" letter-spacing="4" fill="#8fb4e8">EXPLORE THE UNIVERSE · DISCOVER THE UNKNOWN</text>
+</svg>
