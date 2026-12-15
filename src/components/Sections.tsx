@@ -2,10 +2,38 @@ import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Rocket, Globe2, Sparkles, ChevronLeft, ChevronRight, CheckCircle2, BookOpen, FlaskConical, ExternalLink, Trophy, Lightbulb } from 'lucide-react'
 import { ALL_BODIES, type Planet } from '../data/planets'
+import { landmarksFor } from '../data/landmarks'
 import { MISSIONS, TIMELINE, QUIZ, type Mission } from '../data/missions'
 
 /* ---------------- Planet info panel ---------------- */
-const TABS = ['Overview','Surface','Atmosphere','Exploration','Facts','Moons'] as const;
+const TABS = ['Overview','Surface','Atmosphere','Exploration','Landmarks','Facts','Moons'] as const;
+function useWikiImg(title:string|null){
+  const [url,setUrl]=useState<string|null>(null);
+  useEffect(()=>{ if(!title){setUrl(null);return;} let a=true;
+    fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&origin=*&pithumbsize=700&titles=${encodeURIComponent(title)}`).then(r=>r.ok?r.json():null)
+      .then(j=>{ if(a&&j){ const pages=j?.query?.pages; const page=pages?Object.values<any>(pages)[0]:null; setUrl(page?.thumbnail?.source??null); } }).catch(()=>{});
+    return ()=>{a=false;}; },[title]);
+  return url;
+}
+function LandmarkCard({lm,accent}:{lm:{name:string;location:string;formed:string;why:string;wiki:string};accent:string}){
+  const img=useWikiImg(lm.wiki);
+  return (
+    <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.03]">
+      <div className="h-36 bg-[#0a101e] flex items-center justify-center relative">
+        {img? <img src={img} alt={lm.name} className="absolute inset-0 w-full h-full object-cover" loading="lazy"/> :
+          <p className="text-[11px] text-slate-500 px-4 text-center">Photograph loading or unavailable offline</p>}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a101e] via-transparent to-transparent"/>
+        <span className="absolute bottom-2 left-3 text-sm font-display" style={{color:accent}}>{lm.name}</span>
+      </div>
+      <div className="p-3">
+        <p className="text-[11px] uppercase tracking-widest text-slate-400">{lm.location}</p>
+        <p className="text-[13px] leading-relaxed mt-2"><span className="text-slate-400">How it formed: </span>{lm.formed}</p>
+        <p className="text-[13px] leading-relaxed mt-1.5"><span className="text-slate-400">Why it matters: </span>{lm.why}</p>
+        <a href={`https://en.wikipedia.org/wiki/${lm.wiki}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-amber-200 mt-2 hover:underline"><ExternalLink size={11}/> imagery & sources (NASA/ESA via Wikimedia)</a>
+      </div>
+    </div>
+  );
+}
 export function PlanetInfoPanel({planet,onClose,onOpenEarth}:{planet:Planet;onClose:()=>void;onOpenEarth?:()=>void}){
   const [tab,setTab]=useState<(typeof TABS)[number]>('Overview');
   const stats:[string,string][]=[
@@ -62,6 +90,12 @@ export function PlanetInfoPanel({planet,onClose,onOpenEarth}:{planet:Planet;onCl
                   <p className="text-[13px] text-slate-300 leading-relaxed mt-0.5">{m.description}</p></div>
                 </div>))}
                 <p className="text-xs text-slate-500">{planet.name} has {planet.moonsCount} known moons in total; the notable ones are shown above.</p>
+              </div>
+            )}
+            {tab==='Landmarks' && (
+              <div className="space-y-4">
+                {landmarksFor(planet.id).length===0 && <p className="text-sm text-slate-300">No landmark dossier for this world yet.</p>}
+                {landmarksFor(planet.id).map(lm=><LandmarkCard key={lm.name} lm={lm} accent={planet.accent}/>)}
               </div>
             )}
             {body && <p className="text-sm leading-[1.75] text-slate-200">{body}</p>}

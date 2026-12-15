@@ -4,6 +4,7 @@ import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { CONTINENTS, CITIES, MONUMENTS, GEO_FEATURES, latLonToVec3, type City, type Monument, type Continent } from '../data/earth'
 import { Search, MapPin, Landmark, Globe2, X, ExternalLink, Mountain, Waves, RotateCw, ChevronRight, Building2, Camera } from 'lucide-react'
+import FilmGrain, { filmEnabledDefault } from './FilmGrain'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 const R = 3;
@@ -145,12 +146,13 @@ export default function EarthExplorer(){
   return (
     <div className="relative">
       <div className="relative h-[56vh] md:h-[calc(100vh-65px)] overflow-hidden bg-[#02040a]">
-        <Canvas camera={{position:[0,1.4,10.8],fov:42,near:0.1,far:600}} dpr={[1,1.8]} gl={{antialias:true}}>
+        <Canvas camera={{position:[0,1.4,10.8],fov:42,near:0.1,far:600}} dpr={[1,1.8]} gl={{antialias:true, toneMapping:THREE.ACESFilmicToneMapping, toneMappingExposure:1.06}}>
           <color attach="background" args={['#02040a']}/>
           <Scene target={target} auto={auto} showCities={showCities} showMonuments={showMons} showFeatures={showFeats}
             selCity={city} selMon={mon} selFeature={feature} onCity={selectCity} onMon={selectMon} onFeature={selectFeature}/>
         </Canvas>
-        <div className="absolute top-4 right-4 flex flex-wrap gap-2 justify-end max-w-[70vw]">
+        <FilmGrain preset="globe" enabled={filmEnabledDefault()}/>
+        <div className="absolute top-4 right-4 flex flex-wrap gap-2 justify-end max-w-[70vw] z-10">
           <button onClick={()=>setAuto(a=>!a)} className={`glass-soft rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5 ${auto?'text-amber-200':'text-slate-300'}`}><RotateCw size={13}/> Rotation {auto?'on':'off'}</button>
           <button onClick={()=>setShowCities(s=>!s)} className={`glass-soft rounded-full px-3 py-1.5 text-xs ${showCities?'text-amber-200':''}`}>Cities</button>
           <button onClick={()=>setShowMons(s=>!s)} className={`glass-soft rounded-full px-3 py-1.5 text-xs ${showMons?'text-amber-200':''}`}>Monuments</button>

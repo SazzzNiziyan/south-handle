@@ -82,7 +82,9 @@ const EARTH_SATS: SatCfg[] = [
   { id: 'iss', radius: 2.1, speed: 0.55, phase: 0.6, kind: 'iss', scale: 0.11 },
   { id: 'hubble', radius: 2.5, speed: 0.38, phase: 2.8, kind: 'hubble', scale: 0.17 },
   { id: 'gps1', radius: 3.0, speed: 0.22, phase: 4.2, kind: 'generic', scale: 0.12, color: '#d9c9a8' },
-  { id: 'weather1', radius: 3.5, speed: 0.12, phase: 1.4, kind: 'generic', scale: 0.13, color: '#bcd2e8' },
+  { id: 'earthobs', radius: 3.25, speed: 0.3, phase: 5.3, kind: 'generic', scale: 0.11, color: '#a8d8b9' },
+  { id: 'commsat', radius: 3.8, speed: 0.16, phase: 0.3, kind: 'generic', scale: 0.14, color: '#d8c8e8' },
+  { id: 'weather1', radius: 4.1, speed: 0.12, phase: 1.4, kind: 'generic', scale: 0.13, color: '#bcd2e8' },
 ];
 
 /* ---------- planet mesh ---------- */
@@ -103,7 +105,7 @@ function CloudLayer({radius}:{radius:number}){
   useFrame((_,dt)=>{ if(m.current) m.current.rotation.y += dt*0.05; });
   return <mesh ref={m} scale={1.02}><sphereGeometry args={[radius,48,48]}/><meshStandardMaterial map={tex} transparent opacity={0.5} depthWrite={false}/></mesh>;
 }
-function PlanetBody({planet,onSat,register}:{planet:Planet;onSat:(id:string)=>void;register:(id:string,o:THREE.Object3D|null)=>void}){
+function PlanetBody({planet,onSat,register,era}:{planet:Planet;onSat:(id:string)=>void;register:(id:string,o:THREE.Object3D|null)=>void;era?:string}){
   const mesh=useRef<THREE.Mesh>(null!);
   const tex = useMemo(()=> planet.id==='pluto'?plutoTexture():null,[planet.id]);
   useFrame((_,dt)=>{ if(mesh.current) mesh.current.rotation.y += dt*planet.rotationSpeed*0.6; });
@@ -127,16 +129,8 @@ function PlanetBody({planet,onSat,register}:{planet:Planet;onSat:(id:string)=>vo
           <meshBasicMaterial color="#4a90e2" transparent opacity={0.10} side={THREE.BackSide} depthWrite={false}/></mesh>
       )}
 
-      {planet.id==='saturn' && (
-        <group rotation={[Math.PI/2.35,0,0.25]}>
-          {[[3.1,.96,'#cbb98f',.95],[3.75,.8,'#ded0a8',.85],[4.45,.55,'#b8a888',.7],[5.05,.32,'#9a8a70',.5]].map(([inner,op,col],i)=>(
-            <mesh key={i} rotation={[0,0,0]}>
-              <ringGeometry args={[planet.radius*(inner as number),planet.radius*((inner as number)+0.62),96,1]}/>
-              <meshBasicMaterial color={col as string} transparent opacity={op as number} side={THREE.DoubleSide}/>
-            </mesh>))}
-        </group>
-      )}
-      {(MINI[planet.id]||[]).map(m=> <MiniMoon key={m.name} m={m} base={planet.radius}/>) }
+      {planet.id==='saturn' && <SaturnRings radius={planet.radius} />}
+      {(MINI[planet.id]||[]).map(m=> <MiniMoon key={m.name} m={planet.id==='earth'&&era==='dinosaur'?{...m,dist:1.55}:m} base={planet.radius}/>) }
       {planet.id==='earth' && EARTH_SATS.map(c=> <SatOrbit key={c.id} cfg={c} onSelect={onSat} register={register}/>)}
       {planet.id==='mars' && <SatOrbit cfg={{id:'marsorbiter',radius:1.75,speed:0.7,phase:1.2,kind:'generic',scale:0.1,color:'#e8b48a'}} onSelect={onSat} register={register}/>}
     </group>
@@ -147,6 +141,99 @@ function MiniMoon({m,base}:{m:{offset:number;dist:number;size:number;color:strin
   useFrame(({clock})=>{ const t=clock.elapsedTime; if(g.current){ const a=t*m.speed+m.offset; g.current.position.set(Math.cos(a)*(base+m.dist), Math.sin(a*1.3)*0.18, Math.sin(a)*(base+m.dist)); }});
   return <group ref={g}><mesh><sphereGeometry args={[m.size,20,20]}/><meshStandardMaterial color={m.color} roughness={0.9}/></mesh></group>;
 }
+/* ---------- Saturn rings: custom shader (radial bands by radius, sun-scattering tint)
+   Particles are water-ice grains — the shader bands (C, B, Cassini Division, A, Encke gap, F)
+   are drawn from real ring radii fractions. No solid-metal look: brightness comes from
+   forward-scattering toward the Sun, as with Cassini images. ---------- */
+const saturnVert = `
+varying vec3 vPos; varying vec3 vWorld;
+void main(){
+  vPos = position;
+  vec4 wp = modelMatrix * vec4(position,1.0);
+  vWorld = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const saturnFrag = `
+uniform float uRadius; uniform vec3 uSunDir; uniform float uBoost;
+varying vec3 vPos; varying vec3 vWorld;
+float hash(float n){ return fract(sin(n)*43758.5453); }
+float band(float r, float lo, float hi){ return smoothstep(lo,hi,r)*(1.0-smoothstep(hi,hi+0.015,r)); }
+void main(){
+  float r = length(vPos.xy) / uRadius; // 1.24 (C inner) .. 2.27 (outer A)
+  // fine radial striations from summed sines (Keplerian shear gives the streaked look)
+  float streak = 0.82 + 0.18*sin(r*260.0) * sin(r*47.0+1.7);
+  float grain  = 0.9 + 0.2*hash(floor(r*900.0));
+  vec3 col = vec3(0.0); float alpha = 0.0;
+  // C ring: faint, dusty
+  float c = band(r,1.24,1.52); col += vec3(0.62,0.58,0.50)*c*0.35; alpha += c*0.35;
+  // B ring: brightest, icy
+  float b = band(r,1.53,1.95); col += vec3(0.92,0.88,0.76)*b*0.95; alpha += b*0.95;
+  // Cassini Division: near-empty gap 1.95-2.03
+  float cass = band(r,2.03,2.14); col += vec3(0.80,0.76,0.66)*cass*0.55; alpha += cass*0.55;
+  // A ring with Encke gap at ~2.21
+  float a = band(r,2.14,2.27) * (1.0 - 0.85*exp(-pow((r-2.215)*160.0,2.0)));
+  col += vec3(0.85,0.80,0.68)*a*0.7; alpha += a*0.7;
+  // F ring: thin bright thread
+  float f = exp(-pow((r-2.45)*220.0,2.0)); col += vec3(0.95,0.92,0.85)*f*0.8; alpha += f*0.8;
+  col *= streak * grain;
+  // forward scattering: brighten when looking toward the Sun through the rings
+  vec3 viewDir = normalize(cameraPosition - vWorld);
+  float scatter = pow(max(dot(viewDir, -uSunDir), 0.0), 3.0);
+  col *= (0.75 + scatter*1.5) * uBoost;
+  // soft radial fades at both edges so the disc never shows a hard rim
+  alpha *= smoothstep(1.22,1.30,r) * (1.0 - smoothstep(2.24,2.30,r));
+  gl_FragColor = vec4(col, clamp(alpha,0.0,1.0));
+}`;
+
+function SaturnRings({ radius }: { radius: number }) {
+  const mat = useMemo(() => {
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uRadius: { value: radius }, uSunDir: { value: new THREE.Vector3(1, 0, 0) }, uBoost: { value: 1.0 } },
+      vertexShader: saturnVert, fragmentShader: saturnFrag,
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    });
+    return m;
+  }, [radius]);
+  const grp = useRef<THREE.Group>(null!);
+  const particles = useMemo(() => {
+    const N = 2600;
+    const pos = new Float32Array(N * 3); const col = new Float32Array(N * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = radius * (1.3 + Math.pow(Math.random(), 0.7) * 0.95);
+      const locked = Math.random() < 0.55;
+      const rFin = locked ? radius * (1.55 + Math.random() * 0.38) : rr; // favour dense B ring
+      pos[i * 3] = Math.cos(a) * rFin; pos[i * 3 + 1] = (Math.random() - 0.5) * radius * 0.02; pos[i * 3 + 2] = Math.sin(a) * rFin;
+      c.setHSL(0.11 + Math.random() * 0.03, 0.18 + Math.random() * 0.2, 0.55 + Math.random() * 0.4);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  }, [radius]);
+  useFrame(({ camera }) => {
+    if (grp.current) {
+      const world = new THREE.Vector3(); grp.current.getWorldPosition(world);
+      const sunDir = world.clone().multiplyScalar(-1).normalize(); // pointing from planet toward Sun (Sun at origin)
+      (mat.uniforms.uSunDir.value as THREE.Vector3).copy(sunDir);
+      void camera;
+    }
+  });
+  return (
+    <group ref={grp} rotation={[Math.PI / 2.35, 0, 0.25]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[radius * 1.22, radius * 2.5, 128, 1]} />
+        <primitive object={mat} attach="material" />
+      </mesh>
+      <points geometry={particles}>
+        <pointsMaterial size={radius * 0.045} vertexColors transparent opacity={0.75} sizeAttenuation depthWrite={false} />
+      </points>
+    </group>
+  );
+}
+
 function PlanetFallback({planet}:{planet:Planet}){
   const mesh=useRef<THREE.Mesh>(null!);
   useFrame((_,dt)=>{ if(mesh.current) mesh.current.rotation.y+=dt*planet.rotationSpeed*0.6; });
@@ -328,7 +415,7 @@ function CameraRig({bodies,selectedId,satId,focusEpoch,resetEpoch,home}:RigProps
   const stage=useRef<'free'|'toPlanet'|'follow'|'toHome'>('free');
   const prev=useRef(new THREE.Vector3()); const tmp=useRef(new THREE.Vector3()); const desired=useRef(new THREE.Vector3());
   const firstFocus=useRef(true);
-  useEffect(()=>{ if(!effId) return; if(firstFocus.current){firstFocus.current=false;} stage.current='toPlanet'; prev.current.set(0,0,0); },[effId,focusEpoch]);
+  useEffect(()=>{ if(!effId) return; if(firstFocus.current){firstFocus.current=false;} stage.current='toPlanet'; prev.current.set(0,0,0); },[effId,focusEpoch,satId]);
   useEffect(()=>{ if(resetEpoch>0) stage.current='toHome'; },[resetEpoch]);
   useFrame((_,deltaRaw)=>{
     const delta=Math.min(deltaRaw,0.05);
@@ -365,9 +452,9 @@ function CameraRig({bodies,selectedId,satId,focusEpoch,resetEpoch,home}:RigProps
 }
 
 /* ---------- single orbiting planet ---------- */
-function OrbitingPlanet({planet,speed,showLabels,selected,anySelected,onSelect,onSat,register}:{
+function OrbitingPlanet({planet,speed,showLabels,selected,anySelected,onSelect,onSat,register,era}:{
   planet:Planet; speed:number; showLabels:boolean; selected:boolean; anySelected:boolean; onSelect:(id:string)=>void; onSat:(id:string)=>void;
-  register:(id:string,obj:THREE.Object3D|null)=>void;
+  register:(id:string,obj:THREE.Object3D|null)=>void; era?:string;
 }){
   const g=useRef<THREE.Group>(null!);
   const [hover,setHover]=useState(false);
@@ -382,7 +469,7 @@ function OrbitingPlanet({planet,speed,showLabels,selected,anySelected,onSelect,o
       <group rotation={[0,0,planet.tilt]}>
         <TexBoundary fallback={<PlanetFallback planet={planet}/>}>
           <Suspense fallback={<PlanetFallback planet={planet}/>}>
-            <PlanetBody planet={planet} onSat={onSat} register={register}/>
+            <PlanetBody planet={planet} onSat={onSat} register={register} era={era}/>
           </Suspense>
         </TexBoundary>
       </group>
@@ -409,6 +496,72 @@ function OrbitingPlanet({planet,speed,showLabels,selected,anySelected,onSelect,o
   );
 }
 
+/* ---------- era props: protoplanetary disc, comet, future station ---------- */
+function ProtoDisc() {
+  const ref = useRef<THREE.Group>(null!);
+  const geo = useMemo(() => {
+    const N = 1800; const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 4.2 + Math.pow(Math.random(), 0.6) * 26;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * (0.5 + r * 0.03);
+      pos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, []);
+  useFrame((_, dt) => { if (ref.current) ref.current.rotation.y += dt * 0.03; });
+  return (
+    <group ref={ref}>
+      <points geometry={geo}>
+        <pointsMaterial size={0.22} color="#e8b07a" transparent opacity={0.55} sizeAttenuation depthWrite={false} />
+      </points>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[4.4, 18, 96, 1]} />
+        <meshBasicMaterial color="#8a5a30" transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+function Comet() {
+  const ref = useRef<THREE.Group>(null!);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime * 0.14;
+    if (ref.current) {
+      ref.current.position.set(Math.cos(t) * 34, 3 + Math.sin(t * 2) * 2.5, Math.sin(t) * 34);
+      ref.current.lookAt(0, 0, 0);
+    }
+  });
+  return (
+    <group ref={ref}>
+      <mesh><sphereGeometry args={[0.3, 16, 16]} /><meshStandardMaterial color="#cfe8ff" roughness={0.6} emissive="#9fd0ff" emissiveIntensity={0.4} /></mesh>
+      <mesh position={[0, 0, 2.4]} rotation={[Math.PI / 2, 0, 0]}><coneGeometry args={[0.35, 4.8, 12, 1, true]} /><meshBasicMaterial color="#9fd0ff" transparent opacity={0.28} side={THREE.DoubleSide} depthWrite={false} /></mesh>
+    </group>
+  );
+}
+function FutureStation({ bodies }: { bodies: Map<string, THREE.Object3D> }) {
+  const ref = useRef<THREE.Group>(null!);
+  useFrame(({ clock }) => {
+    const e = bodies.get('earth'); if (!e || !ref.current) return;
+    e.getWorldPosition(_v1);
+    const a = clock.elapsedTime * 0.1;
+    ref.current.position.set(_v1.x + Math.cos(a) * 6.5, _v1.y + 2.4, _v1.z + Math.sin(a) * 6.5);
+    ref.current.rotation.y = -a + Math.PI / 2;
+  });
+  return (
+    <group ref={ref}>
+      <mesh><torusGeometry args={[1.1, 0.14, 10, 36]} /><meshStandardMaterial color="#d8e2ee" metalness={0.85} roughness={0.3} /></mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.22, 0.22, 1.6, 12]} /><meshStandardMaterial color="#b9c6d4" metalness={0.8} roughness={0.35} /></mesh>
+      {[2.2, -2.2].map(x => (
+        <mesh key={x} position={[x, 0, 0]}><boxGeometry args={[1.6, 0.5, 0.03]} /><meshStandardMaterial color="#2a4a8a" metalness={0.7} roughness={0.3} /></mesh>
+      ))}
+      <mesh><sphereGeometry args={[0.28, 14, 14]} /><meshStandardMaterial color="#7fd4c9" metalness={0.6} roughness={0.2} emissive="#1d5a52" emissiveIntensity={0.6} /></mesh>
+    </group>
+  );
+}
+
 /* ---------- main canvas ---------- */
 export interface SolarProps{
   selectedId:string|null; onSelect:(id:string)=>void; speed:number; showLabels:boolean; showOrbits:boolean;
@@ -417,6 +570,38 @@ export interface SolarProps{
   shipPaused?:boolean; followShip?:boolean; onShipApproach?:(name:string)=>void;
   era?:string;
 }
+/* Distant cosmic dust / faint nebula glow sprites — deep in the background,
+   very low opacity, so space keeps its depth without ever looking cloudy. */
+function NebulaDust({ era }: { era?: string }) {
+  const geo = useMemo(() => {
+    const N = 900; const pos = new Float32Array(N * 3); const col = new Float32Array(N * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 150 + Math.random() * 260;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 140;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+      const pick = Math.random();
+      c.set(pick < 0.45 ? '#5a7ac8' : pick < 0.75 ? '#c88a5a' : pick < 0.9 ? '#7ac8b8' : '#c8a8e0');
+      const dim = 0.25 + Math.random() * 0.5;
+      col[i * 3] = c.r * dim; col[i * 3 + 1] = c.g * dim; col[i * 3 + 2] = c.b * dim;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  }, []);
+  const ref = useRef<THREE.Points>(null!);
+  useFrame((_, dt) => { if (ref.current) ref.current.rotation.y += dt * 0.0022; });
+  const warm = era === 'early';
+  return (
+    <points ref={ref} geometry={geo}>
+      <pointsMaterial size={warm ? 3.2 : 2.2} vertexColors transparent opacity={warm ? 0.5 : 0.32} sizeAttenuation depthWrite={false} blending={THREE.AdditiveBlending} />
+    </points>
+  );
+}
+
 export default function SolarCanvas(props:SolarProps){
   const bodies=useRef(new Map<string,THREE.Object3D>());
   const shipObj=useRef<THREE.Object3D|null>(null);
@@ -424,17 +609,23 @@ export default function SolarCanvas(props:SolarProps){
   const small = typeof window!=='undefined' && window.innerWidth<768;
   const home:[number,number,number]= small? [0,48,98]:[0,37,82];
   return (
-    <Canvas camera={{position:home,fov:46,near:0.1,far:4000}} dpr={[1,1.75]} gl={{antialias:true}} style={{background:'radial-gradient(ellipse at 50% 40%, #0a1226 0%, #04060f 55%, #010208 100%)'}}>
-      <color attach="background" args={['#02040a']}/>
-      <ambientLight intensity={0.38} color="#8fb4ff"/>
+    <Canvas camera={{position:home,fov:46,near:0.1,far:4000}} dpr={[1,1.75]} gl={{antialias:true, toneMapping:THREE.ACESFilmicToneMapping, toneMappingExposure:1.08}} style={{background:'radial-gradient(ellipse at 50% 40%, #0a1226 0%, #04060f 55%, #010208 100%)'}}>
+      <color attach="background" args={[props.era==='early'?'#140a04':'#02040a']}/>
+      {/* cinematic cosmic haze: near-invisible in present day, denser in the protoplanetary era */}
+      <fogExp2 attach="fog" args={[props.era==='early'?'#3a2010':props.era==='dinosaur'?'#120c08':'#02040a', props.era==='early'?0.0045:props.era==='dinosaur'?0.0018:0.0009]} />
+      <NebulaDust era={props.era}/>
+      <ambientLight intensity={props.era==='dinosaur'?0.55:props.era==='early'?0.3:0.38} color={props.era==='dinosaur'?'#ffd9b0':props.era==='early'?'#ffb37a':'#8fb4ff'}/>
       <Stars radius={320} depth={90} count={small?3500:7000} factor={5} saturation={0.15} fade speed={0.6}/>
-      <Sparkles count={120} scale={[180,40,180]} size={2} speed={0.15} opacity={0.5} color="#cfe0ff"/>
+      <Sparkles count={120} scale={[180,40,180]} size={2} speed={0.15} opacity={0.5} color={props.era==='early'?'#ffcf9a':'#cfe0ff'}/>
       <Sun/>
-      <AsteroidBelt/>
+      {props.era==='early' && <ProtoDisc/>}
+      {props.era==='early' && <Comet/>}
+      {props.era==='future' && <FutureStation bodies={bodies.current}/>}
+      {props.era!=='early' && <AsteroidBelt/>}
       {props.showOrbits && [...PLANETS,PLUTO].map(p=> <OrbitPath key={p.id} radius={p.orbitRadius} selected={props.selectedId===p.id} dwarf={p.id==='pluto'}/>)}
       {[...PLANETS,PLUTO].map(p=>(
         <OrbitingPlanet key={p.id} planet={p} speed={props.speed} showLabels={props.showLabels}
-          selected={props.selectedId===p.id} anySelected={!!props.selectedId||!!props.satId} onSelect={props.onSelect} onSat={(id)=>props.onSelectSat?.(id)} register={register}/>
+          selected={props.selectedId===p.id} anySelected={!!props.selectedId||!!props.satId} onSelect={props.onSelect} onSat={(id)=>props.onSelectSat?.(id)} register={register} era={props.era}/>
       ))}
       <JWSTRig bodies={bodies.current} onSelect={(id)=>props.onSelectSat?.(id)} register={register}/>
       <ExplorationShip bodies={bodies.current} paused={!!props.shipPaused} registerShip={(o)=>{ shipObj.current=o; }} onApproach={(n)=>props.onShipApproach?.(n)}/>
