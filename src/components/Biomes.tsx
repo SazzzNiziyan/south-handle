@@ -848,7 +848,17 @@ function ModelForest() {
     const s = gltf.scene.clone(true);
     s.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+      if (mesh.isMesh) {
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        // Billboard/decal materials export as BLEND (their alpha MATH node is
+        // dropped by the glTF exporter), rendering as translucent squares in
+        // three.js. AlphaTest cutout restores the intended foliage shapes.
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m) => {
+          const std = m as THREE.MeshStandardMaterial;
+          if (std && std.transparent) { std.alphaTest = 0.08; }
+        });
+      }
     });
     return s;
   }, [gltf]);
@@ -1086,6 +1096,7 @@ function RiverPuddles() {
         if (westTribDist(x, z) < 2.2) continue;
       }
       if (Math.hypot(x, z) > 38) continue;
+      if (Object.values(AMAZON_SPOTS).some((sp) => Math.hypot(sp[0] - x, sp[2] - z) < 4.5)) continue;
       out.push({ x, z, s: 0.8 + rnd() * 1.3, rot: rnd() * Math.PI * 2 });
       placed++;
     }
@@ -1220,6 +1231,18 @@ function Waterfall({ pos }: { pos: [number, number, number] }) {
   const rock = useMemo(() => rockTexture(2), []);
   const rocks = useMemo(() => [displacedRockGeo(1.4, 5), displacedRockGeo(0.7, 17), displacedRockGeo(0.6, 29)], []);
   const flow = useMemo(() => makeFlowNormalTexture(31), []);
+  const spraySprite = useMemo(() => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext('2d')!;
+    const grd = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grd.addColorStop(0.6, 'rgba(255,255,255,0.35)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cv);
+  }, []);
   const spray = useMemo(() => {
     const N = 240; const p = new Float32Array(N * 3); const seeds = new Float32Array(N);
     let s = 31337;
@@ -1266,7 +1289,7 @@ function Waterfall({ pos }: { pos: [number, number, number] }) {
       <mesh position={[0.55, 0.7, 0.8]} rotation={[0, -0.35, 0]}><boxGeometry args={[0.55, 1.9, 0.06]} /><meshPhysicalMaterial color="#a8d0dc" transparent opacity={0.38} roughness={0.2} normalMap={flow} normalScale={new THREE.Vector2(0.5, 0.5)} side={THREE.DoubleSide} /></mesh>
       {/* spray particles + foam ring at the plunge pool */}
       <points ref={sprayRef} geometry={spray}>
-        <pointsMaterial size={0.09} color="#eaf6f8" transparent opacity={0.75} depthWrite={false} sizeAttenuation />
+        <pointsMaterial size={0.09} color="#eaf6f8" transparent opacity={0.75} depthWrite={false} sizeAttenuation map={spraySprite} alphaMap={spraySprite} />
       </points>
       <mesh position={[0, 0.08, 1.25]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.5, 1.15, 28]} /><meshStandardMaterial color="#dff2f2" transparent opacity={0.5} roughness={0.35} /></mesh>
     </group>
@@ -1336,74 +1359,6 @@ function WaterLily({ pos, onPlant }: { pos: [number, number, number]; onPlant?: 
     </group>
   )
 }
-/* Soft volumetric-style sun shafts slanting through the canopy.
-   Two large, very faint additive planes rotated to suggest god-rays in
-   humid air — subtle enough never to read as geometry. */
-function LightShafts() {
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(26, 34);
-    return g;
-  }, []);
-  return (
-    <group rotation={[0, 0.5, 0.62]}>
-      {[0, 1].map(i => (
-        <mesh key={i} geometry={geo} position={[i * 7 - 4, 9, i * 3 - 2]}>
-          <meshBasicMaterial color="#eef5c8" transparent opacity={0.045} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-function Mist() {
-  const ref = useRef<THREE.Points>(null!);
-  const geo = useMemo(() => {
-    const N = 260; const pos = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 60; pos[i * 3 + 1] = 2 + Math.random() * 5; pos[i * 3 + 2] = (Math.random() - 0.5) * 60; }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    return g;
-  }, []);
-  useFrame((_, dt) => {
-    if (!ref.current) return;
-    const p = ref.current.geometry.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      let x = p.getX(i) + dt * 0.25;
-      if (x > 30) x = -30;
-      p.setX(i, x);
-    }
-    p.needsUpdate = true;
-  });
-  // Soft radial sprite: without a map, THREE.Points render as hard squares
-  // (the "grey squares" artifact seen across the Amazon scene).
-  const sprite = useMemo(() => {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 128;
-    const ctx = cv.getContext('2d')!;
-    const grd = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grd.addColorStop(0, 'rgba(255,255,255,0.85)');
-    grd.addColorStop(0.55, 'rgba(255,255,255,0.35)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, 128, 128);
-    return new THREE.CanvasTexture(cv);
-  }, []);
-  return (
-    <points ref={ref} geometry={geo}>
-      <pointsMaterial size={2.6} map={sprite} alphaMap={sprite} color="#dff0e2" transparent opacity={0.16} depthWrite={false} sizeAttenuation />
-    </points>
-  )
-}
-const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  // Ground-animal Y values are ignored (placement uses amazonGroundH — see
-  // the ALL_AMAZON_ANIMALS loop); jaguar moved to the east bank (ground −0.95,
-  // was in-channel at x=6 floating 2.4 over the riverbed) and anaconda into
-  // the river (was sunk −0.66 on dry land at x=2).
-  jaguar: [10, 0, 8, 0.7], sloth: [-8, 4.4, -6, 0.4], capybara: [4, 0.2, 13, 1.2], anteater: [-12, 0.9, 6, 2.0],
-  tapir: [10, 0.5, -9, 2.8], howler: [-6, 4.8, 3, 1.0], toucan: [3, 5.2, -3, 2.2], macaw: [-4, 6.0, -12, 0.2],
-  anaconda: [-5, -0.45, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
-};
-/* Heliconia: upright stems with stacked lobster-claw bracts (flattened,
-   cupped segments alternating orange/yellow) above broad paddle leaves. */
 function HeliconiaMarker({ pos, onClick }: { pos: [number, number, number]; onClick?: () => void }) {
   const leaf = useMemo(() => leafAlphaTexture(), []);
   const bracts = useMemo(() => Array.from({ length: 7 }, (_, i) => ({
@@ -1471,6 +1426,15 @@ function OrchidMarker({ pos, onClick }: { pos: [number, number, number]; onClick
     </group>
   );
 }
+const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
+  // Ground-animal Y values are ignored (placement uses amazonGroundH — see
+  // the ALL_AMAZON_ANIMALS loop); jaguar moved to the east bank (ground −0.95,
+  // was in-channel at x=6 floating 2.4 over the riverbed) and anaconda into
+  // the river (was sunk −0.66 on dry land at x=2).
+  jaguar: [10.1, 0, 19, 0.7], sloth: [-8, 4.4, -6, 0.4], capybara: [4, 0.2, 13, 1.2], anteater: [-12, 0.9, 6, 2.0],
+  tapir: [10, 0.5, -9, 2.8], howler: [-6, 4.8, 3, 1.0], toucan: [3, 5.2, -3, 2.2], macaw: [-4, 6.0, -12, 0.2],
+  anaconda: [-5, -0.45, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
+};
 export function AmazonExplorer() {
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
@@ -1558,8 +1522,8 @@ export function AmazonExplorer() {
       return;
     }
     if (s.id === 'jaguar') {
-      const gy = amazonGroundH(spot[0], spot[2]);
-      const dir = new THREE.Vector3(-7.5, 4.2, 3.0).normalize();
+      const gy = amazonGroundH(spot[0], spot[2]) + 0.05;
+      const dir = new THREE.Vector3(0.5, 5.0, 7.5).normalize();
       const cam = new THREE.Vector3(spot[0], gy + cy, spot[2]).add(dir.multiplyScalar(dist));
       focusOn([spot[0], gy + cy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
@@ -1609,7 +1573,7 @@ export function AmazonExplorer() {
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
       <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
         <color attach="background" args={['#1d3d26']} />
-        <fog attach="fog" args={['#27402c', 24, 88]} />
+        {/* fog removed from Amazon per user direction (2026-12-15) */}
         <ambientLight intensity={0.42} color="#cfe8c8" />
         <hemisphereLight args={['#cfe8b8', '#2e4420', 0.55]} />
         <directionalLight position={[16, 26, 10]} intensity={1.7} color="#eef5c8" castShadow
@@ -1621,8 +1585,6 @@ export function AmazonExplorer() {
           <ModelForest />
         </React.Suspense>
         <River />
-        <Mist />
-        <LightShafts />
         <React.Suspense fallback={null}>
           <StoneBridge />
           <RiverPuddles />
@@ -1647,7 +1609,7 @@ export function AmazonExplorer() {
           // Ground animals sit on the terrain (was: fixed Y float/sink);
           // aquatic kinds ride the waterline (−0.55); canopy kinds keep spot Y.
           const canopyKind = sp.kind === 'sloth' || sp.kind === 'monkey' || sp.kind === 'toucan' || sp.kind === 'macaw' || sp.kind === 'frog';
-          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
+          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : sp.id === 'jaguar' ? amazonGroundH(s[0], s[2]) + 0.05 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
           const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
             <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>

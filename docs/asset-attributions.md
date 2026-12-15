@@ -36,7 +36,7 @@ the git-ignored `.sketchfab-staging/` directory.
 | `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
 | `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
 | `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
-| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 23,898,088 bytes | `caefb8b52ce411ad8dae7e1c563a65bebc65d4721df3c9cb7da45709dd0a8375` |
+| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 18,445,660 bytes | `b00a8babd628cdea9025143515b1d9e56b35692ca0bb7d7d6e41b70f6e863cff` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -78,7 +78,13 @@ deck corridor crops (two attempts) still contain scan foliage masses, so the
 GLB was **not** integrated; the in-scene stone bridge is assembled from
 `plant:forest-rock-a/b` abutments + displaced-rock slabs. The two `.arthur`
 PBR texture models (31.7/31.6 MB) contributed only their texture sets to the
-derived puddle/wet-ground discs above (preview-plane geometry discarded).
+derived puddle/wet-ground discs above (preview-plane geometry discarded). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
+(Puddle_Streaks, Dirt_Road overlay, Rock_Decal, Dirt_Road_Trails,
+Road_Edge_Gravel_Dusty) were removed from the integrated GLB (298,417 tris,
+18,445,660 bytes, fallen-leaf meshes retained per user direction); remaining
+BLEND vegetation materials keep soft alpha with a low 0.08 alphaTest floor
+in-app so canopy leaves are preserved. Amazon scene fog was also removed. App-side LightShafts
+planes and drifting Mist points were also removed.
 
 **2026-12-15 quality-improvement round (branch `feat/model-quality-improvement`):**
 kapok specGloss→metallic-roughness conversion (washed-white root cause);

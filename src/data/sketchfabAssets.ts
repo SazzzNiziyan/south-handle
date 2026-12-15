@@ -617,11 +617,11 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/plants/forest-model.glb',
-    sha256: 'caefb8b52ce411ad8dae7e1c563a65bebc65d4721df3c9cb7da45709dd0a8375',
-    sizeBytes: 23898088,
-    faceCount: 341109,
+    sha256: 'b00a8babd628cdea9025143515b1d9e56b35692ca0bb7d7d6e41b70f6e863cff',
+    sizeBytes: 18445660,
+    faceCount: 298417,
     targetHeight: 10,
-    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding.',
+    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding. REMOVED per user direction (2026-12-15): BLEND decal/leaf sheet meshes Puddle_Streaks, Dirt_Road (overlay), Rock_Decal, Dirt_Road_Trails, Road_Edge_Gravel_Dusty (translucent decal sheets; opaque Dirt_Road_Bare road bed retained). Fallen_Generic_Leaves + Fallen_Maple_Leaves meshes RETAINED per user direction (leaves stay). Re-optimized: 298,417 tris, 18,445,660 bytes.',
   },
 ];
 
