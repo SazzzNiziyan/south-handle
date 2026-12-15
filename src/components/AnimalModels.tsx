@@ -4,6 +4,8 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Species } from '../data/wildlife'
 import { furBumpTexture } from './textures'
+import LODModel from './LODModel'
+import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 
 /* Stylised models built from primitives with articulated parts. Each
    recognisable silhouette (camel hump, fennec ears, toucan bill, dolphin
@@ -274,8 +276,13 @@ export default function AnimalModel({ sp, onSelect, active }: { sp: Species; onS
   });
   const click = (e: any) => { e.stopPropagation(); onSelect?.(sp); };
 
-  const inner: React.ReactNode =
+  const procedural: React.ReactNode =
     SaharaInner(sp) ?? SaharaInner2(sp) ?? AmazonInner(sp) ?? AmazonInner2(sp) ?? AmazonInner3(sp) ?? <Body c={c.body} />;
+  const inner: React.ReactNode = (
+    <LODModel asset={sketchfabAssetForSpecies(sp.id)}>
+      {procedural}
+    </LODModel>
+  );
 
   return (
     <group ref={g}

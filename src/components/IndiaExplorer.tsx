@@ -6,6 +6,8 @@ import { INDIA_CITIES, ALL_INDIA_MONUMENTS, type IndiaMonument } from '../data/i
 import { latLonToVec3 } from '../data/earth'
 import MonumentModel from './MonumentModels'
 import FilmPass from '../film/FilmPass'
+import LODModel from './LODModel'
+import { sketchfabAssetForMonument } from '../data/sketchfabAssets'
 import { Landmark, MapPin, X, ExternalLink, Camera, RotateCw, ZoomIn, Building2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -129,7 +131,11 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
           <Environment preset="city" resolution={64} background={false} />
           <group position={[0, -1.4, 0]}>
             <mesh receiveShadow><cylinderGeometry args={[3.2, 3.5, 0.4, 32]} /><meshStandardMaterial color="#7a6a52" roughness={1} /></mesh>
-            {mon.glb ? <MonumentGLB url={mon.glb} /> : <MonumentModel kind={mon.model} />}
+            {mon.glb ? <MonumentGLB url={mon.glb} /> : (
+              <LODModel asset={sketchfabAssetForMonument(mon.id)}>
+                <MonumentModel kind={mon.model} />
+              </LODModel>
+            )}
           </group>
           <OrbitControls makeDefault enableDamping dampingFactor={0.08} autoRotate={spin} autoRotateSpeed={1.1} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI / 1.8} target={[0, 0.4, 0]} />
           <FilmPass/>
@@ -139,7 +145,9 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
           <button onClick={() => setSpin(s => !s)} className={`glass-soft rounded-full px-2.5 py-1 text-[11px] flex items-center gap-1.5 ${spin ? 'text-amber-200' : 'text-slate-300'}`}><RotateCw size={12} /> Auto-rotate {spin ? 'on' : 'off'}</button>
         </div>
       </div>
-      <p className="text-[11px] text-slate-500 px-4 mt-2">{mon.glb ? 'Licensed GLB model loaded on demand.' : 'Procedural reconstruction built for SOLARIS from architectural profiles (no licensed GLB asset was available) — recognisable proportions and silhouette, not an exact architectural survey.'}</p>
+      <p className="text-[11px] text-slate-500 px-4 mt-2">{(() => { const a = sketchfabAssetForMonument(mon.id); return a
+        ? <>Detailed model: “{a.title}” by {a.creator} on Sketchfab ({a.license}) — <a href={a.sourceUrl} target="_blank" rel="noreferrer" className="underline hover:text-amber-200">source</a>. Procedural model shown while the detailed GLB streams in.</>
+        : 'Procedural reconstruction built for SOLARIS from architectural profiles — recognisable proportions and silhouette, not an exact architectural survey.'; })()}</p>
       <div className="p-4 pt-3 max-h-[40vh] overflow-y-auto">
         <div className="rounded-xl overflow-hidden border border-white/10 bg-black/40 min-h-[130px] flex items-center justify-center">
           {loading && <p className="text-xs text-slate-400 py-10">Loading photograph from Wikipedia…</p>}
