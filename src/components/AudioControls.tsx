@@ -53,6 +53,7 @@ export default function AudioControls() {
   const onRowClick = (id: string) => {
     if (id === current.id) audio.togglePlay();
     else audio.playTrack(id);
+    setQueueOpen(false);
   };
   const start = () => {
     audio.start();
@@ -64,7 +65,7 @@ export default function AudioControls() {
     <div className="fixed bottom-5 right-4 z-[80] flex flex-col items-end gap-2">
       <AnimatePresence>
         {open && started && (
-          <motion.div initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
+          <motion.div ref={panelRef} initial={{ opacity: 0, y: 10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.97 }}
             className="glass rounded-2xl p-4 w-[320px] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto">
             <div className="flex items-center justify-between">
               <p className="eyebrow">Sound</p>
