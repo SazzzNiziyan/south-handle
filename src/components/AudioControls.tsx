@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Volume2, VolumeX, Music, Waves, Zap, X } from 'lucide-react'
+import { Volume2, VolumeX, Music, Waves, Zap, X, Clapperboard } from 'lucide-react'
 import { audio, type Soundscape } from '../audio/engine'
 
 const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', amazon: 'Amazon rainforest', city: 'City ambience' };
@@ -12,12 +12,15 @@ export default function AudioControls() {
   const [volume, setVolume] = useState(0.8);
   const [ambientOn, setAmbientOn] = useState(true);
   const [sfxOn, setSfxOn] = useState(true);
+  const [musicOn, setMusicOn] = useState(true);
+  const [musicVol, setMusicVol] = useState(0.55);
   const [env, setEnv] = useState<Soundscape>('space');
 
   const toggleMute = () => { const m = !muted; setMuted(m); audio.setMuted(m); };
   const changeVol = (v: number) => { setVolume(v); audio.setVolume(v); if (v > 0 && muted) { setMuted(false); audio.setMuted(false); } };
   const start = () => {
     audio.start(); audio.setVolume(volume); audio.setAmbientOn(ambientOn); audio.setSfxOn(sfxOn);
+    audio.setMusicVolume(musicVol); audio.setMusicOn(musicOn);
     audio.setEnvironment(env);
     setStarted(true); setOpen(true);
     setTimeout(() => audio.discovery(), 150);
@@ -48,6 +51,24 @@ export default function AudioControls() {
                 className={`px-3 py-2 rounded-xl text-xs flex items-center justify-center gap-1.5 border ${sfxOn ? 'border-amber-300/60 bg-amber-300/10 text-amber-100' : 'border-white/10 text-slate-400'}`}>
                 <Zap size={13} /> Effects {sfxOn ? 'on' : 'off'}
               </button>
+            </div>
+            <div className="mt-3 bg-white/[0.03] border border-white/[0.06] rounded-xl p-3">
+              <div className="flex items-center justify-between">
+                <p className="eyebrow flex items-center gap-1.5"><Clapperboard size={12} /> Film score</p>
+                <button onClick={() => { const v = !musicOn; setMusicOn(v); audio.setMusicOn(v); }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] border ${musicOn ? 'border-amber-300/60 bg-amber-300/10 text-amber-100' : 'border-white/10 text-slate-400'}`}
+                  aria-pressed={musicOn}>
+                  {musicOn ? 'Music on' : 'Music off'}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 mt-2.5">
+                <Music size={14} className={musicOn ? 'text-amber-200' : 'text-slate-500'} />
+                <input type="range" min={0} max={1} step={0.05} value={musicVol} disabled={!musicOn}
+                  onChange={(e) => { const v = parseFloat(e.target.value); setMusicVol(v); audio.setMusicVolume(v); }}
+                  className="flex-1 disabled:opacity-40" aria-label="Music volume" />
+                <span className="text-xs text-slate-300 w-9 text-right">{Math.round(musicVol * 100)}%</span>
+              </div>
+              <p className="text-[10px] text-slate-500 mt-2 leading-relaxed">Original cinematic score, synthesized live — independent of ambience and effects.</p>
             </div>
             <div className="flex gap-1.5 mt-3 flex-wrap">
               {(['space', 'sahara', 'amazon', 'city'] as Soundscape[]).map(e => (

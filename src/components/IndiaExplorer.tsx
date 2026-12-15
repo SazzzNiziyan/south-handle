@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { INDIA_CITIES, ALL_INDIA_MONUMENTS, type IndiaMonument } from '../data/india'
 import { latLonToVec3 } from '../data/earth'
 import MonumentModel from './MonumentModels'
-import FilmGrain, { filmEnabledDefault } from './FilmGrain'
+import FilmPass from '../film/FilmPass'
 import { Landmark, MapPin, X, ExternalLink, Camera, RotateCw, ZoomIn, Building2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -76,6 +76,7 @@ function Scene({ target, auto, selCity, selMon, onCity, onMon }: { target: Targe
       </group>
       <GlobeRig globeRef={globe} target={target} auto={auto} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={3.4} maxDistance={22} enablePan={false} />
+      <FilmPass/>
     </>
   );
 }
@@ -113,8 +114,8 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
             <MonumentModel kind={mon.model} />
           </group>
           <OrbitControls makeDefault enableDamping dampingFactor={0.08} autoRotate={spin} autoRotateSpeed={1.1} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI / 1.8} target={[0, 0.4, 0]} />
+          <FilmPass/>
         </Canvas>
-        <FilmGrain preset="planet" enabled={filmEnabledDefault()}/>
         <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-2 z-10">
           <span className="text-[11px] text-slate-300 glass-soft rounded-full px-2.5 py-1 flex items-center gap-1.5"><ZoomIn size={12} /> Drag to orbit · scroll to zoom</span>
           <button onClick={() => setSpin(s => !s)} className={`glass-soft rounded-full px-2.5 py-1 text-[11px] flex items-center gap-1.5 ${spin ? 'text-amber-200' : 'text-slate-300'}`}><RotateCw size={12} /> Auto-rotate {spin ? 'on' : 'off'}</button>
@@ -162,7 +163,7 @@ export default function IndiaExplorer() {
           <fogExp2 attach="fog" args={['#02040a', 0.012]} />
           <Scene target={target} auto={auto} selCity={city} selMon={mon?.id ?? null} onCity={selectCity} onMon={selectMon} />
         </Canvas>
-        <FilmGrain preset="globe" enabled={filmEnabledDefault()}/>
+{/* film pass is in-canvas (FilmPass) */}
         <div className="absolute top-4 right-4 flex flex-wrap gap-2 justify-end max-w-[70vw] z-10">
           <button onClick={() => setAuto(a => !a)} className={`glass-soft rounded-full px-3 py-1.5 text-xs flex items-center gap-1.5 ${auto ? 'text-amber-200' : 'text-slate-300'}`}><RotateCw size={13} /> Rotation {auto ? 'on' : 'off'}</button>
           <button onClick={() => { setCity(null); setMon(null); setTarget(null); setAuto(true); }} className="glass-soft rounded-full px-3 py-1.5 text-xs text-slate-200">Reset globe</button>
