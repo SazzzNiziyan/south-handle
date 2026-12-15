@@ -6,7 +6,7 @@
    Nothing plays until start() is called from an explicit user gesture. */
 import { DEFAULT_TRACK_ID, MUSIC_TRACKS, nextTrackId, trackById } from '../data/musicTracks';
 
-export type Soundscape = 'space' | 'sahara' | 'city';
+export type Soundscape = 'space' | 'sahara' | 'amazon' | 'city';
 export type RepeatMode = 'off' | 'all' | 'one';
 /** Default crossfade length between soundtrack tracks (seconds). */
 export const CROSSFADE_SEC = 3;
@@ -145,7 +145,10 @@ class AudioEngine {
   setAmbientOn(on: boolean) { this.ambientOn = on; if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(on ? this.ambientVolume : 0, this.ctx.currentTime, 0.25); this.savePersisted(); }
   setAmbientVolume(v: number) {
     this.ambientVolume = Math.max(0, Math.min(1, v));
-    if (this.ambientGain && this.ctx && this.ambientOn) this.ambientGain.gain.setTargetAtTime(this.ambientVolume, this.ctx.currentTime, 0.15);
+    /* Apply even while ambient is off (gain stays 0 via the ambientOn term, so
+       nothing leaks) — previously the value was stored but never applied until
+       the bus was toggled back on, making slider moves while off a no-op. */
+    if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(this.ambientOn ? this.ambientVolume : 0, this.ctx.currentTime, 0.15);
     this.savePersisted();
   }
   setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); this.savePersisted(); }
@@ -306,6 +309,31 @@ class AudioEngine {
     if (env === 'sahara') {
       mkNoise('bandpass', 380, 0.6, 0.055, 'wind', 0.09, 0.03);       // desert wind
       mkNoise('highpass', 3800, 0.5, 0.006, 'sand');                  // fine sand hiss
+    } else if (env === 'amazon') {
+      mkNoise('lowpass', 700, 0.4, 0.05, 'river', 0.13, 0.015);       // river / rain wash
+      mkNoise('bandpass', 2400, 0.8, 0.012, 'insects', 0.4, 0.007);   // insect shimmer
+      const chirp = () => {
+        if (!this.ctx || this.environment !== 'amazon') return;
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sine';
+        const base = 2200 + Math.random() * 1600;
+        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        const g = ctx.createGain(); g.gain.value = 0;
+        if (pan) { pan.pan.value = Math.random() * 1.6 - 0.8; o.connect(g); g.connect(pan); pan.connect(this.ambientGain!); }
+        else { o.connect(g); g.connect(this.ambientGain!); }
+        const n = 2 + (Math.random() * 3 | 0);
+        for (let i = 0; i < n; i++) {
+          const st = t + i * 0.16;
+          o.frequency.setValueAtTime(base, st);
+          o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.3), st + 0.08);
+          g.gain.setValueAtTime(0, st);
+          g.gain.linearRampToValueAtTime(0.035, st + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
+        }
+        o.start(t); o.stop(t + n * 0.16 + 0.2);
+      };
+      chirp();
+      this.birdTimer = window.setInterval(() => { if (Math.random() < 0.75) chirp(); }, 3400);
     } else if (env === 'city') {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
@@ -373,7 +401,7 @@ class AudioEngine {
         if (Number.isFinite(el.duration) && el.duration > 0) this.musicState.duration = el.duration;
         this.emitMusic();
       });
-      el.addEventListener('play', () => { if (i === this.activeDeck) { this.musicState.playing = true; this.emitMusic(); } });
+      el.addEventListener('play', () => { if (i === this.activeDeck) { this.musicState.playing = true; this.musicState.error = null; this.emitMusic(); } });
       el.addEventListener('pause', () => { if (i === this.activeDeck && !this.fadeInFlight) { this.musicState.playing = false; this.emitMusic(); } });
       el.addEventListener('ended', () => this.onDeckEnded(i));
       el.addEventListener('error', () => this.onDeckError(i));
