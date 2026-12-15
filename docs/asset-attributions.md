@@ -17,7 +17,6 @@ the git-ignored `.sketchfab-staging/` directory.
 | `animal:fennec` | Fennec Fox | yanix | CC Attribution 4.0 | https://sketchfab.com/3d-models/fennec-fox-32bdd73dbf4949c28e56fe350d036033 | `models/sketchfab/animals/fennec.glb` | 1,070,632 bytes | `380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2` |
 | `animal:capybara` | Capybara | artoire | CC Attribution 4.0 | https://sketchfab.com/3d-models/capybara-56845a31b9ec41f6b4124b9a7ecb64b8 | `models/sketchfab/animals/capybara.glb` | 2,150,452 bytes | `654076d6b221b2c0f60f2d3cb398de9095aa6be246bec57a73b58b8aadd52b69` |
 | `animal:anteater` | Giant Anteater | gustavo.adam | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-anteater-d14fd22af95348f8b7e2b05dcb67a446 | `models/sketchfab/animals/anteater.glb` | 631,424 bytes | `e7d2eb89f71bb2a1ed51721b8302745777c64f7e53e1139891425d4b3c15a4ef` |
-| `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,836 bytes | `57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0` |
 | `plant:datepalm` | Realistic HD Date palm (13/78) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-date-palm-1378-f59f6acc24bd42e5a5d59fc0a5ec686b | `models/sketchfab/plants/date-palm.glb` | 6,343,284 bytes | `3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce` |
 | `plant:tamarisk` | Realistic HD French tamarisk (10/20) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-french-tamarisk-1020-3ca081a9654a469f98e497b43d9cf1b9 | `models/sketchfab/plants/tamarisk.glb` | 8,387,532 bytes | `56b6e1794346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3` |
 | `plant:acacia` | Acacia tree | evolveduk | CC Attribution 4.0 | https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf | `models/sketchfab/plants/acacia.glb` | 7,583,416 bytes | `54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a` |
@@ -33,6 +32,10 @@ the git-ignored `.sketchfab-staging/` directory.
 | `animal:toucan` | Toucan Bird | sevketkabatas6153 | CC Attribution 4.0 | https://sketchfab.com/3d-models/toucan-bird-eb77223ebfd946e69fb58ffe9ad32adf | `models/sketchfab/animals/toucan.glb` | 1,552,360 bytes | `36d2037723991f2ae02750c670235967dcbdbe8157ceabc97da50858fe1af3a0` |
 | `animal:caiman` | Black caiman | darwinmuseum.ru | CC0 Public Domain | https://sketchfab.com/3d-models/black-caiman-fe345a7b30a7452b976fd1f43262dbea | `models/sketchfab/animals/caiman.glb` | 6,920,896 bytes | `923c7bc580231a2f2b0efc98773a4d01fb2ada956b55327c41f32de5e51bf72c` |
 | `animal:monitor` | Monitor Lizard | FreddyFoxFreddy | CC Attribution 4.0 | https://sketchfab.com/3d-models/monitor-lizard-a5a85a3f48da456fb61c9a3f432943aa | `models/sketchfab/animals/monitor.glb` | 9,277,740 bytes | `d99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c` |
+| `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
+| `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
+| `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
+| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 17,823,496 bytes | `c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -43,7 +46,44 @@ Red Fort Glory (current, kadamom313) 60,217,004 · Qutub Minar 1,213,820 ·
 Fennec Fox 3,422,400 · Capybara 7,800,820 · Giant Anteater 2,715,960 · Amazon River Dolphin 1,278,248 ·
 Date Palm 25,087,776 · Tamarisk 23,334,876 · Umbrella Acacia 4,274,284 · Kapok 177,720,808 · Water Lily 6,408,080 ·
 Tapir (edison_garcia) 9,781,456 · Anaconda 4,463,436 · Poison Dart Frog 35,277,536 · Macaw 56,140,096 ·
-Scorpion 30,292,220 bytes.
+Scorpion 30,292,220 bytes · Dirt Road Through Forest (99.Miles) 89,545,848 bytes (extracted components above).
+
+**2026-12-15 Amazon rebuild evaluation notes:** the user-provided
+`landscape forest & mountains` (dasy444, `94809d21…`, CC-BY) was inspected in
+Blender and **rejected for integration**: it is a sky-photosphere sphere
+diorama (7,380 mostly single-card plane objects, 18,600 tris) — no tropical
+tree geometry to extract. The `Dirt Road Through Forest` model (99.Miles,
+`c4676cdf…`) is a temperate oak/birch/conifer scene with merged trunk forests
+and billboard canopies; its conifer clusters were cropped, inspected, and
+**rejected for Amazon canopy** (wrong growth forms). Only species-neutral
+ground cover was integrated from it (Forest_Bush, Grass_Vegetation_Green,
+Broken_Rocks clusters above). Canopy/mid layers instead instance the tropical
+mahogany GLB (`plant:forest-mahogany`, decimated from `plant:mahogany`). **Superseded (final Amazon decision, 2026-12-15):** the extracted-instance
+layers (`plant:forest-mahogany/bush-a/b/tuft/rock-a/b`) were removed; the whole
+`[UPDATE] Dirt Road Through Forest` model (`plant:forest-model`, scaled 0.35,
+river-carved, heightfield in `src/data/forestHeight.ts`) is now the sole forest
+foundation, with the existing river/wildlife/hero plants integrated onto it.
+
+**2026-12-15 river-phase evaluation notes:** `WATERFALL MOUNTAIN River`
+(vrcityphoto, `446f36f2…`) — temperate photogrammetry chunks with conifers
+and baked stream; rejected (existing animated Waterfall prop retained and
+reconnected to the east tributary). `Wetland, shoal and river` / `Wetland,
+forest, shoal and river` / walkway variant (Metazeon) — single-texture aerial
+RealityCapture tiles (420–700 m); no separable components; rejected.
+`Cliff & River (HighRes)` (evogeo, 128 MB) — gorge/cliff biome, rejected on
+metadata. `New River Stone Footbridge` (artfletch, `4a739ba8…`) —
+photogrammetry chunks (1.96M tris) fusing bridge with surrounding vegetation;
+deck corridor crops (two attempts) still contain scan foliage masses, so the
+GLB was **not** integrated; the in-scene stone bridge is assembled from
+`plant:forest-rock-a/b` abutments + displaced-rock slabs. The two `.arthur`
+PBR texture models (31.7/31.6 MB) contributed only their texture sets to the
+derived puddle/wet-ground discs above (preview-plane geometry discarded). Pink river dolphin (`animal:dolphin`, ShinGoji729) was **withdrawn** from the Amazon scene/catalogue per user direction (2026-12-15 consolidated task); GLB removed from `public/` (preserved in git history). Aerial_Grass mesh removed from `plant:forest-model` (flat green sheet over terrain). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
+(Puddle_Streaks, Dirt_Road overlay, Rock_Decal, Dirt_Road_Trails,
+Road_Edge_Gravel_Dusty) were removed from the integrated GLB (298,417 tris,
+18,445,660 bytes, fallen-leaf meshes retained per user direction); remaining
+BLEND vegetation materials keep soft alpha with a low 0.08 alphaTest floor
+in-app so canopy leaves are preserved. Amazon scene fog was also removed. App-side LightShafts
+planes and drifting Mist points were also removed.
 
 **2026-12-15 quality-improvement round (branch `feat/model-quality-improvement`):**
 kapok specGloss→metallic-roughness conversion (washed-white root cause);
