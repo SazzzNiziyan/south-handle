@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play, Satellite, Navigation, History, X, Cpu, Leaf, Trees, Landmark as LandmarkIcon } from 'lucide-react'
+import { Orbit, Maximize, Minimize, RotateCcw, Eye, EyeOff, Gauge, Rocket, Globe2, Sparkles, ChevronRight, AlertTriangle, Pause, Play, Satellite, Navigation, History, X, Cpu, Leaf, Landmark as LandmarkIcon } from 'lucide-react'
 import SolarCanvas from './components/SolarSystem'
 import { PlanetInfoPanel, MissionsSection, CompareSection, LearnSection } from './components/Sections'
 import { PLANETS, PLUTO, planetById, type Planet } from './data/planets'
@@ -13,9 +13,8 @@ import FilmPanel from './film/FilmPanel'
 
 const EarthExplorer = lazy(()=>import('./components/EarthExplorer'));
 const SaharaExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.SaharaExplorer})));
-const AmazonExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.AmazonExplorer})));
 const IndiaExplorer = lazy(()=>import('./components/IndiaExplorer'));
-type View = 'solar'|'earth'|'sahara'|'amazon'|'india'|'missions'|'compare'|'discover';
+type View = 'solar'|'earth'|'sahara'|'india'|'missions'|'compare'|'discover';
 
 function webglOK(){ try{ const c=document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2')||c.getContext('webgl'))); }catch{ return false; } }
 
@@ -45,7 +44,7 @@ export default function App(){
   const sat = satId? satById(satId):null;
   const eraInfo = eraById(era);
 
-  useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space'); },[view]);
+  useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':(view==='india'||view==='earth')?'city':'space'); },[view]);
   const onShipApproach=(name:string)=>{
     audio.discovery(); audio.musicIntensity();
     setShipNote(`Exploration vessel approaching ${name}.`);
@@ -88,7 +87,6 @@ export default function App(){
             {navBtn('Planets',false,()=>goSolarSection('planets'))}
             {navBtn('Earth',view==='earth',openEarth)}
             {navBtn('Sahara',view==='sahara',()=>go('sahara'))}
-            {navBtn('Amazon',view==='amazon',()=>go('amazon'))}
             {navBtn('India',view==='india',()=>go('india'))}
             {navBtn('Missions',view==='missions',()=>go('missions'))}
             {navBtn('Compare',view==='compare',()=>go('compare'))}
@@ -286,9 +284,8 @@ export default function App(){
 
         {/* worlds teaser */}
         <section className="max-w-7xl mx-auto px-5 pb-6">
-          <div className="grid md:grid-cols-3 gap-4">
+          <div className="grid md:grid-cols-2 gap-4">
             <button onClick={()=>go('sahara')} className="text-left glass-soft rounded-2xl p-5 hover:border-amber-300/40 transition group"><Leaf size={19} className="text-amber-300"/><h3 className="font-display text-lg mt-3 group-hover:text-amber-100">Sahara Desert</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">Dunes, oases, camels and fennec foxes — an interactive desert ecosystem in 3D.</p><span className="inline-flex items-center gap-1 text-xs text-amber-300 mt-3">Enter the desert <ChevronRight size={13}/></span></button>
-            <button onClick={()=>go('amazon')} className="text-left glass-soft rounded-2xl p-5 hover:border-emerald-300/40 transition group"><Trees size={19} className="text-emerald-300"/><h3 className="font-display text-lg mt-3 group-hover:text-emerald-100">Amazon Rainforest</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">Canopy, river and 12 rainforest species — from jaguars to pink river dolphins.</p><span className="inline-flex items-center gap-1 text-xs text-emerald-300 mt-3">Enter the rainforest <ChevronRight size={13}/></span></button>
             <button onClick={()=>go('india')} className="text-left glass-soft rounded-2xl p-5 hover:border-orange-300/40 transition group"><LandmarkIcon size={19} className="text-orange-300"/><h3 className="font-display text-lg mt-3 group-hover:text-orange-100">India in 3D</h3><p className="text-[13px] text-slate-300 leading-relaxed mt-2">10 cities and 18 monuments — orbit the Taj Mahal, Hawa Mahal and more in 3D.</p><span className="inline-flex items-center gap-1 text-xs text-orange-300 mt-3">Explore India <ChevronRight size={13}/></span></button>
           </div>
           <div className="glass rounded-2xl p-6 mt-4 grid md:grid-cols-2 gap-6">
@@ -336,11 +333,6 @@ export default function App(){
           <SaharaExplorer/>
         </Suspense>
       )}
-      {view==='amazon' && (
-        <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Trees className="text-emerald-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Amazon</p></div>}>
-          <AmazonExplorer/>
-        </Suspense>
-      )}
       {view==='india' && (
         <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><LandmarkIcon className="text-orange-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading India</p></div>}>
           <IndiaExplorer/>
@@ -364,7 +356,6 @@ export default function App(){
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('solar')}>Solar System</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={openEarth}>Earth Explorer</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('sahara')}>Sahara Explorer</button>
-              <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('amazon')}>Amazon Explorer</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('india')}>India Explorer</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('missions')}>Space Missions</button>
               <button className="text-left text-slate-300 hover:text-amber-200" onClick={()=>go('compare')}>Compare Planets</button>
