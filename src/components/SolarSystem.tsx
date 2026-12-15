@@ -4,6 +4,7 @@ import { OrbitControls, Stars, Html, useTexture, Sparkles } from '@react-three/d
 import * as THREE from 'three'
 import { PLANETS, PLUTO, type Planet } from '../data/planets'
 import { ShipModel, ISSModel, HubbleModel, GenericSat, JWSTModel } from './Spacecraft'
+import FilmPass from '../film/FilmPass'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 
@@ -633,6 +634,7 @@ export default function SolarCanvas(props:SolarProps){
         ? <ShipFollowRig shipObj={shipObj}/>
         : <CameraRig bodies={bodies.current} selectedId={props.selectedId} satId={props.satId} focusEpoch={props.focusEpoch} resetEpoch={props.resetEpoch} home={home}/>}
       <OrbitControls makeDefault enablePan enableDamping dampingFactor={0.07} minDistance={2.5} maxDistance={260}/>
+      <FilmPass/>
     </Canvas>
   );
 }

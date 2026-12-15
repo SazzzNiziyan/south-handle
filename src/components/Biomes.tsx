@@ -4,7 +4,7 @@ import { OrbitControls, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
-import FilmGrain, { useFilmEnabled } from './FilmGrain'
+import FilmPass from '../film/FilmPass'
 import { Sun, Moon, X, Sprout, PawPrint } from 'lucide-react'
 
 /* ---------------- shared chrome ---------------- */
@@ -318,7 +318,6 @@ const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [12, 0.6, 8], scorpion: [-2, 0.9, -6],
 };
 export function SaharaExplorer() {
-  const filmOn = useFilmEnabled();
   const [night, setNight] = useState(false);
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
@@ -372,8 +371,8 @@ export function SaharaExplorer() {
         </group>
         {animal && <group position={[SAHARA_SPOTS[animal.id][0], groundY(SAHARA_SPOTS[animal.id][0], SAHARA_SPOTS[animal.id][2]) + 2.4, SAHARA_SPOTS[animal.id][2]]}>{markerHtml(animal.common)}</group>}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={4} maxDistance={70} target={[0, 1, 0]} />
+        <FilmPass/>
       </Canvas>
-      <FilmGrain preset={night ? 'desert-night' : 'desert-day'} enabled={filmOn}/>
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Sahara Desert · North Africa</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Sahara Explorer</h2>
@@ -645,7 +644,6 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   anaconda: [2, -0.4, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
 };
 export function AmazonExplorer() {
-  const filmOn = useFilmEnabled();
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
   const pickAnimal = (s: Species) => { setAnimal(s); setPlant(null); };
@@ -704,8 +702,8 @@ export function AmazonExplorer() {
           );
         })}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={4} maxDistance={75} target={[0, 1.5, 0]} />
+        <FilmPass/>
       </Canvas>
-      <FilmGrain preset="rainforest" enabled={filmOn}/>
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Amazon Rainforest · South America</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Amazon Explorer</h2>

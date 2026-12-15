@@ -1,0 +1,216 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { getFilmSettings, subscribeFilmSettings } from './store';
+import { blurFrag, brightFrag, compositeFrag, fullscreenVert } from './shaders';
+import type { FilmSettings } from './settings';
+
+/* One manual post pass per canvas (no @react-three/postprocessing dependency):
+   scene → RT(multisampled, HalfFloat) → bright-pass separable blur ×2
+   (halation + flare sources) → single composite shader → screen, where ACES
+   tone mapping + sRGB are applied in-shader (renderer tone mapping is forced
+   off while the pass is mounted, so bypassing restores the exact original
+   direct render). When master is off the pass renders the scene directly. */
+
+const n01 = (v: number) => THREE.MathUtils.clamp(v / 100, 0, 1);
+const col3 = (hex: string, out: THREE.Color) => out.set(hex).convertSRGBToLinear();
+
+function makeRT(w: number, h: number, samples: number) {
+  const rt = new THREE.WebGLRenderTarget(w, h, {
+    type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    depthBuffer: true, stencilBuffer: false, samples,
+  });
+  rt.texture.colorSpace = THREE.NoColorSpace;
+  return rt;
+}
+function makeQuad(frag: string, uniforms: Record<string, THREE.IUniform>) {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: fullscreenVert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false,
+  });
+  const scene = new THREE.Scene();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { scene, cam, mat, mesh };
+}
+type Quad = ReturnType<typeof makeQuad>;
+interface PassState {
+  sceneRT: THREE.WebGLRenderTarget;
+  blurA: THREE.WebGLRenderTarget; blurB: THREE.WebGLRenderTarget;
+  bright: Quad; blur: Quad; comp: Quad;
+}
+
+export default function FilmPass() {
+  const gl = useThree(s => s.gl);
+  const scene = useThree(s => s.scene);
+  const camera = useThree(s => s.camera);
+  const size = useThree(s => s.size);
+  const viewportDpr = useThree(s => s.viewport.dpr);
+  const state = useRef<PassState | null>(null);
+
+  /* Fog bridge: capture the scene's original fog once, then scale it from the
+     Haze/Fog controls. Master off (or negligible boost) restores it exactly. */
+  const fogOrig = useRef<{ fog: THREE.Fog | THREE.FogExp2 | null; captured: boolean }>({ fog: null, captured: false });
+  useEffect(() => {
+    if (!fogOrig.current.captured) {
+      fogOrig.current = { fog: (scene.fog as THREE.Fog | THREE.FogExp2 | null) ?? null, captured: true };
+    }
+    const apply = () => {
+      const s = getFilmSettings();
+      const orig = fogOrig.current.fog;
+      if (!s.master || !orig) { if (orig) scene.fog = orig; return; }
+      const boost = (s.haze.on ? n01(s.haze.density) * (0.4 + n01(s.haze.depth)) * 0.9 : 0)
+        + (s.fog.on ? n01(s.fog.density) * (1.1 - n01(s.fog.distance) * 0.85) : 0);
+      if (boost <= 0.001) { scene.fog = orig; return; }
+      const hex = s.fog.on && s.fog.density >= s.haze.density ? s.fog.color : s.haze.color;
+      if (orig instanceof THREE.FogExp2) {
+        const f = new THREE.FogExp2(new THREE.Color(hex), 0);
+        f.density = orig.density * (0.35 + boost * 2.2);
+        scene.fog = f;
+      } else {
+        const range = Math.max(1, orig.far - orig.near);
+        const pull = THREE.MathUtils.clamp(boost * 0.55, 0, 0.92);
+        scene.fog = new THREE.Fog(new THREE.Color(hex), orig.near, orig.far - range * pull);
+      }
+    };
+    apply();
+    return subscribeFilmSettings(apply);
+  }, [scene]);
+
+  const built = useMemo(() => {
+    const dpr = Math.min(viewportDpr || 1, 2);
+    const w = Math.max(2, Math.floor(size.width * dpr));
+    const h = Math.max(2, Math.floor(size.height * dpr));
+    const samples = gl.capabilities.isWebGL2 ? 4 : 0;
+    const sceneRT = makeRT(w, h, samples);
+    const blurA = makeRT(w, h, 0); blurA.depthBuffer = false;
+    const blurB = makeRT(w, h, 0); blurB.depthBuffer = false;
+    const bright = makeQuad(brightFrag, { tDiffuse: { value: null }, uThreshold: { value: 0.7 } });
+    const blur = makeQuad(blurFrag, {
+      tDiffuse: { value: null },
+      uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
+      uDir: { value: new THREE.Vector2(1, 0) },
+    });
+    const comp = makeQuad(compositeFrag, {
+      tDiffuse: { value: null }, tHalation: { value: null }, tFlareBlur: { value: null },
+      uResolution: { value: new THREE.Vector2(w, h) }, uTime: { value: 0 }, uGlobal: { value: 1 },
+      uGrainOn: { value: 0 }, uGrainDensity: { value: 0 }, uGrainSize: { value: 0 }, uGrainSpeed: { value: 0 }, uGrainIntensity: { value: 0 },
+      uHazeOn: { value: 0 }, uHazeStrength: { value: 0 }, uHazeColor: { value: new THREE.Color() },
+      uFogOn: { value: 0 }, uFogStrength: { value: 0 }, uFogHeight: { value: 0 }, uFogColor: { value: new THREE.Color() },
+      uHalOn: { value: 0 }, uHalIntensity: { value: 0 }, uHalRadius: { value: 0 }, uHalColor: { value: new THREE.Color() },
+      uDistOn: { value: 0 }, uDistAmount: { value: 0 }, uDistType: { value: 0 }, uCA: { value: 0 },
+      uFlareOn: { value: 0 }, uFlareIntensity: { value: 0 }, uFlareThreshold: { value: 0 }, uFlareSize: { value: 0 }, uFlareColor: { value: new THREE.Color() },
+      uVigOn: { value: 0 }, uVigIntensity: { value: 0 }, uVigSize: { value: 0 }, uVigSmooth: { value: 0 }, uVigRound: { value: 0 },
+    });
+    state.current = { sceneRT, blurA, blurB, bright, blur, comp };
+    return state.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.width, size.height, viewportDpr]);
+  void built;
+
+  useEffect(() => {
+    const prevRT = gl.toneMapping;
+    const prevOut = gl.outputColorSpace;
+    const syncRenderer = () => {
+      if (getFilmSettings().master) {
+        gl.toneMapping = THREE.NoToneMapping;
+        gl.outputColorSpace = THREE.LinearSRGBColorSpace;
+      } else {
+        gl.toneMapping = prevRT;
+        gl.outputColorSpace = prevOut;
+      }
+      // three.js keys programs by toneMapping/outputColorSpace, so existing
+      // materials recompile automatically on the next frame — no manual flag.
+    };
+    syncRenderer();
+    const unsub = subscribeFilmSettings(syncRenderer);
+    return () => {
+      unsub();
+      gl.toneMapping = prevRT;
+      gl.outputColorSpace = prevOut;
+      const s = state.current;
+      if (s) {
+        [s.sceneRT, s.blurA, s.blurB].forEach(rt => rt.dispose());
+        [s.bright, s.blur, s.comp].forEach(q => { q.mesh.geometry.dispose(); q.mat.dispose(); });
+      }
+      state.current = null;
+    };
+  }, [gl]);
+
+  useFrame(rootState => {
+    const s = state.current;
+    const settings: FilmSettings = getFilmSettings();
+    if (!s || !settings.master) { gl.render(scene, camera); return; }
+    const g = n01(settings.global);
+    const u = s.comp.mat.uniforms;
+    u.uTime.value = rootState.clock.elapsedTime;
+    u.uResolution.value.set(gl.domElement.width, gl.domElement.height);
+    u.uGlobal.value = g;
+    const gr = settings.grain;
+    u.uGrainOn.value = gr.on ? 1 : 0;
+    u.uGrainDensity.value = n01(gr.density); u.uGrainSize.value = n01(gr.size);
+    u.uGrainSpeed.value = n01(gr.speed); u.uGrainIntensity.value = n01(gr.intensity) * g;
+    const hz = settings.haze;
+    u.uHazeOn.value = hz.on ? 1 : 0;
+    u.uHazeStrength.value = (n01(hz.density) * 0.55 + n01(hz.intensity) * 0.7) * (0.35 + n01(hz.depth) * 0.85) * g;
+    col3(hz.color, u.uHazeColor.value as THREE.Color);
+    const fg = settings.fog;
+    u.uFogOn.value = fg.on ? 1 : 0;
+    u.uFogStrength.value = (n01(fg.density) * 0.55 + n01(fg.intensity) * 0.7) * (1.1 - n01(fg.distance) * 0.5) * g;
+    u.uFogHeight.value = 1 - n01(fg.height);
+    col3(fg.color, u.uFogColor.value as THREE.Color);
+    const hal = settings.halation;
+    u.uHalOn.value = hal.on ? 1 : 0;
+    u.uHalIntensity.value = n01(hal.intensity) * g;
+    u.uHalRadius.value = 0.35 + n01(hal.radius);
+    col3(hal.color, u.uHalColor.value as THREE.Color);
+    s.bright.mat.uniforms.uThreshold.value = n01(hal.threshold) * 1.4;
+    const di = settings.distortion;
+    u.uDistOn.value = di.on ? 1 : 0;
+    u.uDistAmount.value = n01(di.amount) * 0.35 * g;
+    u.uDistType.value = di.type === 'pincushion' ? 1 : 0;
+    u.uCA.value = n01(di.chromatic) * g;
+    const fl = settings.flare;
+    u.uFlareOn.value = fl.on ? 1 : 0;
+    u.uFlareIntensity.value = n01(fl.intensity) * g;
+    u.uFlareThreshold.value = n01(fl.threshold) * 1.5;
+    u.uFlareSize.value = n01(fl.size);
+    col3(fl.color, u.uFlareColor.value as THREE.Color);
+    const vi = settings.vignette;
+    u.uVigOn.value = vi.on ? 1 : 0;
+    u.uVigIntensity.value = n01(vi.intensity) * g;
+    u.uVigSize.value = n01(vi.size); u.uVigSmooth.value = n01(vi.smoothness); u.uVigRound.value = n01(vi.roundness);
+
+    try {
+    gl.setRenderTarget(s.sceneRT);
+    gl.render(scene, camera);
+    const needBlur = hal.on || fl.on;
+    if (needBlur) {
+      s.bright.mat.uniforms.tDiffuse.value = s.sceneRT.texture;
+      gl.setRenderTarget(s.blurA);
+      gl.render(s.bright.scene, s.bright.cam);
+      const bu = s.blur.mat.uniforms;
+      bu.uTexel.value.set(1 / Math.max(1, gl.domElement.width), 1 / Math.max(1, gl.domElement.height));
+      for (let i = 0; i < 2; i++) {
+        bu.tDiffuse.value = s.blurA.texture; bu.uDir.value.set(1, 0);
+        gl.setRenderTarget(s.blurB); gl.render(s.blur.scene, s.blur.cam);
+        bu.tDiffuse.value = s.blurB.texture; bu.uDir.value.set(0, 1);
+        gl.setRenderTarget(s.blurA); gl.render(s.blur.scene, s.blur.cam);
+      }
+    }
+    u.tDiffuse.value = s.sceneRT.texture;
+    u.tHalation.value = needBlur ? s.blurA.texture : s.sceneRT.texture;
+    u.tFlareBlur.value = needBlur ? s.blurA.texture : s.sceneRT.texture;
+    gl.setRenderTarget(null);
+    gl.render(s.comp.scene, s.comp.cam);
+    } catch (err) {
+      // Fail safe: never leave the canvas blank because of the film pass.
+      if (typeof console !== 'undefined') console.warn('[FilmPass] falling back to direct render', err);
+      gl.setRenderTarget(null);
+      gl.render(scene, camera);
+    }
+  }, 1);
+
+  return null;
+}
