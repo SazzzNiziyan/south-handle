@@ -736,9 +736,13 @@ export function SaharaExplorer() {
     const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
     focusOn([p[0], gy + ty, p[2]], dist, cam);
   };
+  const SAH_PLANT_FOCUS: Record<string, [number, number, number, number]> = {
+    datepalm: [12.5, 1.8, 4, 9], acacia: [-4, 1.8, 12, 10], tamarisk: [7.5, 1.2, 5, 7],
+  };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
     setPlant(p); setAnimal(null);
     if (at) focusOn(at, dist);
+    else { const f = SAH_PLANT_FOCUS[p.id]; if (f) focusOn([f[0], groundY(f[0], f[2]) + f[1], f[2]], f[3]); }
   };
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
@@ -751,7 +755,7 @@ export function SaharaExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-34} shadow-camera-right={34}
           shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-near={1} shadow-camera-far={90}
           shadow-bias={-0.0004} shadow-normalBias={0.06} />
-        <Environment preset="sunset" resolution={64} background={false} />
+        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.5} />
         <SaharaTerrain />
         <HamadaBackdrop />
         <RockScatter groundY={groundY} />
@@ -1442,13 +1446,10 @@ function OrchidMarker({ pos, onClick }: { pos: [number, number, number]; onClick
   );
 }
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  // Ground-animal Y values are ignored (placement uses amazonGroundH — see
-  // the ALL_AMAZON_ANIMALS loop); jaguar moved to the east bank (ground −0.95,
-  // was in-channel at x=6 floating 2.4 over the riverbed) and anaconda into
-  // the river (was sunk −0.66 on dry land at x=2).
-  jaguar: [10.1, 0, 19, 0.7], sloth: [-8, 4.4, -6, 0.4], capybara: [4, 0.2, 13, 1.2], anteater: [-12, 0.9, 6, 2.0],
-  tapir: [10, 0.5, -9, 2.8], howler: [-6, 4.8, 3, 1.0], toucan: [3, 5.2, -3, 2.2], macaw: [-4, 6.0, -12, 0.2],
-  anaconda: [-5, -0.45, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
+  jaguar: [10.1, 8.02, 19, 0.7], sloth: [-18.0, -0.92, -14.0, 0.4], capybara: [5.0, 8.09, 24.0, 1.2],
+  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4], howler: [10, 2.87, -10.0, 1.8],
+  toucan: [-20, -0.98, -8.0, 2.8], macaw: [24.0, 11.29, -1.0, 1.1], anaconda: [-6.5, -2.66, -3.2, 2.9],
+  frog: [-16, -9.9, 23.0, 0.9], caiman: [-7.0, -3.55, -14, 2.2],
 };
 export function AmazonExplorer() {
   const [animal, setAnimal] = useState<Species | null>(null);
@@ -1548,9 +1549,26 @@ export function AmazonExplorer() {
     const baseY = canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2]);
     focusOn([spot[0], baseY + cy, spot[2]], dist);
   };
+  const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number; cam?: [number, number, number] }> = {
+    kapok: { x: -14, z: -10, yOff: 5, dist: 14, cam: [-4.5, 4.2, 1.5] },
+    brazilnut: { x: -19, z: 3, yOff: 3, dist: 10.5 },
+    rubber: { x: 9, z: -14, yOff: 3, dist: 10.5, cam: [16.5, 3.6, -5.5] },
+    acai: { x: -10, z: 9, yOff: 3, dist: 10 },
+    heliconia: { x: -7, z: -3, yOff: 0.9, dist: 6 },
+    lily: { x: 7.7, z: 10, yOff: 0.3, dist: 7 },
+    orchid: { x: 5, z: -8, yOff: 4.5, dist: 6 },
+    mahogany: { x: 17, z: 2, yOff: 3.5, dist: 12 },
+  };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
     setPlant(p); setAnimal(null);
     if (at) focusOn(at, dist, cam);
+    else {
+      const f = AMZ_PLANT_FOCUS[p.id];
+      if (f) {
+        const gy = amazonGroundH(f.x, f.z);
+        focusOn([f.x, gy + f.yOff, f.z], f.dist, f.cam ? [f.cam[0], amazonGroundH(f.cam[0], f.cam[2]) + f.cam[1], f.cam[2]] : undefined);
+      }
+    }
   };
   const treePositions = useMemo(() => {
     // Tiered by height: sparse emergents, dense mid-canopy, palms understory.
@@ -1596,11 +1614,10 @@ export function AmazonExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        <Environment preset="forest" resolution={64} background={false} />
+        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.55} />
         <React.Suspense fallback={null}>
           <ModelForest />
         </React.Suspense>
-        <River />
         <React.Suspense fallback={null}>
           <StoneBridge />
           <RiverPuddles />
@@ -1612,9 +1629,9 @@ export function AmazonExplorer() {
         <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [-14, groundAt(-14, -10) + 5, -10], 14, [-4.5, groundAt(-14, -10) + 4.2, 1.5])} />
         <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 14, [22.5, groundAt(13, 12) + 4.2, 23])} />
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
+        <CanopyTree pos={[-19, groundAt(-19, 3), 3]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[1], [-19, groundAt(-19, 3) + 3, 3], 10.5)} />
         <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
         <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
-        <Waterfall pos={[17.0, groundAt(17.0, -2), -2]} />
         <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
         <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
         <HeliconiaMarker pos={[-7, groundAt(-7, -3), -3]} onClick={() => pickPlant(AMAZON_PLANTS[4], [-7, groundAt(-7, -3) + 0.9, -3], 6)} />
@@ -1625,7 +1642,7 @@ export function AmazonExplorer() {
           // Ground animals sit on the terrain (was: fixed Y float/sink);
           // aquatic kinds ride the waterline (−0.55); canopy kinds keep spot Y.
           const canopyKind = sp.kind === 'sloth' || sp.kind === 'monkey' || sp.kind === 'toucan' || sp.kind === 'macaw' || sp.kind === 'frog';
-          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : sp.id === 'jaguar' ? amazonGroundH(s[0], s[2]) + 0.05 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
+          const posY = sp.id === 'caiman' || sp.kind === 'snake' ? amazonGroundH(s[0], s[2]) : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : sp.id === 'jaguar' ? amazonGroundH(s[0], s[2]) + 0.05 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
           const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
             <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>

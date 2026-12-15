@@ -17,7 +17,6 @@ the git-ignored `.sketchfab-staging/` directory.
 | `animal:fennec` | Fennec Fox | yanix | CC Attribution 4.0 | https://sketchfab.com/3d-models/fennec-fox-32bdd73dbf4949c28e56fe350d036033 | `models/sketchfab/animals/fennec.glb` | 1,070,632 bytes | `380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2` |
 | `animal:capybara` | Capybara | artoire | CC Attribution 4.0 | https://sketchfab.com/3d-models/capybara-56845a31b9ec41f6b4124b9a7ecb64b8 | `models/sketchfab/animals/capybara.glb` | 2,150,452 bytes | `654076d6b221b2c0f60f2d3cb398de9095aa6be246bec57a73b58b8aadd52b69` |
 | `animal:anteater` | Giant Anteater | gustavo.adam | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-anteater-d14fd22af95348f8b7e2b05dcb67a446 | `models/sketchfab/animals/anteater.glb` | 631,424 bytes | `e7d2eb89f71bb2a1ed51721b8302745777c64f7e53e1139891425d4b3c15a4ef` |
-| `animal:dolphin` | Amazon River Dolphin | ShinGoji729 | CC Attribution 4.0 | https://sketchfab.com/3d-models/amazon-river-dolphin-eb60f5a0288241e0acc8f83bed37d1e8 | `models/sketchfab/animals/dolphin.glb` | 148,836 bytes | `57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0` |
 | `plant:datepalm` | Realistic HD Date palm (13/78) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-date-palm-1378-f59f6acc24bd42e5a5d59fc0a5ec686b | `models/sketchfab/plants/date-palm.glb` | 6,343,284 bytes | `3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce` |
 | `plant:tamarisk` | Realistic HD French tamarisk (10/20) | PlantCatalog | CC Attribution 4.0 | https://sketchfab.com/3d-models/realistic-hd-french-tamarisk-1020-3ca081a9654a469f98e497b43d9cf1b9 | `models/sketchfab/plants/tamarisk.glb` | 8,387,532 bytes | `56b6e1794346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3` |
 | `plant:acacia` | Acacia tree | evolveduk | CC Attribution 4.0 | https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf | `models/sketchfab/plants/acacia.glb` | 7,583,416 bytes | `54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a` |
@@ -36,7 +35,7 @@ the git-ignored `.sketchfab-staging/` directory.
 | `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
 | `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
 | `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
-| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 18,445,660 bytes | `b00a8babd628cdea9025143515b1d9e56b35692ca0bb7d7d6e41b70f6e863cff` |
+| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 17,823,496 bytes | `c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -78,7 +77,7 @@ deck corridor crops (two attempts) still contain scan foliage masses, so the
 GLB was **not** integrated; the in-scene stone bridge is assembled from
 `plant:forest-rock-a/b` abutments + displaced-rock slabs. The two `.arthur`
 PBR texture models (31.7/31.6 MB) contributed only their texture sets to the
-derived puddle/wet-ground discs above (preview-plane geometry discarded). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
+derived puddle/wet-ground discs above (preview-plane geometry discarded). Pink river dolphin (`animal:dolphin`, ShinGoji729) was **withdrawn** from the Amazon scene/catalogue per user direction (2026-12-15 consolidated task); GLB removed from `public/` (preserved in git history). Aerial_Grass mesh removed from `plant:forest-model` (flat green sheet over terrain). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
 (Puddle_Streaks, Dirt_Road overlay, Rock_Decal, Dirt_Road_Trails,
 Road_Edge_Gravel_Dusty) were removed from the integrated GLB (298,417 tris,
 18,445,660 bytes, fallen-leaf meshes retained per user direction); remaining
