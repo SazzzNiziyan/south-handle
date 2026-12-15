@@ -1,4 +1,9 @@
-/* Amazon species appended below — see AMAZON_ANIMALS export at end of file */
+/* Amazon species appended below — see AMAZON_ANIMALS export at end of file.
+   NOTE (2026-12-15 Amazon cleanup): the Amazon runtime environment is
+   unmounted; AMAZON_ANIMALS / AMAZON_ANIMALS_2 / ALL_AMAZON_ANIMALS /
+   AMAZON_PLANTS are PRESERVED metadata for the rebuilt forest environment.
+   Nothing imports them at runtime until re-wired. Animal GLBs + registry
+   entries (sketchfabAssets.ts) remain live. See docs/amazon-animal-audit.md. */
 
 export interface Species {
   id: string;
@@ -58,7 +63,7 @@ export const AMAZON_PLANTS: PlantInfo[] = [
   { id: 'lily', common: 'Giant Water Lily', latin: 'Victoria amazonica', role: 'Icon of Amazon wetlands; leaves host frogs, insects and fish nurseries.', survival: 'Air chambers in rimmed leaves keep them afloat; underside spines deter herbivores.', structure: 'Leaf up to 3 m across with distinctive upturned rim.' },
   { id: 'orchid', common: 'Orchids & Bromeliads', latin: 'Orchidaceae / Bromeliaceae', role: 'Epiphytes that farm water in the canopy, nursing frogs and insects.', survival: 'Roots and tank leaves harvest rain high above the forest floor.', structure: 'Perched on branches with aerial roots — signature canopy ecology.' },
   // Appended 2026-12-15 (handover): mahogany candidate verified + integrated.
-  // NOTE: scene markers in Biomes.tsx reference AMAZON_PLANTS by index
+  // NOTE: the removed Amazon scene markers referenced AMAZON_PLANTS by index
   // (0 kapok, 2 rubber, 3 acai, 4 heliconia, 5 lily, 6 orchid, 7 mahogany) —
   // do not reorder this array.
   { id: 'mahogany', common: 'Mahogany', latin: 'Swietenia macrophylla', role: 'Emergent hardwood of Amazonian terra firme; winged seeds helicopter down from the dry-season crown.', survival: 'Deep taproots and deciduous dry-season leaf flush time with the rains; bitter bark deters herbivores.', structure: 'Straight fluted trunk to 40 m with a dense umbrella crown of pinnate leaves.' },
