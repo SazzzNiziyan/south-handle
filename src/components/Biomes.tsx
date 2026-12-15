@@ -1224,9 +1224,13 @@ function Mist() {
   )
 }
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  jaguar: [6, 0.8, 8, 0.7], sloth: [-8, 4.4, -6, 0.4], capybara: [4, 0.2, 13, 1.2], anteater: [-12, 0.9, 6, 2.0],
+  // Ground-animal Y values are ignored (placement uses amazonGroundH — see
+  // the ALL_AMAZON_ANIMALS loop); jaguar moved to the east bank (ground −0.95,
+  // was in-channel at x=6 floating 2.4 over the riverbed) and anaconda into
+  // the river (was sunk −0.66 on dry land at x=2).
+  jaguar: [10, 0, 8, 0.7], sloth: [-8, 4.4, -6, 0.4], capybara: [4, 0.2, 13, 1.2], anteater: [-12, 0.9, 6, 2.0],
   tapir: [10, 0.5, -9, 2.8], howler: [-6, 4.8, 3, 1.0], toucan: [3, 5.2, -3, 2.2], macaw: [-4, 6.0, -12, 0.2],
-  anaconda: [2, -0.4, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
+  anaconda: [-5, -0.45, -16, 1.5], frog: [-5, 0.3, 15, 2.6], dolphin: [0, 0.1, -4, 0], caiman: [6, 0.1, 6, 1.9],
 };
 /* Heliconia: upright stems with stacked lobster-claw bracts (flattened,
    cupped segments alternating orange/yellow) above broad paddle leaves. */
@@ -1343,7 +1347,8 @@ export function AmazonExplorer() {
     const spot = AMAZON_SPOTS[s.id] ?? [0, 0, 0, 0];
     const isDolphin = s.id === 'dolphin';
     const dist = s.kind === 'frog' ? 3 : s.kind === 'snake' ? 5 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
-    focusOn(isDolphin ? [riverXAt(-4), 0.4, -4] : [spot[0], spot[1] + 0.6, spot[2]], dist);
+    const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw' || s.kind === 'frog';
+    focusOn(isDolphin ? [riverXAt(-4), -0.2, -4] : [spot[0], (canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2])) + 0.6, spot[2]], dist);
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
     setPlant(p); setAnimal(null);
@@ -1405,6 +1410,7 @@ export function AmazonExplorer() {
         <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 13)} />
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10)} />
         <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
+        <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
         <Waterfall pos={[15, groundAt(15, -6), -6]} />
         <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
         <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
@@ -1413,7 +1419,11 @@ export function AmazonExplorer() {
         {ALL_AMAZON_ANIMALS.map(sp => {
           const s = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
           const isDolphin = sp.id === 'dolphin';
-          const pos: [number, number, number] = isDolphin ? [riverXAt(-4), 0.05, -4] : [s[0], s[1], s[2]];
+          // Ground animals sit on the terrain (was: fixed Y float/sink);
+          // aquatic kinds ride the waterline (−0.55); canopy kinds keep spot Y.
+          const canopyKind = sp.kind === 'sloth' || sp.kind === 'monkey' || sp.kind === 'toucan' || sp.kind === 'macaw' || sp.kind === 'frog';
+          const posY = isDolphin || sp.id === 'caiman' ? -0.62 : sp.kind === 'snake' ? -0.45 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
+          const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
             <group key={sp.id} position={pos} rotation={[0, s[3], 0]} scale={sp.kind === 'snake' ? 1.5 : sp.kind === 'frog' ? 0.8 : 1}>
               <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} />
@@ -1444,7 +1454,7 @@ export function AmazonExplorer() {
         : p.id === 'lily' ? <WaterLily pos={[0, 0, 0]} />
         : p.id === 'heliconia' ? <HeliconiaMarker pos={[0, 0, 0]} />
         : p.id === 'orchid' ? <OrchidMarker pos={[0, 0, 0]} />
-        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'brazilnut' ? 'brazilnut' : p.id === 'rubber' ? 'rubber' : p.id === 'acai' ? 'acai' : undefined} />,
+        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'brazilnut' ? 'brazilnut' : p.id === 'rubber' ? 'rubber' : p.id === 'acai' ? 'acai' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
         'amazon'))} />}
       <AnimatePresence>
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}

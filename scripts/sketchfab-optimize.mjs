@@ -5,6 +5,13 @@
  *   prune → dedupe → flatten → join (static only) → texture resize/WebP →
  *   Meshopt compression. Optionally writes a decimated "low" tier.
  *
+ * WARNING (2026-12-15): prune() drops the NORMAL attribute on
+ * KHR_materials_unlit assets (judged unused for unlit shading) — after the
+ * runtime unlit→PBR conversion in LODModel those models render BLACK
+ * (anteater + humayun's tomb hit this). For unlit sources, optimize WITHOUT
+ * prune (see .sketchfab-staging/optimize-noquant.mjs) and verify NORMAL
+ * survives before registering.
+ *
  * Usage:
  *   node scripts/sketchfab-optimize.mjs <uid>:<destName>[:low] …
  *   node scripts/sketchfab-optimize.mjs 44ef…:animals/camel 1c7e…:monuments/taj-mahal:low

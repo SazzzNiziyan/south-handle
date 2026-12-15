@@ -57,4 +57,9 @@ export const AMAZON_PLANTS: PlantInfo[] = [
   { id: 'heliconia', common: 'Heliconia', latin: 'Heliconia spp.', role: 'Hummingbird-pollinated understory flower of riverbanks and gaps.', survival: 'Rapid growth in sunlit gaps after treefall; rhizomes resprout.', structure: 'Lobster-claw bracts on tall stems above broad leaves.' },
   { id: 'lily', common: 'Giant Water Lily', latin: 'Victoria amazonica', role: 'Icon of Amazon wetlands; leaves host frogs, insects and fish nurseries.', survival: 'Air chambers in rimmed leaves keep them afloat; underside spines deter herbivores.', structure: 'Leaf up to 3 m across with distinctive upturned rim.' },
   { id: 'orchid', common: 'Orchids & Bromeliads', latin: 'Orchidaceae / Bromeliaceae', role: 'Epiphytes that farm water in the canopy, nursing frogs and insects.', survival: 'Roots and tank leaves harvest rain high above the forest floor.', structure: 'Perched on branches with aerial roots — signature canopy ecology.' },
+  // Appended 2026-12-15 (handover): mahogany candidate verified + integrated.
+  // NOTE: scene markers in Biomes.tsx reference AMAZON_PLANTS by index
+  // (0 kapok, 2 rubber, 3 acai, 4 heliconia, 5 lily, 6 orchid, 7 mahogany) —
+  // do not reorder this array.
+  { id: 'mahogany', common: 'Mahogany', latin: 'Swietenia macrophylla', role: 'Emergent hardwood of Amazonian terra firme; winged seeds helicopter down from the dry-season crown.', survival: 'Deep taproots and deciduous dry-season leaf flush time with the rains; bitter bark deters herbivores.', structure: 'Straight fluted trunk to 40 m with a dense umbrella crown of pinnate leaves.' },
 ];
