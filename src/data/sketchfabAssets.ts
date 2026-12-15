@@ -3,12 +3,10 @@
    verified licence + downloadable status and the file has been optimized
    (see scripts/sketchfab-fetch.mjs and docs/asset-attributions.md).
 
-   Rendering rule (2026-12-15 quality improvement): ONE selected GLB per
-   subject at every camera distance — no distance-based model switching.
-   `lodDistance` is retained on each entry for historical compatibility
-   only and is IGNORED by LODModel (kept so old entries need no churn).
-   Procedural fallbacks render only when a subject has no registered GLB
-   or the GLB fails to load. */
+   Single-model rule (2026-12-15): each subject renders its one selected
+   GLB at ALL camera distances. There are no distance-based model tiers —
+   no lodDistance thresholds, no low/medium/high variants. (The field was
+   removed from this registry and the switching logic from LODModel.) */
 
 export type SketchfabEnvironment = 'sahara' | 'amazon' | 'india' | 'global';
 
@@ -28,8 +26,6 @@ export interface SketchfabAsset {
   sha256: string;
   sizeBytes: number;
   faceCount: number | null;
-  /** legacy field, ignored: the GLB renders at every distance (see header) */
-  lodDistance: number;
   /** world height the normalized model should occupy */
   targetHeight: number;
   /** 'height' (default) scales by model height; 'width' scales by the larger
@@ -58,7 +54,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '9cff17d639a1efcea0b55bb1ff37c7b6ff39c8347ad103c68c0a2e58b0be64ba',
     sizeBytes: 4219308,
     faceCount: 310585,
-    lodDistance: 12,
     targetHeight: 3.4,
     rotationY: 0,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 24,617,704 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt) to 4,219,308 bytes. Decimated low tier pending (procedural model serves as the instant low tier).',
@@ -76,7 +71,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '268c6de95078c47aec6022d4d956fed9b69ac899f73179c387438106cb01d43a',
     sizeBytes: 1252984,
     faceCount: 23156,
-    lodDistance: 16,
     targetHeight: 1.9,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 1,913,204 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt) to 1,252,984 bytes. Reference model: https://skfb.ly/6TYpC',
   },
@@ -93,32 +87,21 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '5808fd49f0835812f0723285833972f67c15f98dfa4943ac21db896e527947c8',
     sizeBytes: 1889608,
     faceCount: 25880,
-    lodDistance: 15,
     // SCALE FIX (2026-12-15 handover audit): GLB is true-scale (0.74 m shoulder);
     // 1.15 inflated it ×1.55 → 2.06 units long. 0.58 = real 0.70 m × camel anchor 0.823.
     targetHeight: 0.58,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,198,456 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; skin/animation preserved) to 1,889,608 bytes.',
   },
-  {
-    key: 'monument:humayuns-tomb',
-    uid: 'cc265aafe6114c4384d200a773a02dcb',
-    title: "Humayan's Tomb, Delhi, India",
-    creator: 'bryanwhitney',
-    sourceUrl: 'https://sketchfab.com/3d-models/humayans-tomb-delhi-india-cc265aafe6114c4384d200a773a02dcb',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'india',
-    glbPath: '/models/sketchfab/monuments/humayuns-tomb.glb',
-    // NORMAL FIX (2026-12-15): shared pipeline prune() dropped NORMAL on
-    // this unlit material → black once converted to lit PBR. Re-optimized
-    // without prune/quantize (dedup/flatten/join/Meshopt); normals restored.
-    sha256: '9004e733128bd667d9708f163a577a7a8b85104dd025e9dc81672712c4aa7376',
-    sizeBytes: 525744,
-    faceCount: 39600,
-    lodDistance: 12,
-    targetHeight: 3.2,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,437,568 bytes). Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Re-optimized 2026-12-15 without prune/quantize to 525,744 bytes (prune had dropped NORMAL → black renders).',
-  },
+  // monument:humayuns-tomb WITHDRAWN (quality audit 2026-12-15): source is
+  // a 360 photosphere — single equal-axis sphere mesh (88.66 x 88.66 x
+  // 88.66, Blender-verified) with one equirectangular photo texture, NOT
+  // architectural geometry; it rendered as a reflective ball in the
+  // explorer. The GLB is preserved in the Git-tracked archive at
+  // archive/models/humayuns-tomb-photosphere.glb (525,744 bytes,
+  // SHA-256 9004e733...a7376; see archive/README.md) — not registered, not
+  // served. Subject is excluded from the India picker until a real model
+  // is supplied (docs/model-quality-audit.md; MON-04 in
+  // docs/required-3d-assets.md).
   {
     key: 'monument:lotus-temple',
     uid: '0a81d18db3c947fbbdc8d60edd1ef323',
@@ -132,7 +115,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '49502f8fb3ac857d437aa58e49f86fb23fa8a7979fa41a6e398d9c94e1861cbd',
     sizeBytes: 3404932,
     faceCount: 362352,
-    lodDistance: 12,
     targetHeight: 3.2,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 21,840,852 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 3,404,932 bytes. Includes pools, railings and grounds from the source scene.',
   },
@@ -149,7 +131,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '394f8f28417821497406f4ac6e47aab210addc45da43bac1c0aed38268a1be6c',
     sizeBytes: 10554380,
     faceCount: 999290,
-    lodDistance: 14,
     targetHeight: 3.0,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 60,217,004 bytes; user-supplied link https://skfb.ly/pBnSU). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 10,554,380 bytes. Blender 5.3 audit: 10 textured chunks joined to 1 mesh, 999,290 faces, single material_0 with linked image texture, UV-mapped; re-imported and render-verified (textured diorama: twin domed bastions, arcade pavilion with twin minarets, fountain, lawns). NOTE: Meshy AI-generated. Previously rejected under the photorealism-round “no AI-generated models” rule; integrated at explicit user request (2026-12-15) as the downloadable CC-BY model from the user-supplied link — rule exception recorded in docs/asset-attributions.md. Supersedes the procedural v2 reconstruction (backed up in .sketchfab-staging/blender-work/red-fort-procedural-v2-web-backup.glb).',
   },
@@ -166,7 +147,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '25b9170289b744c05308475ed1e1e4896f3d36f0cd4308e22e81c3f0b4c9cedd',
     sizeBytes: 177676,
     faceCount: 19536,
-    lodDistance: 12,
     targetHeight: 3.6,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 1,213,820 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 166,660 bytes. Maya-modelled tower with vertex-colour materials (no image textures in source). BLENDER REPAIR (2026-12-15): source material was pure white (1,1,1) with no UVs/textures and rendered completely white; repaired in Blender 5.3 by baking warm sandstone vertex colours (height-graded) bound to Principled Base Color, re-exported and re-optimized to 177,676 bytes (17,970 tris preserved).',
   },
@@ -183,7 +163,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '380f6e8cc0bac8ddef80d43880f772d4bc73da48260238d395873e1e59a564e2',
     sizeBytes: 1070632,
     faceCount: 58404,
-    lodDistance: 14,
     // SCALE FIX (2026-12-15): 1.0 tall ≈ 5× real proportion; 0.16 = real 0.20 m × 0.823.
     targetHeight: 0.16,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 3,422,400 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 1,070,632 bytes.',
@@ -207,7 +186,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '654076d6b221b2c0f60f2d3cb398de9095aa6be246bec57a73b58b8aadd52b69',
     sizeBytes: 2150452,
     faceCount: 83522,
-    lodDistance: 15,
     // SCALE FIX (2026-12-15): user-flagged main sizing problem — 1.0 tall ≈ jaguar
     // height; 0.41 = real capybara shoulder 0.50 m × camel anchor 0.823.
     targetHeight: 0.41,
@@ -229,11 +207,10 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'e7d2eb89f71bb2a1ed51721b8302745777c64f7e53e1139891425d4b3c15a4ef',
     sizeBytes: 631424,
     faceCount: 112800,
-    lodDistance: 15,
     // SCALE FIX (2026-12-15): 1.15 gave length 2.73 (longer than jaguar);
     // 0.49 = real shoulder 0.60 m × 0.823 → length ≈1.16.
     targetHeight: 0.49,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 2,715,960 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animations preserved) to 598,796 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Creator notes it is a stylized-but-detailed representation, so it is used only as the close-range detailed tier.',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 2,715,960 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animations preserved) to 598,796 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Creator notes it is a stylized-but-detailed representation, ',
   },
   {
     key: 'animal:dolphin',
@@ -255,7 +232,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '57b0e65cee89f49dbc469a8278805c15c72764a80327881f3fa3a7aca7a784d0',
     sizeBytes: 148836,
     faceCount: 30083,
-    lodDistance: 15,
     // SCALE FIX (2026-12-15): height-fit made it 4.67 units long; length-fit
     // targets real boto length 2.3 m × 0.823 ≈ 1.9 (height then ≈0.45).
     targetHeight: 1.9,
@@ -275,7 +251,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '3016e65826412db51535849bce113a8d850fb6889ccb430200c70d9361dc13ce',
     sizeBytes: 6343284,
     faceCount: 373607,
-    lodDistance: 20,
     targetHeight: 3.4,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 25,087,776 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 18 textures preserved) to 6,343,284 bytes. Phoenix dactylifera, mature/thriving preset.',
   },
@@ -292,7 +267,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '56b6e1894346701f024ab8507a8687c1ce69327f71b93238f9be43bcb5314aa3',
     sizeBytes: 8387532,
     faceCount: 209398,
-    lodDistance: 18,
     targetHeight: 2.2,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 23,334,876 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 16 textures preserved) to 8,387,532 bytes. Tamarix gallica, old/small-tree preset (genus Tamarix matches the Sahara tamarisk).',
   },
@@ -316,7 +290,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a',
     sizeBytes: 7583416,
     faceCount: 8123,
-    lodDistance: 18,
     targetHeight: 2.6,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
   },
@@ -340,7 +313,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'd7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49',
     sizeBytes: 33023812,
     faceCount: 1622318,
-    lodDistance: 26,
     targetHeight: 9.0,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. SpecGloss→metallic-roughness conversion 2026-12-15 (see sha comment) → 33,023,812 bytes. Large hero asset (1.62M tris); texture recompression (WebP/KTX2) remains a follow-up.',
   },
@@ -363,7 +335,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7',
     sizeBytes: 2262580,
     faceCount: 91515,
-    lodDistance: 16,
     targetHeight: 1.7,
     fitMode: 'width',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); flat-colour materials (Standard38A500/StandardA8A600). Blender texture repair + decimation 2026-12-15 (see sha comment) → 2,262,580 bytes.',
@@ -383,7 +354,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161',
     sizeBytes: 6162648,
     faceCount: 356736,
-    lodDistance: 20,
     targetHeight: 6.0,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 28,474,472 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 6,162,648 bytes. Blender-verified: 9 textured meshes (bark/leaf/stem materials, UVs), world 0.67 x 0.83 x 0.68.',
   },
@@ -406,7 +376,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '36d2037723991f2ae02750c670235967dcbdbe8157ceabc97da50858fe1af3a0',
     sizeBytes: 1552360,
     faceCount: 18958,
-    lodDistance: 15,
     // flying pose: fit by wingspan (longest horizontal axis 3.00) → 0.55;
     // body height then ≈0.11. Real toco toucan wingspan ≈0.6 m.
     targetHeight: 0.55,
@@ -439,14 +408,13 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '923c7bc580231a2f2b0efc98773a4d01fb2ada956b55327c41f32de5e51bf72c',
     sizeBytes: 6920896,
     faceCount: 601097,
-    lodDistance: 16,
     targetHeight: 2.2,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 21,936,908 bytes). Blender: baked world transforms per mesh (materials preserved), grounded/centred, re-exported; then @gltf-transform prune/dedup/flatten/join/quantize/Meshopt (triangles preserved) to 6,920,896 bytes. Raw backup in .sketchfab-staging/blender-work/caiman-raw-backup.glb.',
   },
   {
     // NEW (2026-12-15): desert monitor slot (SAH-ANI-05). Segmented body,
-    // eye/teeth/tongue meshes, single skin texture; 1.31M tris LOD-gated.
+    // eye/teeth/tongue meshes, single skin texture; 1.31M tris, always rendered.
     // Exact species unverified (filed as generic monitor lizard).
     key: 'animal:monitor',
     uid: 'a5a85a3f48da456fb61c9a3f432943aa',
@@ -460,7 +428,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'd99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c',
     sizeBytes: 9277740,
     faceCount: 1312088,
-    lodDistance: 14,
     targetHeight: 1.35,
     fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 42,797,688 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 9,277,740 bytes. Blender-verified textured (body/eye/teeth/tongue meshes); world length 281.7 units (X-long) → length-fit.',
@@ -485,7 +452,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'd6633523ed40e1d7701a1f9f17030569825e0a13b0cfb9ee6c1f981fee0e115e',
     sizeBytes: 6066332,
     faceCount: 172478,
-    lodDistance: 15,
     // Model height:length = 0.596:1.16 (Blender). Height-fit 0.74 =
     // real shoulder ~0.9 m × 0.823 → length ≈1.9 m real. ✓
     targetHeight: 0.74,
@@ -508,7 +474,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'e937c370169d04adcb26a21323c3386e3e90696607c1a448a4812dfa63fcfd82',
     sizeBytes: 2398956,
     faceCount: 40674,
-    lodDistance: 14,
     // Coiled: fit by footprint diameter (source 0.147). 0.95 ≈ coiled
     // footprint ~1.15 m real × 0.823; uncoiled body would be ~4 m.
     targetHeight: 0.95,
@@ -533,7 +498,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: 'e33a3a848003ea622417f97265798e5fdf1f1439d416f86499f3c2ad1e037e61',
     sizeBytes: 2839212,
     faceCount: 136992,
-    lodDistance: 12,
     // True scale: real height ~0.035 m × 0.823 ≈ 0.03 (length then ~0.06).
     targetHeight: 0.03,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 35,277,536 bytes). Blender: joined 14 chunk meshes (single lambert material, 1024² texture), Decimate collapse ratio 0.30 (456,640→136,992 tris; visual check vs raw passed), re-exported; then @gltf-transform prune/dedup/flatten/join/quantize/Meshopt to 2,839,212 bytes. Raw backup: .sketchfab-staging/blender-work/frog-raw-backup.glb.',
@@ -555,7 +519,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '0d778b7bf7a47e42c7f09152e30c613cbcd2cf219443a986928330d25967efca',
     sizeBytes: 5645756,
     faceCount: 311554,
-    lodDistance: 15,
     // Flying: longest horizontal axis is wingspan/body axis (~1.9 source
     // units). 0.70 ≈ real wingspan ~0.85 m × 0.823.
     targetHeight: 0.7,
@@ -578,7 +541,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sha256: '68198ba663aaad4ffd1ffa815ff58f30c97e87788d948152ecc7801d916fe258',
     sizeBytes: 15181120,
     faceCount: 196928,
-    lodDistance: 12,
     // True scale: body+tail ≈0.10 m real; length-fit 0.08 ≈ 0.10 × 0.823.
     targetHeight: 0.08,
     fitMode: 'length',
