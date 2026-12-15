@@ -1,3 +1,90 @@
 {
-  "$schema": "https://app.kilo.ai/config.json"
+  "$schema": "https://app.kilo.ai/config.json",
+  "mcp": {
+    "blender": {
+      "type": "local",
+      "command": [
+        "C:\\Users\\as319\\.local\\bin\\uvx.exe",
+        "mcp-for-blender"
+      ],
+      "environment": {
+        "BLENDER_HOST": "localhost",
+        "BLENDER_PORT": "9876"
+      },
+      "enabled": true,
+      "timeout": 60000
+    },
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "enabled": true,
+      "timeout": 60000
+    }
+  },
+  "permission": {
+    "read": {
+      ".env.local": "deny",
+      "**/.env.local": "deny",
+      ".env.*.local": "deny",
+      "**/.kilo-secure/**": "deny",
+      "C:/Users/as319/.config/kilo-secure/**": "deny",
+      "*": "allow"
+    },
+    "edit": {
+      ".env.local": "deny",
+      "**/.env.local": "deny",
+      "C:/Users/as319/.config/kilo-secure/**": "deny",
+      "public/models/sketchfab/**": "ask",
+      "src/data/sketchfabAssets.ts": "ask",
+      "docs/asset-attributions.md": "ask",
+      ".kilo/kilo.jsonc": "ask",
+      "package.json": "ask",
+      "package-lock.json": "ask",
+      "*": "allow"
+    },
+    "external_directory": {
+      "C:/Users/as319/.config/kilo-secure/**": "deny",
+      "*": "ask"
+    },
+    "bash": {
+      "*env.local*": "deny",
+      "*SKETCHFAB_API_TOKEN*": "deny",
+      "*SKETCHFAB_ACCESS_TOKEN*": "deny",
+      "git merge*": "ask",
+      "git push*": "ask",
+      "git commit*": "ask",
+      "git checkout*": "ask",
+      "git switch*": "ask",
+      "git branch -d*": "ask",
+      "git branch -D*": "ask",
+      "git reset*": "ask",
+      "git clean*": "ask",
+      "npm install*": "ask",
+      "npm update*": "ask",
+      "npm publish*": "ask",
+      "Remove-Item*": "ask",
+      "rm *": "ask",
+      "del *": "ask",
+      "*migrate-key*": "ask",
+      "*start-service*": "ask",
+      "git status*": "allow",
+      "git log*": "allow",
+      "git diff*": "allow",
+      "git branch*": "allow",
+      "git remote*": "allow",
+      "gh pr list*": "allow",
+      "gh pr view*": "allow",
+      "gh pr diff*": "allow",
+      "gh repo view*": "allow",
+      "gh api user*": "allow",
+      "npm run build*": "allow",
+      "npm run dev*": "allow",
+      "npm run preview*": "allow",
+      "node scripts/*": "allow",
+      "node --check*": "allow",
+      "npx tsc*": "allow",
+      "*prep-check*": "allow",
+      "*": "ask"
+    }
+  }
 }

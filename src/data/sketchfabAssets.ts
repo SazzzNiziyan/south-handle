@@ -34,8 +34,10 @@ export interface SketchfabAsset {
   targetHeight: number;
   /** 'height' (default) scales by model height; 'width' scales by the larger
       horizontal footprint dimension — for flat assets such as the giant
-      water lily whose height is near-zero. */
-  fitMode?: 'height' | 'width';
+      water lily whose height is near-zero; 'length' scales by the Z extent
+      (body length) — for the river dolphin, whose height-fit produced a
+      4.67-unit-long animal. targetHeight is the fitted dimension in each mode. */
+  fitMode?: 'height' | 'width' | 'length';
   /** Y rotation in radians applied after grounding */
   rotationY?: number;
   /** notes on optimization/modifications applied */
@@ -92,7 +94,9 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sizeBytes: 1889608,
     faceCount: 25880,
     lodDistance: 15,
-    targetHeight: 1.15,
+    // SCALE FIX (2026-12-15 handover audit): GLB is true-scale (0.74 m shoulder);
+    // 1.15 inflated it ×1.55 → 2.06 units long. 0.58 = real 0.70 m × camel anchor 0.823.
+    targetHeight: 0.58,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,198,456 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; skin/animation preserved) to 1,889,608 bytes.',
   },
   {
@@ -105,12 +109,15 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'india',
     glbPath: '/models/sketchfab/monuments/humayuns-tomb.glb',
-    sha256: '61b710b97cf012ee264331bc2e4958de2509f99a5ab6f3f4453ba4a6b437807a',
-    sizeBytes: 507876,
+    // NORMAL FIX (2026-12-15): shared pipeline prune() dropped NORMAL on
+    // this unlit material → black once converted to lit PBR. Re-optimized
+    // without prune/quantize (dedup/flatten/join/Meshopt); normals restored.
+    sha256: '9004e733128bd667d9708f163a577a7a8b85104dd025e9dc81672712c4aa7376',
+    sizeBytes: 525744,
     faceCount: 39600,
     lodDistance: 12,
     targetHeight: 3.2,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,437,568 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 507,876 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel.',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 1,437,568 bytes). Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Re-optimized 2026-12-15 without prune/quantize to 525,744 bytes (prune had dropped NORMAL → black renders).',
   },
   {
     key: 'monument:lotus-temple',
@@ -177,7 +184,8 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sizeBytes: 1070632,
     faceCount: 58404,
     lodDistance: 14,
-    targetHeight: 1.0,
+    // SCALE FIX (2026-12-15): 1.0 tall ≈ 5× real proportion; 0.16 = real 0.20 m × 0.823.
+    targetHeight: 0.16,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 3,422,400 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 1,070,632 bytes.',
   },
   {
@@ -190,11 +198,19 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/animals/capybara.glb',
-    sha256: '11f52d8c464c8f142aa56e1a797ef202ff1db009ad1866db0d3298281211edc7',
-    sizeBytes: 2844772,
-    faceCount: 83442,
+    // BAKED STATIC (2026-12-15): skinned clone rendered exploded in the
+    // explorer (bind-matrix corruption; user-flagged "main problem").
+    // Rest pose baked in Blender (evaluated depsgraph → static meshes,
+    // grounded/centred, identity nodes); animation dropped (never played).
+    // Raw backup: .sketchfab-staging/blender-work/capybara-raw-backup.glb.
+    // Three.js bounds now match Blender vertex extent [192.8, 314.2, 460.8].
+    sha256: '654076d6b221b2c0f60f2d3cb398de9095aa6be246bec57a73b58b8aadd52b69',
+    sizeBytes: 2150452,
+    faceCount: 83522,
     lodDistance: 15,
-    targetHeight: 1.0,
+    // SCALE FIX (2026-12-15): user-flagged main sizing problem — 1.0 tall ≈ jaguar
+    // height; 0.41 = real capybara shoulder 0.50 m × camel anchor 0.823.
+    targetHeight: 0.41,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 7,800,820 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animation preserved) to 2,844,772 bytes.',
   },
   {
@@ -207,11 +223,16 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
     glbPath: '/models/sketchfab/animals/anteater.glb',
-    sha256: '08f2b4ee97f7c0bd4cc7cf9c832a042abf53fdf92740fdb250542c64d3b9e430',
-    sizeBytes: 598796,
+    // NORMAL FIX (2026-12-15): prune() dropped NORMAL (unlit material) →
+    // pure-black renders in env+explorer. Re-optimized without
+    // prune/quantize; normals restored (verified attribute scan).
+    sha256: 'e7d2eb89f71bb2a1ed51721b8302745777c64f7e53e1139891425d4b3c15a4ef',
+    sizeBytes: 631424,
     faceCount: 112800,
     lodDistance: 15,
-    targetHeight: 1.15,
+    // SCALE FIX (2026-12-15): 1.15 gave length 2.73 (longer than jaguar);
+    // 0.49 = real shoulder 0.60 m × 0.823 → length ≈1.16.
+    targetHeight: 0.49,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 2,715,960 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles and animations preserved) to 598,796 bytes. Source uses KHR_materials_unlit; converted to lit PBR at runtime in LODModel. Creator notes it is a stylized-but-detailed representation, so it is used only as the close-range detailed tier.',
   },
   {
@@ -228,7 +249,10 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     sizeBytes: 148192,
     faceCount: 30114,
     lodDistance: 15,
-    targetHeight: 1.1,
+    // SCALE FIX (2026-12-15): height-fit made it 4.67 units long; length-fit
+    // targets real boto length 2.3 m × 0.823 ≈ 1.9 (height then ≈0.45).
+    targetHeight: 1.9,
+    fitMode: 'length',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 1,278,248 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; triangles preserved) to 148,192 bytes. Vertex-coloured source (no image textures).',
   },
   {
@@ -266,21 +290,28 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 23,334,876 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 16 textures preserved) to 8,387,532 bytes. Tamarix gallica, old/small-tree preset (genus Tamarix matches the Sahara tamarisk).',
   },
   {
+    // REPLACEMENT (2026-12-15 handover): previous nicmitham source was flat
+    // ribbon geometry (1.49 x 0.056 x 0.087, Blender+Three.js verified) and
+    // is withdrawn (backup in .sketchfab-staging/blender-work/). This
+    // evolveduk umbrella acacia is a proper textured 3D tree (world
+    // 12.80 x 6.91 x 10.39, Blender-verified); only 8,123 tris, so the
+    // procedural tier still shows at distance and a higher-detail explorer
+    // asset remains desirable (SAH-VEG-03).
     key: 'plant:acacia',
-    uid: '872772bea02a4fb089d4c22df204a69c',
-    title: 'Umbrella Thorn Acacia Tree white',
-    creator: 'nicmitham',
-    sourceUrl: 'https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c',
+    uid: 'bb14c2bb679b4d0bb1c578a27e2ddabf',
+    title: 'Acacia tree',
+    creator: 'evolveduk',
+    sourceUrl: 'https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf',
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'sahara',
     glbPath: '/models/sketchfab/plants/acacia.glb',
-    sha256: '01ab7f3cc37615c249aa42b873b4a0792cd1230bd044aea1267070648bcf2d96',
-    sizeBytes: 220776,
-    faceCount: 25064,
+    sha256: '54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a',
+    sizeBytes: 7583416,
+    faceCount: 8123,
     lodDistance: 18,
     targetHeight: 2.6,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 4,274,284 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 176,624 bytes. Vertex-coloured source (no image textures) — “white” variant; reads pale against the erg. BLENDER REPAIR (2026-12-15): Blender audit confirmed the material was pure white (1,1,1), no UVs, no vertex colours — the cause of the white appearance. Repaired in Blender 5.3 by baking height-graded vertex colours (bark brown trunk → olive-green canopy) bound to Principled Base Color (roughness 0.95), re-exported and re-optimized to 220,776 bytes (25,064 tris preserved).',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
   },
   {
     key: 'plant:kapok',
@@ -316,6 +347,101 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     targetHeight: 1.7,
     fitMode: 'width',
     modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); vertex-coloured (Standard38A500/StandardA8A600).',
+  },
+  {
+    // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
+    // (AMZ-TREE-07). Blender-verified textured multi-part tree.
+    key: 'plant:mahogany',
+    uid: '49c224f1a46f46b48462b5c0c13022df',
+    title: 'Mahogany tree model',
+    creator: 'Maskable',
+    sourceUrl: 'https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/mahogany.glb',
+    sha256: 'b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161',
+    sizeBytes: 6162648,
+    faceCount: 356736,
+    lodDistance: 20,
+    targetHeight: 6.0,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,474,472 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 6,162,648 bytes. Blender-verified: 9 textured meshes (bark/leaf/stem materials, UVs), world 0.67 x 0.83 x 0.68.',
+  },
+  {
+    // NEW (2026-12-15): toucan candidate (AMZ-ANI-07 substitute verified by
+    // download + Blender dims/textures; visual check in browser pending —
+    // note the rainbow-cartoon s8819296 toucan was rejected at thumbnail).
+    // Skinned (dragon-template rig); animations preserved but unplayed.
+    key: 'animal:toucan',
+    uid: 'eb77223ebfd946e69fb58ffe9ad32adf',
+    title: 'Toucan Bird',
+    creator: 'sevketkabatas6153',
+    sourceUrl: 'https://sketchfab.com/3d-models/toucan-bird-eb77223ebfd946e69fb58ffe9ad32adf',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/toucan.glb',
+    // BAKED STATIC (2026-12-15): skinned original mis-framed in explorer
+    // (armature offset); rest pose baked in Blender like capybara.
+    sha256: '36d2037723991f2ae02750c670235967dcbdbe8157ceabc97da50858fe1af3a0',
+    sizeBytes: 1552360,
+    faceCount: 18958,
+    lodDistance: 15,
+    // flying pose: fit by wingspan (longest horizontal axis 3.00) → 0.55;
+    // body height then ≈0.11. Real toco toucan wingspan ≈0.6 m.
+    targetHeight: 0.55,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 2,486,464 bytes). Optimized with @gltf-transform (prune/dedup/flatten/quantize/Meshopt; skin not joined; triangles preserved) to 1,590,712 bytes. Textured skinned mesh verified in Blender.',
+  },
+  // animal:macaw REJECTED (2026-12-15 browser verification): fudailshajahan
+  // "Realistic Parrot" renders untextured white in-browser (its 5 UV-set
+  // materials don't map through three.js GLTFLoader) and mis-frames in the
+  // explorer. File removed from public/; macaw slot back to awaiting-user
+  // (AMZ-ANI-08). Wattinstitution macaw also rejected (taxidermy mount).
+  {
+    // NEW (2026-12-15): caiman slot (AMZ-ANI-12) — CC0 black caiman
+    // photogrammetry (Amazonian apex species; acceptable substitute for
+    // spectacled caiman). Source node rotations made Box3.setFromObject
+    // overestimate height (1099 vs true 223); world transforms were baked
+    // in Blender (identity nodes, grounded/centred) before optimizing —
+    // Three.js bounds now match Blender vertex extent exactly.
+    key: 'animal:caiman',
+    uid: 'fe345a7b30a7452b976fd1f43262dbea',
+    title: 'Black caiman',
+    creator: 'darwinmuseum.ru',
+    sourceUrl: 'https://sketchfab.com/3d-models/black-caiman-fe345a7b30a7452b976fd1f43262dbea',
+    license: 'CC0 Public Domain',
+    licenseUrl: 'http://creativecommons.org/publicdomain/zero/1.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/animals/caiman.glb',
+    sha256: '923c7bc580231a2f2b0efc98773a4d01fb2ada956b55327c41f32de5e51bf72c',
+    sizeBytes: 6920896,
+    faceCount: 601097,
+    lodDistance: 16,
+    targetHeight: 2.2,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 21,936,908 bytes). Blender: baked world transforms per mesh (materials preserved), grounded/centred, re-exported; then @gltf-transform prune/dedup/flatten/join/quantize/Meshopt (triangles preserved) to 6,920,896 bytes. Raw backup in .sketchfab-staging/blender-work/caiman-raw-backup.glb.',
+  },
+  {
+    // NEW (2026-12-15): desert monitor slot (SAH-ANI-05). Segmented body,
+    // eye/teeth/tongue meshes, single skin texture; 1.31M tris LOD-gated.
+    // Exact species unverified (filed as generic monitor lizard).
+    key: 'animal:monitor',
+    uid: 'a5a85a3f48da456fb61c9a3f432943aa',
+    title: 'Monitor Lizard',
+    creator: 'FreddyFoxFreddy',
+    sourceUrl: 'https://sketchfab.com/3d-models/monitor-lizard-a5a85a3f48da456fb61c9a3f432943aa',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/monitor.glb',
+    sha256: 'd99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c',
+    sizeBytes: 9277740,
+    faceCount: 1312088,
+    lodDistance: 14,
+    targetHeight: 1.35,
+    fitMode: 'length',
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 42,797,688 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 9,277,740 bytes. Blender-verified textured (body/eye/teeth/tongue meshes); world length 281.7 units (X-long) → length-fit.',
   },
 ];
 
