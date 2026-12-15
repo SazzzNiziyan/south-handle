@@ -12,6 +12,12 @@ import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 import { Landmark, MapPin, X, ExternalLink, Camera, RotateCw, Building2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
+/* Quality audit (2026-12-15): only monuments with a licence-clean GLB in the
+   registry are listed/selectable. Procedural-only monuments (box/lathe
+   reconstructions) are disabled until authentic models are supplied — see
+   docs/model-quality-audit.md. Data for all 18 remains in data/india.ts. */
+const GLB_MONUMENTS = ALL_INDIA_MONUMENTS.filter(m => sketchfabAssetForMonument(m.id));
+
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 const R = 3;
 class B extends React.Component<{ fb: React.ReactNode; children: React.ReactNode }, { e: boolean }> {
@@ -75,7 +81,7 @@ function Scene({ target, auto, selCity, selMon, onCity, onMon }: { target: Targe
         </B>
         <mesh scale={1.12}><sphereGeometry args={[R, 48, 48]} /><meshBasicMaterial color="#5aa8ff" transparent opacity={0.10} side={THREE.BackSide} depthWrite={false} /></mesh>
         {INDIA_CITIES.map(c => <Marker key={c.name} lat={c.lat} lon={c.lon} color={selCity === c.name ? '#e8c87a' : '#ffffff'} size={selCity === c.name ? 0.055 : 0.04} label={c.name} active={selCity === c.name} onClick={() => onCity(c.name)} />)}
-        {ALL_INDIA_MONUMENTS.map(m => <Marker key={m.id} lat={m.lat} lon={m.lon} color={selMon === m.id ? '#ffb35c' : '#e8c87a'} size={selMon === m.id ? 0.06 : 0.042} label={m.name} active={selMon === m.id} onClick={() => onMon(m)} />)}
+        {GLB_MONUMENTS.map(m => <Marker key={m.id} lat={m.lat} lon={m.lon} color={selMon === m.id ? '#ffb35c' : '#e8c87a'} size={selMon === m.id ? 0.06 : 0.042} label={m.name} active={selMon === m.id} onClick={() => onMon(m)} />)}
       </group>
       <GlobeRig globeRef={globe} target={target} auto={auto} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={3.4} maxDistance={22} enablePan={false} />
@@ -210,7 +216,7 @@ export default function IndiaExplorer() {
   };
   const selectMon = (m: IndiaMonument) => { setMon(m); setCity(m.city); go(m.lat, m.lon, 5.6); };
   const cityObj = INDIA_CITIES.find(c => c.name === city) ?? null;
-  const cityMons = city ? ALL_INDIA_MONUMENTS.filter(m => m.city === city) : [];
+  const cityMons = city ? GLB_MONUMENTS.filter(m => m.city === city) : [];
   return (
     <div className="relative">
       <div className="relative h-[56vh] md:h-[calc(100vh-65px)] overflow-hidden bg-[#02040a]">
@@ -225,7 +231,7 @@ export default function IndiaExplorer() {
           <button onClick={() => { setCity(null); setMon(null); setTarget(null); setAuto(true); }} className="glass-soft rounded-full px-3 py-1.5 text-xs text-slate-200">Reset globe</button>
         </div>
         <div className="absolute bottom-4 left-4 pointer-events-none hidden md:block">
-          <p className="eyebrow">India · 10 cities · 18 monuments</p>
+          <p className="eyebrow">India · 10 cities · {GLB_MONUMENTS.length} monuments in 3D</p>
           <h2 className="font-display text-3xl mt-1 text-glow">India Explorer</h2>
           <p className="text-xs text-slate-400 mt-1 max-w-xs">Spin to India, click a city, then open any monument for its 3D model.</p>
         </div>
@@ -239,7 +245,7 @@ export default function IndiaExplorer() {
         </div>
         <h3 className="eyebrow mt-5 mb-2 flex items-center gap-1.5"><Landmark size={12} /> Monuments (3D)</h3>
         <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
-          {ALL_INDIA_MONUMENTS.map(m => (
+          {GLB_MONUMENTS.map(m => (
             <button key={m.id} onClick={() => selectMon(m)} className={`w-full text-left px-3 py-2 rounded-lg border flex justify-between gap-2 ${mon?.id === m.id ? 'border-amber-300/70 bg-amber-300/10' : 'border-transparent hover:bg-white/[0.06]'}`}>
               <span><span className="block text-sm text-slate-100">{m.name}</span><span className="block text-[11px] text-slate-400">{m.city} · {m.built}</span></span>
             </button>
