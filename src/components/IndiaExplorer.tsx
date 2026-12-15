@@ -1,12 +1,15 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
+import { OrbitControls, Stars, Html, useTexture, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { INDIA_CITIES, ALL_INDIA_MONUMENTS, type IndiaMonument } from '../data/india'
 import { latLonToVec3 } from '../data/earth'
 import MonumentModel from './MonumentModels'
 import FilmPass from '../film/FilmPass'
-import { Landmark, MapPin, X, ExternalLink, Camera, RotateCw, ZoomIn, Building2 } from 'lucide-react'
+import LODModel from './LODModel'
+import { sketchfabAssetForMonument } from '../data/sketchfabAssets'
+import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
+import { Landmark, MapPin, X, ExternalLink, Camera, RotateCw, Building2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
@@ -15,7 +18,7 @@ class B extends React.Component<{ fb: React.ReactNode; children: React.ReactNode
   state = { e: false }; static getDerivedStateFromError() { return { e: true } } render() { return this.state.e ? this.props.fb : this.props.children }
 }
 function EarthMesh() {
-  const m = useRef<THREE.Mesh>(null!); const loaded = useTexture(TEX + 'earthmap1k.jpg') as THREE.Texture;
+  const m = useRef<THREE.Mesh>(null!); const loaded = useTexture('https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg') as THREE.Texture;
   useFrame((_, dt) => { if (m.current) m.current.rotation.y += dt * 0.004; });
   return <mesh ref={m}><sphereGeometry args={[R, 64, 64]} /><meshStandardMaterial map={loaded} roughness={0.72} metalness={0.05} /></mesh>;
 }
@@ -91,38 +94,66 @@ function useWikiImage(title: string | null) {
   }, [title]);
   return { url, loading };
 }
-function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => void }) {
-  const [spin, setSpin] = useState(true);
+/* GLB slot: used only when a monument carries a licensed `glb` URL (none do
+   today). Loaded on demand via useGLTF; shadows enabled on every mesh.
+   Draco/Meshopt-compressed assets drop in here unchanged. */
+function MonumentGLB({ url }: { url: string }) {
+  const { scene } = useGLTF(url);
+  useEffect(() => {
+    scene.traverse(o => {
+      if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    });
+  }, [scene]);
+  return <primitive object={scene} />;
+}
+
+function monumentSubject(mon: IndiaMonument): ExplorationSubject {
+  const asset = sketchfabAssetForMonument(mon.id);
+  return {
+    id: `monument:${mon.id}`,
+    asset,
+    fallback: (
+      <group position={[0, -1.15, 0]}>
+        {mon.glb ? <MonumentGLB url={mon.glb} /> : <MonumentModel kind={mon.model} />}
+      </group>
+    ),
+    accent: '#e8c87a',
+    environmentPreset: 'city',
+    info: {
+      name: mon.name,
+      category: 'Monument',
+      location: `${mon.city}, India`,
+      characteristics: [`Built: ${mon.built}`, `Style: ${mon.style}`, asset ? `Model: ${asset.title} by ${asset.creator} (${asset.license})` : 'Model: procedural reconstruction — authentic GLB missing'],
+      sections: [
+        { title: 'History', body: mon.history },
+        { title: 'Cultural significance', body: mon.significance },
+        { title: 'Key events', body: mon.events },
+        { title: 'Interesting facts', body: `${mon.style}. ${mon.events}` },
+      ],
+    },
+  };
+}
+
+function MonumentPanel({ mon, onClose, onExplore }: { mon: IndiaMonument; onClose: () => void; onExplore: (m: IndiaMonument) => void }) {
   const { url, loading } = useWikiImage(mon.wiki);
+  const a = sketchfabAssetForMonument(mon.id);
   return (
     <div className="glass rounded-2xl overflow-hidden">
       <div className="p-4 pb-0 flex items-start justify-between gap-3">
         <div>
-          <p className="eyebrow flex items-center gap-1.5"><Landmark size={12} /> Monument · 3D model</p>
+          <p className="eyebrow flex items-center gap-1.5"><Landmark size={12} /> Monument</p>
           <h3 className="font-display text-2xl mt-1">{mon.name}</h3>
           <p className="text-sm text-slate-400 flex items-center gap-1 mt-0.5"><MapPin size={13} />{mon.city}</p>
         </div>
-        <button onClick={onClose} className="text-slate-400 hover:text-white p-1" aria-label="Close monument viewer"><X size={18} /></button>
+        <button onClick={onClose} className="text-slate-400 hover:text-white p-1" aria-label="Close monument panel"><X size={18} /></button>
       </div>
-      <div className="relative h-[280px] mx-4 mt-3 rounded-xl overflow-hidden border border-white/10 bg-gradient-to-b from-[#1a2440] to-[#0a101e]">
-        <Canvas camera={{ position: [6.5, 4.2, 7.5], fov: 42, near: 0.1, far: 100 }} dpr={[1, 1.75]} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}>
-          <fogExp2 attach="fog" args={['#141c2e', 0.028]} />
-          <ambientLight intensity={0.65} color="#ffe8d0" />
-          <directionalLight position={[6, 9, 5]} intensity={1.8} color="#fff2d8" />
-          <group position={[0, -1.4, 0]}>
-            <mesh><cylinderGeometry args={[3.2, 3.5, 0.4, 32]} /><meshStandardMaterial color="#7a6a52" roughness={1} /></mesh>
-            <MonumentModel kind={mon.model} />
-          </group>
-          <OrbitControls makeDefault enableDamping dampingFactor={0.08} autoRotate={spin} autoRotateSpeed={1.1} minDistance={3} maxDistance={18} maxPolarAngle={Math.PI / 1.8} target={[0, 0.4, 0]} />
-          <FilmPass/>
-        </Canvas>
-        <div className="absolute bottom-2 inset-x-2 flex items-center justify-between gap-2 z-10">
-          <span className="text-[11px] text-slate-300 glass-soft rounded-full px-2.5 py-1 flex items-center gap-1.5"><ZoomIn size={12} /> Drag to orbit · scroll to zoom</span>
-          <button onClick={() => setSpin(s => !s)} className={`glass-soft rounded-full px-2.5 py-1 text-[11px] flex items-center gap-1.5 ${spin ? 'text-amber-200' : 'text-slate-300'}`}><RotateCw size={12} /> Auto-rotate {spin ? 'on' : 'off'}</button>
-        </div>
+      <div className="px-4 mt-3">
+        <button onClick={() => onExplore(mon)} className="w-full rounded-full bg-amber-300 text-black text-sm font-medium py-2 hover:bg-amber-200">Open immersive 3D exploration</button>
+        <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">{a
+          ? <>Detailed model available: “{a.title}” by {a.creator} on Sketchfab ({a.license}).</>
+          : 'No licence-clean authentic GLB available yet — the immersive view will show the labelled reconstruction.'}</p>
       </div>
-      <p className="text-[11px] text-slate-500 px-4 mt-2">Simplified procedural reconstruction built for SOLARIS (no licensed GLB asset was available) — a recognisable silhouette, not an exact architectural survey.</p>
-      <div className="p-4 pt-3 max-h-[40vh] overflow-y-auto">
+      <div className="p-4 pt-3 max-h-[42vh] overflow-y-auto">
         <div className="rounded-xl overflow-hidden border border-white/10 bg-black/40 min-h-[130px] flex items-center justify-center">
           {loading && <p className="text-xs text-slate-400 py-10">Loading photograph from Wikipedia…</p>}
           {!loading && url && <img src={url} alt={mon.name} className="w-full h-40 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
@@ -134,7 +165,6 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
         </dl>
         <h4 className="eyebrow mt-5 mb-1">History</h4><p className="text-sm leading-relaxed text-slate-300">{mon.history}</p>
         <h4 className="eyebrow mt-4 mb-1">Cultural significance</h4><p className="text-sm leading-relaxed text-slate-300">{mon.significance}</p>
-        <h4 className="eyebrow mt-4 mb-1">Key events</h4><p className="text-sm leading-relaxed text-slate-300">{mon.events}</p>
         <a href={`https://en.wikipedia.org/wiki/${mon.wiki}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 mt-5 px-4 py-2 rounded-full bg-amber-300 text-black text-sm font-medium hover:bg-amber-200"><ExternalLink size={14} /> Wikipedia</a>
         <p className="text-[11px] text-slate-500 mt-3">Photograph via Wikimedia Commons / Wikipedia.</p>
       </div>
@@ -144,6 +174,32 @@ function MonumentViewer({ mon, onClose }: { mon: IndiaMonument; onClose: () => v
 export default function IndiaExplorer() {
   const [city, setCity] = useState<string | null>(null);
   const [mon, setMon] = useState<IndiaMonument | null>(null);
+  const [explore, setExplore] = useState<ExplorationSubject | null>(null);
+  const exploreRef = useRef<ExplorationSubject | null>(null);
+  const openExplore = (m: IndiaMonument) => {
+    const subject = monumentSubject(m);
+    exploreRef.current = subject;
+    setExplore(subject);
+    try { window.history.pushState({ solarisExplore: subject.id }, '', `#explore/${subject.id}`); } catch { /* noop */ }
+  };
+  const closeExplore = () => {
+    if (exploreRef.current && window.location.hash.startsWith('#explore/')) {
+      try { window.history.back(); } catch { setExplore(null); exploreRef.current = null; }
+    } else {
+      setExplore(null);
+      exploreRef.current = null;
+    }
+  };
+  useEffect(() => {
+    const onPop = () => {
+      if (!window.location.hash.startsWith('#explore/')) {
+        setExplore(null);
+        exploreRef.current = null;
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [target, setTarget] = useState<Target | null>(null);
   const [auto, setAuto] = useState(true);
   const keyRef = useRef(0);
@@ -194,7 +250,7 @@ export default function IndiaExplorer() {
         <AnimatePresence mode="wait">
           {mon ? (
             <motion.div key={mon.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
-              <MonumentViewer mon={mon} onClose={() => setMon(null)} />
+              <MonumentPanel mon={mon} onClose={() => setMon(null)} onExplore={openExplore} />
             </motion.div>
           ) : cityObj ? (
             <motion.div key={cityObj.name} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className="glass rounded-2xl p-5">
@@ -209,6 +265,9 @@ export default function IndiaExplorer() {
           )}
         </AnimatePresence>
       </aside>
+      <AnimatePresence>
+        {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
+      </AnimatePresence>
     </div>
   );
 }

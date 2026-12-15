@@ -18,7 +18,7 @@ export const INDIA_CITIES: IndiaCity[] = [
 export interface IndiaMonument {
   id: string; name: string; city: string; lat: number; lon: number;
   built: string; style: string; history: string; significance: string; events: string;
-  wiki: string; model: string;
+  wiki: string; model: string; glb?: string;
 }
 export const INDIA_MONUMENTS: IndiaMonument[] = [
   { id: 'india-gate', name: 'India Gate', city: 'Delhi', lat: 28.6129, lon: 77.2295, built: '1921–1931', style: 'Imperial triumphal arch — Sir Edwin Lutyens', history: 'Raised to honour ~70,000 Indian soldiers who died in the First World War.', significance: 'India\'s most recognisable war memorial; the Republic Day parade passes beneath it every 26 January.', events: 'Amar Jawan Jyoti flame (1971–2022); annual Republic Day parade.', wiki: 'India_Gate', model: 'arch' },

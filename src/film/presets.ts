@@ -5,7 +5,7 @@ import { DEFAULT_FILM_SETTINGS, cloneSettings, type FilmSettings } from './setti
 export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }[] = [
   {
     id: 'imax', label: 'IMAX Documentary',
-    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS), global: 36, globalDensity: 32,
       grain: { on: true, density: 28, size: 14, speed: 26, intensity: 10 },
       haze: { on: true, density: 10, intensity: 10, color: '#a8c0d8', depth: 20 },
       fog: { on: true, density: 8, intensity: 8, height: 20, color: '#b8c4d4', distance: 75 },
@@ -16,7 +16,7 @@ export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }
   },
   {
     id: 'interstellar', label: 'Interstellar Inspired',
-    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS), global: 42, globalDensity: 40,
       grain: { on: true, density: 45, size: 22, speed: 35, intensity: 18 },
       haze: { on: true, density: 20, intensity: 18, color: '#9db4cc', depth: 38 },
       fog: { on: true, density: 12, intensity: 12, height: 30, color: '#aebfd2', distance: 65 },
@@ -27,8 +27,8 @@ export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }
   },
   {
     id: '35mm', label: '35mm Film',
-    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
-      grain: { on: true, density: 72, size: 36, speed: 48, intensity: 32 },
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS), global: 44, globalDensity: 48,
+      grain: { on: true, density: 56, size: 36, speed: 48, intensity: 32 },
       haze: { on: true, density: 8, intensity: 8, color: '#c8b490', depth: 15 },
       fog: { on: true, density: 6, intensity: 6, height: 15, color: '#c4b49a', distance: 80 },
       halation: { on: true, intensity: 42, radius: 48, threshold: 62, color: '#ff6a30' },
@@ -38,7 +38,7 @@ export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }
   },
   {
     id: 'scifi', label: 'Sci-Fi Cinema',
-    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS), global: 40, globalDensity: 44,
       grain: { on: true, density: 42, size: 20, speed: 38, intensity: 18 },
       haze: { on: true, density: 35, intensity: 30, color: '#7fb0ff', depth: 55 },
       fog: { on: true, density: 25, intensity: 22, height: 35, color: '#6a8ac0', distance: 55 },
@@ -49,8 +49,8 @@ export const FILM_PRESETS: { id: string; label: string; settings: FilmSettings }
   },
   {
     id: 'vintage', label: 'Vintage Film',
-    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS),
-      grain: { on: true, density: 86, size: 56, speed: 62, intensity: 46 },
+    settings: { ...cloneSettings(DEFAULT_FILM_SETTINGS), global: 48, globalDensity: 56,
+      grain: { on: true, density: 64, size: 56, speed: 62, intensity: 46 },
       haze: { on: true, density: 26, intensity: 26, color: '#d8b98a', depth: 45 },
       fog: { on: true, density: 20, intensity: 20, height: 40, color: '#cdb691', distance: 50 },
       halation: { on: true, intensity: 62, radius: 66, threshold: 54, color: '#ff5a26' },
