@@ -40,6 +40,14 @@ interface PassState {
   blurA: THREE.WebGLRenderTarget; blurB: THREE.WebGLRenderTarget;
   bright: Quad; blur: Quad; comp: Quad;
 }
+/* Dispose every GPU resource owned by a PassState. Called on unmount AND
+   when a resize rebuild replaces the state — previously the rebuild path
+   overwrote state.current without disposing, leaking full-res HalfFloat
+   RTs on every resize/orientation change. */
+function disposePassState(s: PassState) {
+  [s.sceneRT, s.blurA, s.blurB].forEach(rt => rt.dispose());
+  [s.bright, s.blur, s.comp].forEach(q => { q.mesh.geometry.dispose(); q.mat.dispose(); });
+}
 
 export default function FilmPass() {
   const gl = useThree(s => s.gl);
@@ -61,6 +69,12 @@ export default function FilmPass() {
     }
     const apply = () => {
       const s = getFilmSettings();
+      // Parent may replace scene.fog after capture (e.g. Sahara day/night
+      // toggles <fog args>): re-capture so we scale/restore the CURRENT fog,
+      // not a stale object.
+      if (scene.fog && scene.fog !== fogOrig.current.fog && scene.fog !== fogLive.current) {
+        fogOrig.current = { fog: scene.fog as THREE.Fog | THREE.FogExp2, captured: true };
+      }
       const orig = fogOrig.current.fog;
       if (!s.master || !orig) { if (orig) scene.fog = orig; fogLive.current = null; return; }
       const effHaze = s.haze.on ? effectiveDensity(s, 'haze') : 0;
@@ -96,17 +110,21 @@ export default function FilmPass() {
   }, [scene]);
 
   const built = useMemo(() => {
+    if (state.current) disposePassState(state.current);
     const dpr = Math.min(viewportDpr || 1, 2);
     const w = Math.max(2, Math.floor(size.width * dpr));
     const h = Math.max(2, Math.floor(size.height * dpr));
+    // Blur chain runs at quarter resolution: halation/flare are soft glows,
+    // full-res blur passes were ~4 extra full-frame renders for no visible gain.
+    const bw = Math.max(2, Math.floor(w / 4)), bh = Math.max(2, Math.floor(h / 4));
     const samples = gl.capabilities.isWebGL2 ? 4 : 0;
     const sceneRT = makeRT(w, h, samples);
-    const blurA = makeRT(w, h, 0); blurA.depthBuffer = false;
-    const blurB = makeRT(w, h, 0); blurB.depthBuffer = false;
+    const blurA = makeRT(bw, bh, 0); blurA.depthBuffer = false;
+    const blurB = makeRT(bw, bh, 0); blurB.depthBuffer = false;
     const bright = makeQuad(brightFrag, { tDiffuse: { value: null }, uThreshold: { value: 0.7 } });
     const blur = makeQuad(blurFrag, {
       tDiffuse: { value: null },
-      uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
+      uTexel: { value: new THREE.Vector2(1 / bw, 1 / bh) },
       uDir: { value: new THREE.Vector2(1, 0) },
     });
     const comp = makeQuad(compositeFrag, {
@@ -155,10 +173,7 @@ export default function FilmPass() {
       gl.outputColorSpace = prevOut;
       gl.toneMappingExposure = prevExposure;
       const s = state.current;
-      if (s) {
-        [s.sceneRT, s.blurA, s.blurB].forEach(rt => rt.dispose());
-        [s.bright, s.blur, s.comp].forEach(q => { q.mesh.geometry.dispose(); q.mat.dispose(); });
-      }
+      if (s) disposePassState(s);
       state.current = null;
     };
   }, [gl]);
@@ -218,7 +233,7 @@ export default function FilmPass() {
       gl.setRenderTarget(s.blurA);
       gl.render(s.bright.scene, s.bright.cam);
       const bu = s.blur.mat.uniforms;
-      bu.uTexel.value.set(1 / Math.max(1, gl.domElement.width), 1 / Math.max(1, gl.domElement.height));
+      bu.uTexel.value.set(1 / Math.max(1, s.blurA.width), 1 / Math.max(1, s.blurA.height));
       for (let i = 0; i < 2; i++) {
         bu.tDiffuse.value = s.blurA.texture; bu.uDir.value.set(1, 0);
         gl.setRenderTarget(s.blurB); gl.render(s.blur.scene, s.blur.cam);

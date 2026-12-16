@@ -33,7 +33,7 @@ function relightUnlit(scene: THREE.Object3D) {
     const convert = (m: THREE.Material) => {
       const mat = m as THREE.MeshBasicMaterial & { map?: THREE.Texture | null };
       if (!('isMeshBasicMaterial' in mat) || !mat.isMeshBasicMaterial) return m;
-      return new THREE.MeshStandardMaterial({
+      const std = new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
         roughness: 0.85,
@@ -43,6 +43,8 @@ function relightUnlit(scene: THREE.Object3D) {
         transparent: mat.transparent,
         opacity: mat.opacity,
       });
+      std.userData.__cloneOwned = true;
+      return std;
     };
     if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(convert);
     else if (mesh.material) mesh.material = convert(mesh.material);
@@ -70,22 +72,19 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
     relightUnlit(clone);
     return normalizeForStage(clone, asset);
   }, [scene, asset]);
+  /* Ownership contract (see LODModel): the clone shares geometry/materials/
+     textures with the useGLTF cache — dispose ONLY the PBR materials this
+     clone created in relightUnlit, never cache geometries or texture maps. */
   useEffect(() => () => {
+    const owned = new Set<THREE.Material>();
     prepared.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      mats.forEach(m => {
-        const std = m as THREE.MeshStandardMaterial;
-        std.map?.dispose();
-        std.bumpMap?.dispose();
-        std.normalMap?.dispose();
-        std.roughnessMap?.dispose();
-        std.metalnessMap?.dispose();
-        m.dispose();
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
+        if (m && m.userData.__cloneOwned) owned.add(m);
       });
     });
+    owned.forEach(m => m.dispose());
   }, [prepared]);
   return <primitive object={prepared} />;
 }
@@ -257,7 +256,13 @@ export default function ImmersiveExplorer({ subject, onClose }: Props) {
               shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
             />
             <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
-            <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
+            {/* Preset HDRs are fetched from a CDN at runtime: isolate
+                suspension/failure so a network error can't blank the stage. */}
+            <Suspense fallback={null}>
+              <SubjectBoundary fallback={null}>
+                <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
+              </SubjectBoundary>
+            </Suspense>
             <RotatingSubject subject={subject} paused={paused} />
             <OrbitControls
               makeDefault enableDamping dampingFactor={0.08}

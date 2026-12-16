@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars, Html, useTexture, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,6 +6,7 @@ import { INDIA_CITIES, ALL_INDIA_MONUMENTS, type IndiaMonument } from '../data/i
 import { latLonToVec3 } from '../data/earth'
 import MonumentModel from './MonumentModels'
 import FilmPass from '../film/FilmPass'
+import { useWikiImage } from './useWikiImage'
 import LODModel from './LODModel'
 import { sketchfabAssetForMonument } from '../data/sketchfabAssets'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
@@ -28,12 +29,12 @@ function EarthMesh() {
   useFrame((_, dt) => { if (m.current) m.current.rotation.y += dt * 0.004; });
   return <mesh ref={m}><sphereGeometry args={[R, 64, 64]} /><meshStandardMaterial map={loaded} roughness={0.72} metalness={0.05} /></mesh>;
 }
-function Marker({ lat, lon, color, size, label, active, onClick }: { lat: number; lon: number; color: string; size: number; label: string; active: boolean; onClick: () => void }) {
+const Marker = React.memo(function Marker({ lat, lon, color, size, label, active, pickId, onPick }: { lat: number; lon: number; color: string; size: number; label: string; active: boolean; pickId: string; onPick: (id: string) => void }) {
   const p = useMemo(() => { const v = latLonToVec3(lat, lon, R * 1.01); return new THREE.Vector3(v.x, v.y, v.z); }, [lat, lon]);
   const [hover, setHover] = useState(false); const ring = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { if (ring.current && active) { const s = 1 + Math.sin(clock.elapsedTime * 3) * 0.25; ring.current.scale.set(s, s, s); } });
   return (
-    <group position={p} onClick={(e) => { e.stopPropagation(); onClick(); }}
+    <group position={p} onClick={(e) => { e.stopPropagation(); onPick(pickId); }}
       onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { setHover(false); document.body.style.cursor = 'auto'; }}>
       <mesh><sphereGeometry args={[size, 14, 14]} /><meshBasicMaterial color={color} /></mesh>
@@ -45,7 +46,7 @@ function Marker({ lat, lon, color, size, label, active, onClick }: { lat: number
       )}
     </group>
   );
-}
+});
 interface Target { lat: number; lon: number; dist: number; key: number }
 function GlobeRig({ globeRef, target, auto }: { globeRef: React.RefObject<THREE.Group | null>; target: Target | null; auto: boolean }) {
   const camera = useThree(s => s.camera); const controls = useThree(s => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | undefined;
@@ -70,6 +71,8 @@ function GlobeRig({ globeRef, target, auto }: { globeRef: React.RefObject<THREE.
 }
 function Scene({ target, auto, selCity, selMon, onCity, onMon }: { target: Target | null; auto: boolean; selCity: string | null; selMon: string | null; onCity: (n: string) => void; onMon: (m: IndiaMonument) => void }) {
   const globe = useRef<THREE.Group>(null!);
+  /* Stable pick handlers so memoised Markers skip re-renders on selection change. */
+  const pickMon = useCallback((id: string) => { const m = GLB_MONUMENTS.find(x => x.id === id); if (m) onMon(m); }, [onMon]);
   return (
     <>
       <ambientLight intensity={0.55} color="#bcd2ff" />
@@ -80,25 +83,14 @@ function Scene({ target, auto, selCity, selMon, onCity, onMon }: { target: Targe
           <Suspense fallback={<mesh><sphereGeometry args={[R, 48, 48]} /><meshStandardMaterial color="#2a6db0" roughness={0.8} /></mesh>}><EarthMesh /></Suspense>
         </B>
         <mesh scale={1.12}><sphereGeometry args={[R, 48, 48]} /><meshBasicMaterial color="#5aa8ff" transparent opacity={0.10} side={THREE.BackSide} depthWrite={false} /></mesh>
-        {INDIA_CITIES.map(c => <Marker key={c.name} lat={c.lat} lon={c.lon} color={selCity === c.name ? '#e8c87a' : '#ffffff'} size={selCity === c.name ? 0.055 : 0.04} label={c.name} active={selCity === c.name} onClick={() => onCity(c.name)} />)}
-        {GLB_MONUMENTS.map(m => <Marker key={m.id} lat={m.lat} lon={m.lon} color={selMon === m.id ? '#ffb35c' : '#e8c87a'} size={selMon === m.id ? 0.06 : 0.042} label={m.name} active={selMon === m.id} onClick={() => onMon(m)} />)}
+        {INDIA_CITIES.map(c => <Marker key={c.name} lat={c.lat} lon={c.lon} color={selCity === c.name ? '#e8c87a' : '#ffffff'} size={selCity === c.name ? 0.055 : 0.04} label={c.name} active={selCity === c.name} pickId={c.name} onPick={onCity} />)}
+        {GLB_MONUMENTS.map(m => <Marker key={m.id} lat={m.lat} lon={m.lon} color={selMon === m.id ? '#ffb35c' : '#e8c87a'} size={selMon === m.id ? 0.06 : 0.042} label={m.name} active={selMon === m.id} pickId={m.id} onPick={pickMon} />)}
       </group>
       <GlobeRig globeRef={globe} target={target} auto={auto} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={3.4} maxDistance={22} enablePan={false} />
       <FilmPass/>
     </>
   );
-}
-function useWikiImage(title: string | null) {
-  const [url, setUrl] = useState<string | null>(null); const [loading, setLoading] = useState(false);
-  useEffect(() => {
-    if (!title) { setUrl(null); return; } let alive = true; setLoading(true); setUrl(null);
-    fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&origin=*&pithumbsize=900&titles=${encodeURIComponent(title)}`)
-      .then(r => r.ok ? r.json() : Promise.reject(new Error('nf'))).then(j => { if (alive) { const pages = j?.query?.pages; const page = pages ? Object.values<any>(pages)[0] : null; setUrl(page?.thumbnail?.source ?? null); setLoading(false); } })
-      .catch(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [title]);
-  return { url, loading };
 }
 /* GLB slot: used only when a monument carries a licensed `glb` URL (none do
    today). Loaded on demand via useGLTF; shadows enabled on every mesh.
@@ -182,20 +174,20 @@ export default function IndiaExplorer() {
   const [mon, setMon] = useState<IndiaMonument | null>(null);
   const [explore, setExplore] = useState<ExplorationSubject | null>(null);
   const exploreRef = useRef<ExplorationSubject | null>(null);
-  const openExplore = (m: IndiaMonument) => {
+  const openExplore = useCallback((m: IndiaMonument) => {
     const subject = monumentSubject(m);
     exploreRef.current = subject;
     setExplore(subject);
     try { window.history.pushState({ solarisExplore: subject.id }, '', `#explore/${subject.id}`); } catch { /* noop */ }
-  };
-  const closeExplore = () => {
+  }, []);
+  const closeExplore = useCallback(() => {
     if (exploreRef.current && window.location.hash.startsWith('#explore/')) {
       try { window.history.back(); } catch { setExplore(null); exploreRef.current = null; }
     } else {
       setExplore(null);
       exploreRef.current = null;
     }
-  };
+  }, []);
   useEffect(() => {
     const onPop = () => {
       if (!window.location.hash.startsWith('#explore/')) {
@@ -209,18 +201,18 @@ export default function IndiaExplorer() {
   const [target, setTarget] = useState<Target | null>(null);
   const [auto, setAuto] = useState(true);
   const keyRef = useRef(0);
-  const go = (lat: number, lon: number, dist: number) => { keyRef.current++; setTarget({ lat, lon, dist, key: keyRef.current }); setAuto(false); };
-  const selectCity = (name: string) => {
+  const go = useCallback((lat: number, lon: number, dist: number) => { keyRef.current++; setTarget({ lat, lon, dist, key: keyRef.current }); setAuto(false); }, []);
+  const selectCity = useCallback((name: string) => {
     setCity(name); setMon(null);
     const c = INDIA_CITIES.find(x => x.name === name); if (c) go(c.lat, c.lon, 6.2);
-  };
-  const selectMon = (m: IndiaMonument) => { setMon(m); setCity(m.city); go(m.lat, m.lon, 5.6); };
+  }, [go]);
+  const selectMon = useCallback((m: IndiaMonument) => { setMon(m); setCity(m.city); go(m.lat, m.lon, 5.6); }, [go]);
   const cityObj = INDIA_CITIES.find(c => c.name === city) ?? null;
   const cityMons = city ? GLB_MONUMENTS.filter(m => m.city === city) : [];
   return (
     <div className="relative">
       <div className="relative h-[56vh] md:h-[calc(100vh-65px)] overflow-hidden bg-[#02040a]">
-        <Canvas camera={{ position: [0, 1.2, 10.2], fov: 42, near: 0.1, far: 600 }} dpr={[1, 1.8]} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}>
+        <Canvas frameloop={explore ? 'never' : 'always'} camera={{ position: [0, 1.2, 10.2], fov: 42, near: 0.1, far: 600 }} dpr={[1, 1.8]} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}>
           <color attach="background" args={['#02040a']} />
           <fogExp2 attach="fog" args={['#02040a', 0.012]} />
           <Scene target={target} auto={auto} selCity={city} selMon={mon?.id ?? null} onCity={selectCity} onMon={selectMon} />
