@@ -291,29 +291,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. SpecGloss→metallic-roughness conversion 2026-12-15 (see sha comment) → 33,023,812 bytes. Large hero asset (1.62M tris); texture recompression (WebP/KTX2) remains a follow-up.',
   },
   {
-    key: 'plant:lily',
-    uid: '41bbdb58497247db951463864a21fdec',
-    title: 'giant water lily',
-    creator: 'Skuft',
-    sourceUrl: 'https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/water-lily.glb',
-    // TEXTURE REPAIR (2026-12-15 quality improvement): geometry kept; the
-    // source had NO image textures (two flat-colour materials) and rendered
-    // as a neon-green disc. Blender repair: generated 1024² radial-vein
-    // pad texture, world-XY planar UVs per shell, single pad material
-    // (roughness 0.5); decimated 183,069→91,515 tris. Raw backup:
-    // .sketchfab-staging/blender-work/water-lily-raw-backup.glb.
-    sha256: 'eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7',
-    sizeBytes: 2262580,
-    faceCount: 91515,
-    targetHeight: 1.7,
-    fitMode: 'width',
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 6,408,080 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 955,464 bytes. Victoria amazonica pad (~2.8 m in source); flat-colour materials (Standard38A500/StandardA8A600). Blender texture repair + decimation 2026-12-15 (see sha comment) → 2,262,580 bytes.',
-  },
-  {
     // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
     // (AMZ-TREE-07). Blender-verified textured multi-part tree.
     key: 'plant:mahogany',
@@ -362,6 +339,27 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
   // explorer. File removed from public/; macaw slot back to awaiting-user
   // (AMZ-ANI-08). Wattinstitution macaw also rejected (taxidermy mount).
   // SUPERSEDED (2026-12-15 quality improvement): rt699448 macaw integrated
+  // NEW (2026-12-16): wolf for Sahara environment.
+  {
+    key: 'animal:wolf',
+    uid: 'fdf0a7577fbf4d91b12f820b81f375ec',
+    title: 'Midium poly Wolf animal 3D model free',
+    creator: 'rt699448',
+    sourceUrl: 'https://sketchfab.com/3d-models/midium-poly-wolf-animal-3d-model-free-fdf0a7577fbf4d91b12f820b81f375ec',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/wolf.glb',
+    sha256: 'c8e6a9fc89d33383a1fedc35499838ad00f49a184919c860b237bd874ed07064',
+    sizeBytes: 4818240,
+    faceCount: 134093,
+    // SCALE FIX (2026-12-16): model authored ~2.0 units tall (shoulder); real wolf
+    // shoulder ~0.75 m. Camel anchor 0.823 → targetHeight = 0.75 × 0.823 ≈ 0.62.
+    targetHeight: 0.62,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,596,824 bytes, 335,259 tris). Custom desert pipeline (.sketchfab-staging/optimize-desert.mjs): simplify ratio 0.4 → 134,093 tris, colour textures capped 1024px + JPEG, Meshopt → 4,818,240 bytes. Blender-verified: 60+ materials merged to 1, dozens of textures baked to 3 maps, UVs preserved.',
+  },
+
+
   // below (entry animal:macaw at end of registry).
   {
     // NEW (2026-12-15): caiman slot (AMZ-ANI-12) — CC0 black caiman
@@ -521,100 +519,28 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
-    // NEW (2026-12-16): wolf for Sahara environment.
-    key: 'animal:wolf',
-    uid: 'fdf0a7577fbf4d91b12f820b81f375ec',
-    title: 'Midium poly Wolf animal 3D model free',
-    creator: 'rt699448',
-    sourceUrl: 'https://sketchfab.com/3d-models/midium-poly-wolf-animal-3d-model-free-fdf0a7577fbf4d91b12f820b81f375ec',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'sahara',
-    glbPath: '/models/sketchfab/animals/wolf.glb',
-    sha256: 'c8e6a9fc89d33383a1fedc35499838ad00f49a184919c860b237bd874ed07064',
-    sizeBytes: 4818240,
-    faceCount: 134093,
-    // SCALE FIX (2026-12-16): model authored ~2.0 units tall (shoulder); real wolf
-    // shoulder ~0.75 m. Camel anchor 0.823 → targetHeight = 0.75 × 0.823 ≈ 0.62.
-    targetHeight: 0.62,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,596,824 bytes, 335,259 tris). Custom desert pipeline (.sketchfab-staging/optimize-desert.mjs): simplify ratio 0.4 → 134,093 tris, colour textures capped 1024px + JPEG, Meshopt → 4,818,240 bytes. Blender-verified: 60+ materials merged to 1, dozens of textures baked to 3 maps, UVs preserved.',
-  },
-  {
-    // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
-    // Puddled Ground PBR material from .arthur's texture model (its preview
-    // planes are 129k-tri subdivisions — only the PBR texture set is used).
-    // Textures downscaled 1024→512. Placed as instanced forest-floor puddles.
-    key: 'plant:puddle-a',
-    uid: '1377e83822084479ac248dd887e43594',
-    title: 'Puddled Ground - PBR Seamless (disc A, derived)',
-    creator: '.arthur',
-    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/puddle-a.glb',
-    sha256: '5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f',
-    sizeBytes: 1344604,
-    faceCount: 28,
-    // Flat disc: targetHeight is used as footprint diameter by the
-    // instance layer's flat-asset fit (2 × authored radius 1.3).
-    targetHeight: 2.6,
-    modifications: 'Derived disc (r=1.3) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,604 bytes.',
-  },
-  {
-    key: 'plant:puddle-b',
-    uid: '1377e83822084479ac248dd887e43594',
-    title: 'Puddled Ground - PBR Seamless (disc B, derived)',
-    creator: '.arthur',
-    sourceUrl: 'https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/puddle-b.glb',
-    sha256: '0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284',
-    sizeBytes: 1344780,
-    faceCount: 28,
-    targetHeight: 4.0,
-    modifications: 'Derived irregular disc (r=2.0) with PBR material from GLB 31,695,628 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,344,780 bytes.',
-  },
-  {
-    key: 'plant:wet-ground',
-    uid: 'b17c3653480542a587121ebf04229697',
-    title: 'Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived)',
-    creator: '.arthur',
-    sourceUrl: 'https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/wet-ground.glb',
-    sha256: '814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92',
-    sizeBytes: 1408976,
-    faceCount: 28,
-    targetHeight: 3.8,
-    modifications: 'Derived irregular disc (r=1.9) with wet-leaves PBR material from GLB 31,640,192 bytes (.arthur): Blender disc mesh + material copy, textures downscaled to 512; @gltf-transform prune/dedup/flatten/quantize/Meshopt → 1,408,976 bytes.',
-  },
-  {
-    // SOLE FOREST FOUNDATION (2026-12-15 final Amazon decision): the whole
-    // user-approved Dirt Road model, scaled 0.35 in Blender (trees ~9-12 m
-    // at scene scale), centre-levelled, with the existing river channel
-    // (main + west tributary + pools) carved into its Terrain_Far mesh and
-    // textures capped at 1024. Replaces the procedural AmazonTerrain and
-    // the previous extracted-instance forest layers (superseded). One GLB
-    // at every distance; no LOD switching.
+    // SOLE FOREST FOUNDATION (2026-12-16 pine replacement): the whole
+    // user-assembled Amazon environment, exported from Blender as a single
+    // GLB. Contains the pine forest foundation, all 11 animals (positioned),
+    // Kapok & Mahogany hero trees, and all new supplied models (Mushroom,
+    // Wood Pile, Mud Grassland, Hulunbeir River, Forest Warrior, Forest,
+    // Landscape Mountains, Mononoke Spirit). Replaces the Dirt Road
+    // foundation and all extracted-instance forest layers (superseded).
+    // One GLB at every distance; no LOD switching.
     key: 'plant:forest-model',
-    uid: 'c4676cdf7715484382400ff63faffd45',
-    title: '[UPDATE] Dirt Road Through Forest (integrated Amazon foundation)',
-    creator: '99.Miles',
-    sourceUrl: 'https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45',
+    uid: 'bef89be6b189456095db79107045d726',
+    title: 'Pine Forest at Sunset (integrated Amazon foundation)',
+    creator: 'Jagobo',
+    sourceUrl: 'https://sketchfab.com/3d-models/pine-forest-at-sunset-bef89be6b189456095db79107045d726',
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/forest-model.glb',
-    sha256: 'c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943',
-    sizeBytes: 17823496,
-    faceCount: 287688,
+    glbPath: '/models/sketchfab/amazon-rebuild.glb',
+    sha256: '89f400c64752d28e503cf3fee32078ca2261ad22ec1fbf3c709a9f47d187babe',
+    sizeBytes: 131293080,
+    faceCount: 2434396,
     targetHeight: 10,
-    modifications: 'Integrated foundation from GLB 89,545,848 bytes (99.Miles): Blender scale 0.35, centre levelling, river-channel carve along existing main/west-tributary paths (pool widenings matched), textures capped 1024; @gltf-transform prune/dedup/flatten/quantize/Meshopt (triangles preserved 341,109) → 23,898,088 bytes. Heightfield baked to src/data/forestHeight.ts for grounding. REMOVED per user direction (2026-12-15): BLEND decal/leaf sheet meshes Puddle_Streaks, Dirt_Road (overlay), Rock_Decal, Dirt_Road_Trails, Road_Edge_Gravel_Dusty (translucent decal sheets; opaque Dirt_Road_Bare road bed retained). Fallen_Generic_Leaves + Fallen_Maple_Leaves meshes RETAINED per user direction (leaves stay). Aerial_Grass green plane mesh removed per user direction (2026-12-15 consolidated task). Re-optimized: 287,688 tris, 17,823,496 bytes.',
+    modifications: 'User-assembled Amazon environment exported from Blender as single GLB. Source: Jagobo "Pine Forest at Sunset" (CC-BY) + 11 user-supplied models (CC-BY/Free Standard for local inspection only). Blender: joined by material (622→7 meshes), decimated 2,515,725→596,006 tris, scaled 0.72, centre-levelled, river channels carved, heightfield baked to src/data/forestHeight.ts. All 11 Amazon animals positioned + Kapok/Mahogany + new supplied models. @gltf-transform prune/dedup/flatten/quantize/Meshopt (ratio 0.3) → 2,434,396 tris, 131,293,080 bytes.',
   },
   {
     // SAHARA FOUNDATION (2026-12-16): sole desert land — replaces the
@@ -780,6 +706,24 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     fitMode: 'width',
     rotationY: 0.35,
     modifications: 'Downloaded via official Sketchfab Download API (GLB 34,139,036 bytes, 1,048,576 tris). Custom desert pipeline: simplify 0.25 -> 262,144 tris, colour texture capped 1024px + JPEG (normal map PNG), prune/dedup/flatten/join/quantize/Meshopt -> 2,511,076 bytes. Placed as the northern backdrop range (centre z=-85, sunk group y=-6.2).',
+  },
+  {
+    // NEW (2026-12-16): Dry Orchard Meadow HDRI for Amazon sunset lighting.
+    // Poly Haven CC0 (author Alexander Scholten). Bundled locally.
+    key: 'hdri:dry-orchard',
+    uid: 'dry_orchard_meadow',
+    title: 'Dry Orchard Meadow',
+    creator: 'Alexander Scholten',
+    sourceUrl: 'https://polyhaven.com/a/dry_orchard_meadow',
+    license: 'CC0 Public Domain',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    environment: 'global',
+    glbPath: '/hdri/dry-orchard.hdr',
+    sha256: '8620704393b4fa985d0e1c4f1742b9c2',
+    sizeBytes: 6319907,
+    faceCount: null,
+    targetHeight: 0,
+    modifications: 'Downloaded from Poly Haven as 2k HDR, renamed to dry-orchard.hdr, placed in public/hdri/. CC0 licence — no attribution required.',
   },
 ];
 
