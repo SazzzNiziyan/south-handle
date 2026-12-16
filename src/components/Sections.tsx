@@ -4,19 +4,12 @@ import { X, Rocket, Globe2, Sparkles, ChevronLeft, ChevronRight, CheckCircle2, B
 import { ALL_BODIES, type Planet } from '../data/planets'
 import { landmarksFor } from '../data/landmarks'
 import { MISSIONS, TIMELINE, QUIZ, type Mission } from '../data/missions'
+import { useWikiImage } from './useWikiImage'
 
 /* ---------------- Planet info panel ---------------- */
 const TABS = ['Overview','Surface','Atmosphere','Exploration','Landmarks','Facts','Moons'] as const;
-function useWikiImg(title:string|null){
-  const [url,setUrl]=useState<string|null>(null);
-  useEffect(()=>{ if(!title){setUrl(null);return;} let a=true;
-    fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&origin=*&pithumbsize=700&titles=${encodeURIComponent(title)}`).then(r=>r.ok?r.json():null)
-      .then(j=>{ if(a&&j){ const pages=j?.query?.pages; const page=pages?Object.values<any>(pages)[0]:null; setUrl(page?.thumbnail?.source??null); } }).catch(()=>{});
-    return ()=>{a=false;}; },[title]);
-  return url;
-}
 function LandmarkCard({lm,accent}:{lm:{name:string;location:string;formed:string;why:string;wiki:string};accent:string}){
-  const img=useWikiImg(lm.wiki);
+  const { url: img } = useWikiImage(lm.wiki, 700);
   return (
     <div className="rounded-xl overflow-hidden border border-white/10 bg-white/[0.03]">
       <div className="h-36 bg-[#0a101e] flex items-center justify-center relative">
@@ -118,17 +111,9 @@ export function PlanetInfoPanel({planet,onClose,onOpenEarth}:{planet:Planet;onCl
 }
 
 /* ---------------- Missions ---------------- */
-function useWiki(title:string|null){
-  const [url,setUrl]=useState<string|null>(null);
-  useEffect(()=>{ if(!title){setUrl(null);return;} let a=true;
-    fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&origin=*&pithumbsize=900&titles=${encodeURIComponent(title)}`).then(r=>r.ok?r.json():null)
-      .then(j=>{ if(a&&j){ const pages=j?.query?.pages; const page=pages?Object.values<any>(pages)[0]:null; setUrl(page?.thumbnail?.source??null); } }).catch(()=>{});
-    return ()=>{a=false;}; },[title]);
-  return url;
-}
 export function MissionsSection(){
   const [sel,setSel]=useState<Mission|null>(null);
-  const img=useWiki(sel?.wiki??null);
+  const { url: img } = useWikiImage(sel?.wiki ?? null);
   return (
     <section className="max-w-7xl mx-auto px-5 py-20" id="missions">
       <p className="eyebrow">Humanity among the planets</p>

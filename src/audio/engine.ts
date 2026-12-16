@@ -1,12 +1,16 @@
 /* SOLARIS audio engine.
-   Ambience + SFX are synthesized live with WebAudio. The music player plays
+   Ambience loops are user-supplied recordings (registry:
+   src/data/ambienceLoops.ts) played as looped decks on the ambient bus; the
+   synthesized noise layers remain only as a load-failure fallback. SFX are
+   synthesized live with WebAudio. The music player plays
    user-supplied soundtrack MP3s (registry: src/data/musicTracks.ts) through a
    single HTMLAudioElement on its own gain bus; the legacy synth film score
    yields the music bus whenever a soundtrack track is active.
    Nothing plays until start() is called from an explicit user gesture. */
 import { DEFAULT_TRACK_ID, MUSIC_TRACKS, nextTrackId, trackById } from '../data/musicTracks';
+import { ambienceLoopFor } from '../data/ambienceLoops';
 
-export type Soundscape = 'space' | 'sahara' | 'city';
+export type Soundscape = 'space' | 'sahara' | 'amazon' | 'city';
 export type RepeatMode = 'off' | 'all' | 'one';
 /** Default crossfade length between soundtrack tracks (seconds). */
 export const CROSSFADE_SEC = 3;
@@ -25,6 +29,7 @@ class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private shipGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
@@ -45,8 +50,17 @@ class AudioEngine {
   environment: Soundscape = 'space';
   /** Independent ambient level (0..1); default ~18% so beds sit under music. */
   ambientVolume = 0.18;
+  /** Independent ship-sound level (0..1) for the ship hum/whoosh bus. The pad
+      previously reached the master scaled by ambientVolume (default 0.18), so
+      0.18 keeps the same perceived level now that it has its own bus. */
+  shipOn = true;
+  shipVolume = 0.18;
   private deckEls: HTMLAudioElement[] = [];
   private deckGains: GainNode[] = [];
+  private ambEls: HTMLAudioElement[] = [];
+  private ambGains: GainNode[] = [];
+  private ambActive = 0;
+  private ambGen = 0;
   private activeDeck = 0;
   private mp3Gain: GainNode | null = null;
   private mp3Active = false;
@@ -75,6 +89,8 @@ class AudioEngine {
       this.musicOn = bool('musicOn', this.musicOn);
       this.ambientVolume = num('ambientVolume', this.ambientVolume);
       this.ambientOn = bool('ambientOn', this.ambientOn);
+      this.shipVolume = num('shipVolume', this.shipVolume);
+      this.shipOn = bool('shipOn', this.shipOn);
       this.sfxOn = bool('sfxOn', this.sfxOn);
       if (d.repeatMode === 'off' || d.repeatMode === 'all' || d.repeatMode === 'one') this.repeatMode = d.repeatMode;
       if (typeof d.currentTrackId === 'string' && trackById(d.currentTrackId)) this.currentTrackId = d.currentTrackId;
@@ -84,7 +100,8 @@ class AudioEngine {
     try {
       localStorage.setItem(AUDIO_STORE_KEY, JSON.stringify({
         volume: this.volume, muted: this.muted, musicVolume: this.musicVolume, musicOn: this.musicOn,
-        ambientVolume: this.ambientVolume, ambientOn: this.ambientOn, sfxOn: this.sfxOn,
+        ambientVolume: this.ambientVolume, ambientOn: this.ambientOn,
+        shipVolume: this.shipVolume, shipOn: this.shipOn, sfxOn: this.sfxOn,
         currentTrackId: this.currentTrackId, repeatMode: this.repeatMode,
       }));
     } catch { /* ignore */ }
@@ -97,6 +114,8 @@ class AudioEngine {
   getMusicOn() { return this.musicOn; }
   getAmbientVolume() { return this.ambientVolume; }
   getAmbientOn() { return this.ambientOn; }
+  getShipVolume() { return this.shipVolume; }
+  getShipOn() { return this.shipOn; }
   getSfxOn() { return this.sfxOn; }
   getEnvironment() { return this.environment; }
   subscribeMusic(fn: () => void): () => void {
@@ -124,6 +143,7 @@ class AudioEngine {
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(ctx.destination);
     this.ambientGain = ctx.createGain(); this.ambientGain.gain.value = this.ambientOn ? this.ambientVolume : 0; this.ambientGain.connect(this.master);
+    this.shipGain = ctx.createGain(); this.shipGain.gain.value = this.shipOn ? this.shipVolume : 0; this.shipGain.connect(this.master);
     this.sfxGain = ctx.createGain(); this.sfxGain.gain.value = this.sfxOn ? 1 : 0; this.sfxGain.connect(this.master);
     /* Independent cinematic music bus — separate gain + lowpass so music
        fades/volume never disturb ambience or SFX, and vice versa. */
@@ -132,6 +152,7 @@ class AudioEngine {
     this.musicFilter.connect(this.musicGain); this.musicGain.connect(this.master);
     this.started = true;
     this.startPad();
+    this.ensureAmbience();
     this.applyEnvironment(this.environment);
     // Opening music: soundtrack MP3 playback owns the music bus from the
     // first gesture (default Soft Piano, or the persisted last track). The
@@ -145,10 +166,21 @@ class AudioEngine {
   setAmbientOn(on: boolean) { this.ambientOn = on; if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(on ? this.ambientVolume : 0, this.ctx.currentTime, 0.25); this.savePersisted(); }
   setAmbientVolume(v: number) {
     this.ambientVolume = Math.max(0, Math.min(1, v));
-    if (this.ambientGain && this.ctx && this.ambientOn) this.ambientGain.gain.setTargetAtTime(this.ambientVolume, this.ctx.currentTime, 0.15);
+    /* Apply even while ambient is off (gain stays 0 via the ambientOn term, so
+       nothing leaks) — previously the value was stored but never applied until
+       the bus was toggled back on, making slider moves while off a no-op. */
+    if (this.ambientGain && this.ctx) this.ambientGain.gain.setTargetAtTime(this.ambientOn ? this.ambientVolume : 0, this.ctx.currentTime, 0.15);
     this.savePersisted();
   }
   setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); this.savePersisted(); }
+  /* Ship bus: muting only zeroes the gain — shipVolume is retained, so
+     unmuting instantly restores the previous level. */
+  setShipOn(on: boolean) { this.shipOn = on; if (this.shipGain && this.ctx) this.shipGain.gain.setTargetAtTime(on ? this.shipVolume : 0, this.ctx.currentTime, 0.12); this.savePersisted(); }
+  setShipVolume(v: number) {
+    this.shipVolume = Math.max(0, Math.min(1, v));
+    if (this.shipGain && this.ctx) this.shipGain.gain.setTargetAtTime(this.shipOn ? this.shipVolume : 0, this.ctx.currentTime, 0.12);
+    this.savePersisted();
+  }
   setMusicVolume(v: number) {
     this.musicVolume = Math.max(0, Math.min(1, v));
     if (this.musicGain && this.ctx && this.musicOn && !this.muted) this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.6, this.ctx.currentTime, 0.4);
@@ -251,12 +283,14 @@ class AudioEngine {
     this.musicTimer = window.setInterval(tick, 8000);
   }
 
-  /* ---- ambient pad: slow evolving chord (Am9 – Fmaj7 – Cmaj9 – G6) ---- */
+  /* ---- ship pad: slow evolving chord (Am9 – Fmaj7 – Cmaj9 – G6). This is the
+     ship's continuous ambient hum; it now feeds the independent ship bus
+     instead of ambientGain so the Ship slider/mute controls it alone. ---- */
   private startPad() {
     const ctx = this.ctx!;
     const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.4;
     const g = ctx.createGain(); g.gain.value = 0.045;
-    filter.connect(g); g.connect(this.ambientGain!);
+    filter.connect(g); g.connect(this.shipGain!);
     const chords = [
       [110, 164.81, 220, 329.63],      // Am9
       [87.31, 130.81, 174.61, 261.63], // Fmaj7
@@ -285,14 +319,75 @@ class AudioEngine {
     if (!this.ctx || !this.started) return;
     this.applyEnvironment(env);
   }
-  private applyEnvironment(env: Soundscape) {
-    const ctx = this.ctx!, out = this.ambientGain!;
-    // fade out + stop all existing env layers
+  private stopSynthEnvironment() {
+    if (!this.ctx || !this.ambientGain) return;
+    const ctx = this.ctx;
+    // fade out + stop all existing synthesized env layers
     for (const [k, v] of this.envNodes) {
       try { v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.4); const stop = v.stop; setTimeout(stop, 1600); } catch {}
       this.envNodes.delete(k);
     }
     if (this.birdTimer) { clearInterval(this.birdTimer); this.birdTimer = null; }
+  }
+
+  /* Supplied ambience loops: TWO looping decks alternating through per-deck
+     gains into the shared ambientGain bus (so the Ambient slider/mute keeps
+     working). Environment switches crossfade over 1.2 s; a generation counter
+     makes superseded switches inert. */
+  private ensureAmbience() {
+    if (this.ambEls.length || !this.ctx || !this.ambientGain) return;
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.loop = true;
+      const src = this.ctx.createMediaElementSource(el);
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      src.connect(g); g.connect(this.ambientGain);
+      this.ambEls.push(el); this.ambGains.push(g);
+      el.addEventListener('error', () => {
+        if (i === this.ambActive) this.applySynthEnvironment(this.environment);
+      });
+    }
+  }
+
+  private applyEnvironment(env: Soundscape) {
+    this.stopSynthEnvironment();
+    const loop = ambienceLoopFor(env);
+    this.ensureAmbience();
+    if (!this.ctx || !this.ambEls.length) { this.applySynthEnvironment(env); return; }
+    const gen = ++this.ambGen;
+    const from = this.ambActive, to = 1 - from;
+    const fromEl = this.ambEls[from], toEl = this.ambEls[to];
+    const fromGain = this.ambGains[from], toGain = this.ambGains[to];
+    const t = this.ctx.currentTime;
+    fromGain.gain.cancelScheduledValues(t);
+    fromGain.gain.setValueAtTime(fromGain.gain.value, t);
+    fromGain.gain.linearRampToValueAtTime(0, t + 1.2);
+    toEl.src = loop.src;
+    toEl.loop = true;
+    toEl.load();
+    toGain.gain.cancelScheduledValues(t);
+    toGain.gain.setValueAtTime(0, t);
+    toGain.gain.linearRampToValueAtTime(1, t + 1.2);
+    this.ambActive = to;
+    toEl.play().catch(() => { if (gen === this.ambGen) this.applySynthEnvironment(env); });
+    window.setTimeout(() => {
+      if (gen !== this.ambGen) return;
+      fromEl.pause();
+      fromEl.removeAttribute('src');
+      fromEl.load();
+      const now = this.ctx!.currentTime;
+      fromGain.gain.cancelScheduledValues(now); fromGain.gain.setValueAtTime(0, now);
+    }, 1400);
+  }
+
+  /* Synthesized environment layers — fallback only. Used if a supplied
+     ambience loop fails to load or play, so an environment never drops to
+     unexpected silence. Supplied recordings (ambienceLoops.ts) are primary. */
+  private applySynthEnvironment(env: Soundscape) {
+    this.stopSynthEnvironment();
+    if (!this.ctx || !this.ambientGain) return;
+    const ctx = this.ctx, out = this.ambientGain;
     const mkNoise = (type: BiquadFilterType, freq: number, q: number, gainVal: number, key: string, lfoRate?: number, lfoDepth?: number) => {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -306,11 +401,36 @@ class AudioEngine {
     if (env === 'sahara') {
       mkNoise('bandpass', 380, 0.6, 0.055, 'wind', 0.09, 0.03);       // desert wind
       mkNoise('highpass', 3800, 0.5, 0.006, 'sand');                  // fine sand hiss
+    } else if (env === 'amazon') {
+      mkNoise('lowpass', 700, 0.4, 0.05, 'river', 0.13, 0.015);       // river / rain wash
+      mkNoise('bandpass', 2400, 0.8, 0.012, 'insects', 0.4, 0.007);   // insect shimmer
+      const chirp = () => {
+        if (!this.ctx || this.environment !== 'amazon') return;
+        const t = ctx.currentTime;
+        const o = ctx.createOscillator(); o.type = 'sine';
+        const base = 2200 + Math.random() * 1600;
+        const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        const g = ctx.createGain(); g.gain.value = 0;
+        if (pan) { pan.pan.value = Math.random() * 1.6 - 0.8; o.connect(g); g.connect(pan); pan.connect(this.ambientGain!); }
+        else { o.connect(g); g.connect(this.ambientGain!); }
+        const n = 2 + (Math.random() * 3 | 0);
+        for (let i = 0; i < n; i++) {
+          const st = t + i * 0.16;
+          o.frequency.setValueAtTime(base, st);
+          o.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.3), st + 0.08);
+          g.gain.setValueAtTime(0, st);
+          g.gain.linearRampToValueAtTime(0.035, st + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
+        }
+        o.start(t); o.stop(t + n * 0.16 + 0.2);
+      };
+      chirp();
+      this.birdTimer = window.setInterval(() => { if (Math.random() < 0.75) chirp(); }, 3400);
     } else if (env === 'city') {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
     }
-    // 'space' = pad only (already running)
+    // 'space' = no synthesized noise layers in fallback either (ship pad only)
   }
 
   /* ---- one-shot SFX (all subtle) ---- */
@@ -328,8 +448,8 @@ class AudioEngine {
     o.start(t); o.stop(t + dur + 0.05);
   }
   select() { this.tone(740, 1180, 0.35, 0.05); }
-  zoom() {
-    if (!this.ctx || !this.sfxOn || this.muted) return;
+  zoom(out?: GainNode) {
+    if (!this.ctx || this.muted || (!out && !this.sfxOn)) return;
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer();
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
@@ -340,12 +460,12 @@ class AudioEngine {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.05, t + 0.18);
     g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
-    src.connect(f); f.connect(g); g.connect(this.sfxGain!);
+    src.connect(f); f.connect(g); g.connect(out ?? this.sfxGain!);
     src.start(t); src.stop(t + 1.2);
   }
   discovery() { this.tone(880, 880, 0.5, 0.045); this.tone(1318, 1318, 0.7, 0.04, 'sine', 0.14); }
   monument() { [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, f, 0.9, 0.03, 'sine', i * 0.09)); }
-  shipWhoosh() { this.zoom(); }
+  shipWhoosh() { this.zoom(this.shipGain ?? undefined); }
 
   /* ---- soundtrack MP3 player: TWO decks (elements) alternating through
      per-deck GainNodes into the shared mp3 bus gain -> master. Crossfades
@@ -373,7 +493,7 @@ class AudioEngine {
         if (Number.isFinite(el.duration) && el.duration > 0) this.musicState.duration = el.duration;
         this.emitMusic();
       });
-      el.addEventListener('play', () => { if (i === this.activeDeck) { this.musicState.playing = true; this.emitMusic(); } });
+      el.addEventListener('play', () => { if (i === this.activeDeck) { this.musicState.playing = true; this.musicState.error = null; this.emitMusic(); } });
       el.addEventListener('pause', () => { if (i === this.activeDeck && !this.fadeInFlight) { this.musicState.playing = false; this.emitMusic(); } });
       el.addEventListener('ended', () => this.onDeckEnded(i));
       el.addEventListener('error', () => this.onDeckError(i));

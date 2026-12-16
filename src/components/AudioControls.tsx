@@ -1,10 +1,10 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Volume2, VolumeX, Music, Waves, Zap, X, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1 } from 'lucide-react'
+import { Volume2, VolumeX, Music, Waves, Zap, X, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1, ListMusic } from 'lucide-react'
 import { audio, type Soundscape, type RepeatMode } from '../audio/engine'
 import { MUSIC_TRACKS, trackById, type MusicTrack } from '../data/musicTracks'
 
-const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', city: 'City ambience' };
+const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', amazon: 'Amazon rainforest', city: 'City ambience' };
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -25,7 +25,7 @@ function Artwork({ track, size }: { track: MusicTrack; size: number }) {
   );
 }
 
-export default function AudioControls() {
+export default function AudioControls({ view }: { view?: Soundscape } = {}) {
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => audio.subscribeMusic(force), []);
   const [started, setStarted] = useState(audio.isStarted);
@@ -34,11 +34,32 @@ export default function AudioControls() {
   const [volume, setVolume] = useState(audio.getVolume());
   const [ambientOn, setAmbientOn] = useState(audio.getAmbientOn());
   const [ambientVol, setAmbientVol] = useState(audio.getAmbientVolume());
+  const [shipOn, setShipOn] = useState(audio.getShipOn());
+  const [shipVol, setShipVol] = useState(audio.getShipVolume());
   const [sfxOn, setSfxOn] = useState(audio.getSfxOn());
   const [musicOn, setMusicOn] = useState(audio.getMusicOn());
   const [musicVol, setMusicVol] = useState(audio.getMusicVolume());
   const [env, setEnv] = useState<Soundscape>(audio.getEnvironment());
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(audio.getRepeatMode());
+  // Queue (playlist) is hidden by default on load. Its state persists across
+  // navigation and track switching (prev/next); it changes only via the Queue
+  // toggle, the explicit Close queue button, Escape / outside click, or
+  // selecting a track row.
+  const [queueOpen, setQueueOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!queueOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) setQueueOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setQueueOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [queueOpen]);
 
   const ms = audio.musicState;
   const current = trackById(ms.trackId ?? audio.currentTrackId) ?? MUSIC_TRACKS[MUSIC_TRACKS.length - 1];
@@ -50,6 +71,8 @@ export default function AudioControls() {
   const changeMusicVol = (v: number) => { setMusicVol(v); audio.setMusicVolume(v); if (v > 0 && !musicOn) { setMusicOn(true); audio.setMusicOn(true); } };
   const toggleAmbient = () => { const on = !ambientOn; setAmbientOn(on); audio.setAmbientOn(on); };
   const changeAmbientVol = (v: number) => { setAmbientVol(v); audio.setAmbientVolume(v); if (v > 0 && !ambientOn) { setAmbientOn(true); audio.setAmbientOn(true); } };
+  const toggleShip = () => { const on = !shipOn; setShipOn(on); audio.setShipOn(on); };
+  const changeShipVol = (v: number) => { setShipVol(v); audio.setShipVolume(v); if (v > 0 && !shipOn) { setShipOn(true); audio.setShipOn(true); } };
   const onRowClick = (id: string) => {
     if (id === current.id) audio.togglePlay();
     else audio.playTrack(id);
@@ -100,12 +123,20 @@ export default function AudioControls() {
                   }} className="p-2 rounded-full bg-white/[0.06] hover:bg-white/10" aria-label={`Repeat ${repeatMode}. Cycle repeat mode`} aria-pressed={repeatMode !== 'off'}>
                   {repeatMode === 'one' ? <Repeat1 size={15} className="text-amber-300" /> : <Repeat size={15} className={repeatMode === 'all' ? 'text-amber-300' : 'text-slate-400'} />}
                 </button>
+                <button onClick={() => setQueueOpen(o => !o)} aria-expanded={queueOpen}
+                  className={`px-2.5 py-1.5 rounded-full text-[11px] flex items-center gap-1.5 border ${queueOpen ? 'border-amber-300/60 bg-amber-300/10 text-amber-100' : 'border-white/10 text-slate-300 hover:bg-white/10'}`}>
+                  <ListMusic size={13} /> Queue
+                </button>
               </div>
               {ms.error && <p className="text-[11px] text-red-300 mt-2">{ms.error}</p>}
             </div>
 
-            {/* playlist */}
-            <p className="eyebrow flex items-center gap-1.5 mt-4"><Music size={12} /> Soundtrack</p>
+            {/* playlist / queue — hidden by default; occupies no space when closed */}
+            {queueOpen && (<>
+            <div className="flex items-center justify-between mt-4">
+              <p className="eyebrow flex items-center gap-1.5"><Music size={12} /> Soundtrack</p>
+              <button onClick={() => setQueueOpen(false)} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 text-slate-300 hover:text-white shrink-0" aria-label="Close queue"><X size={14} /></button>
+            </div>
             <div className="mt-2 space-y-1 max-h-44 overflow-y-auto pr-1">
               {MUSIC_TRACKS.map((t) => {
                 const selected = t.id === current.id;
@@ -124,27 +155,38 @@ export default function AudioControls() {
                 );
               })}
             </div>
+            </>)}
 
-            {/* three independent volume buses */}
+            {/* four independent volume buses (master/music/ship/ambient) —
+                sliders stay enabled even when their bus is off: dragging above
+                0 re-enables that bus (handlers above), so controls are never
+                dead/missing; muting a bus keeps its slider value for restore */}
             <div className="mt-4 space-y-2.5">
               <div className="flex items-center gap-2">
                 <button onClick={toggleMute} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={muted ? 'Unmute master' : 'Mute master'}>{muted ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>
                 <span className="text-[11px] text-slate-300 w-12 shrink-0">Master</span>
-                <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => changeVol(parseFloat(e.target.value))} className="flex-1" aria-label="Master volume" />
+                <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => changeVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Master volume" />
                 <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(volume * 100)}%</span>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={toggleMusic} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={musicOn ? 'Mute music' : 'Unmute music'} aria-pressed={musicOn}>{musicOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
                 <span className="text-[11px] text-slate-300 w-12 shrink-0">Music</span>
-                <input type="range" min={0} max={1} step={0.05} value={musicVol} disabled={!musicOn}
-                  onChange={(e) => changeMusicVol(parseFloat(e.target.value))} className="flex-1 disabled:opacity-40" aria-label="Music volume" />
+                <input type="range" min={0} max={1} step={0.01} value={musicVol}
+                  onChange={(e) => changeMusicVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Music volume" />
                 <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(musicVol * 100)}%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={toggleShip} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={shipOn ? 'Mute ship sound' : 'Unmute ship sound'} aria-pressed={shipOn}>{shipOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
+                <span className="text-[11px] text-slate-300 w-12 shrink-0">Ship</span>
+                <input type="range" min={0} max={1} step={0.01} value={shipVol}
+                  onChange={(e) => changeShipVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Ship volume" />
+                <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(shipVol * 100)}%</span>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={toggleAmbient} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={ambientOn ? 'Mute ambient' : 'Unmute ambient'} aria-pressed={ambientOn}>{ambientOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
                 <span className="text-[11px] text-slate-300 w-12 shrink-0">Ambient</span>
-                <input type="range" min={0} max={1} step={0.05} value={ambientVol} disabled={!ambientOn}
-                  onChange={(e) => changeAmbientVol(parseFloat(e.target.value))} className="flex-1 disabled:opacity-40" aria-label="Ambient volume" />
+                <input type="range" min={0} max={1} step={0.01} value={ambientVol}
+                  onChange={(e) => changeAmbientVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Ambient volume" />
                 <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(ambientVol * 100)}%</span>
               </div>
             </div>
@@ -157,12 +199,12 @@ export default function AudioControls() {
               <span className="text-[11px] text-amber-100/80 flex items-center gap-1.5 ml-auto"><Waves size={12} /> {ENV_LABEL[env]}</span>
             </div>
             <div className="flex gap-1.5 mt-2.5 flex-wrap">
-              {(['space', 'sahara', 'city'] as Soundscape[]).map(e => (
+              {(['space', 'sahara', 'amazon', 'city'] as Soundscape[]).map(e => (
                 <button key={e} onClick={() => { setEnv(e); audio.setEnvironment(e); }}
                   className={`px-2.5 py-1 rounded-full text-[11px] capitalize border ${env === e ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 text-slate-400 hover:bg-white/10'}`}>{e}</button>
               ))}
             </div>
-            <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Soundtrack MP3s play locally with 3-second crossfades (supplied files, unreleased for distribution); ambience and effects are synthesized live.</p>
+            <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Soundtrack MP3s play locally with 3-second crossfades (supplied files, unreleased for distribution); ambience loops are supplied recordings with synthesized fallback, and effects are synthesized live.</p>
           </motion.div>
         )}
       </AnimatePresence>

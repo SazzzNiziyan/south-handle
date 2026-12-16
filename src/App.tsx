@@ -8,7 +8,8 @@ import { MISSIONS } from './data/missions'
 import { satById, SATELLITES } from './data/satellites'
 import { ERAS, eraById, type EraId } from './data/eras'
 import AudioControls from './components/AudioControls'
-import { audio } from './audio/engine'
+import ErrorBoundary from './components/ErrorBoundary'
+import { audio, type Soundscape } from './audio/engine'
 import FilmPanel from './film/FilmPanel'
 
 const EarthExplorer = lazy(()=>import('./components/EarthExplorer'));
@@ -17,7 +18,7 @@ const AmazonExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:
 const IndiaExplorer = lazy(()=>import('./components/IndiaExplorer'));
 type View = 'solar'|'earth'|'sahara'|'amazon'|'india'|'missions'|'compare'|'discover';
 
-function webglOK(){ try{ const c=document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2')||c.getContext('webgl'))); }catch{ return false; } }
+function webglOK(){ try{ const c=document.createElement('canvas'); const gl=(c.getContext('webgl2')||c.getContext('webgl')) as WebGLRenderingContext|null; if(!gl) return false; gl.getExtension('WEBGL_lose_context')?.loseContext(); return true; }catch{ return false; } }
 
 export default function App(){
   const [view,setView]=useState<View>('solar');
@@ -45,7 +46,7 @@ export default function App(){
   const sat = satId? satById(satId):null;
   const eraInfo = eraById(era);
 
-  useEffect(()=>{ audio.setEnvironment(view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space'); },[view]);
+  useEffect(()=>{ audio.setEnvironment((view==='sahara'?'sahara':view==='amazon'?'amazon':(view==='india'||view==='earth')?'city':'space') as Soundscape); },[view]);
   const onShipApproach=(name:string)=>{
     audio.discovery(); audio.musicIntensity();
     setShipNote(`Exploration vessel approaching ${name}.`);
@@ -328,22 +329,22 @@ export default function App(){
 
       {view==='earth' && (
         <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Orbit className="text-amber-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Earth Explorer</p></div>}>
-          <EarthExplorer/>
+          <ErrorBoundary label="Earth Explorer failed to load"><EarthExplorer/></ErrorBoundary>
         </Suspense>
       )}
       {view==='sahara' && (
         <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Leaf className="text-amber-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Sahara</p></div>}>
-          <SaharaExplorer/>
+          <ErrorBoundary label="Sahara Explorer failed to load"><SaharaExplorer/></ErrorBoundary>
         </Suspense>
       )}
       {view==='amazon' && (
         <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><Trees className="text-emerald-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading Amazon</p></div>}>
-          <AmazonExplorer/>
+          <ErrorBoundary label="Amazon Explorer failed to load"><AmazonExplorer/></ErrorBoundary>
         </Suspense>
       )}
       {view==='india' && (
         <Suspense fallback={<div className="h-[calc(100vh-65px)] flex flex-col items-center justify-center gap-4"><LandmarkIcon className="text-orange-300 animate-spin" size={36} style={{animationDuration:'3s'}}/><p className="eyebrow">Loading India</p></div>}>
-          <IndiaExplorer/>
+          <ErrorBoundary label="India Explorer failed to load"><IndiaExplorer/></ErrorBoundary>
         </Suspense>
       )}
       {view==='missions' && <MissionsSection/>}
@@ -351,7 +352,7 @@ export default function App(){
       {view==='discover' && <LearnSection/>}
       </div>
 
-      <AudioControls view={view} />
+      <AudioControls view={(view === 'sahara' ? 'sahara' : view === 'amazon' ? 'amazon' : view === 'earth' || view === 'india' ? 'city' : 'space') as Soundscape} />
       <footer id="about" className="border-t border-white/[0.07] bg-[#04060f] scroll-mt-16">
         <div className="max-w-7xl mx-auto px-5 py-14 grid md:grid-cols-3 gap-10">
           <div>

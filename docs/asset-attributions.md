@@ -22,20 +22,27 @@ the git-ignored `.sketchfab-staging/` directory.
 | `plant:acacia` | Acacia tree | evolveduk | CC Attribution 4.0 | https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf | `models/sketchfab/plants/acacia.glb` | 7,583,416 bytes | `54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a` |
 | `plant:acacia` (withdrawn predecessor) | Umbrella Thorn Acacia Tree white | nicmitham | CC Attribution 4.0 | https://sketchfab.com/3d-models/umbrella-thorn-acacia-tree-white-872772bea02a4fb089d4c22df204a69c | — **WITHDRAWN 2026-12-15** (flat source geometry; replaced by evolveduk row above) | — | — |
 | `plant:kapok` | Ceiba Pentandra Tree | Valery.Li | CC Attribution 4.0 | https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a | `models/sketchfab/plants/kapok.glb` | 33,023,812 bytes | `d7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49` |
-| `plant:lily` | giant water lily | Skuft | CC Attribution 4.0 | https://sketchfab.com/3d-models/giant-water-lily-41bbdb58497247db951463864a21fdec | `models/sketchfab/plants/water-lily.glb` | 2,262,580 bytes | `eccc5e509aa428ba2e3690d1a0367a2cbc68aee8bbc5beedabe6ecface3865b7` |
 | `plant:mahogany` | Mahogany tree model | Maskable | CC Attribution 4.0 | https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df | `models/sketchfab/plants/mahogany.glb` | 6,162,648 bytes | `b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161` |
 | `animal:tapir` | tapirus terrestris colombianus | edison_garcia | CC Attribution 4.0 | https://sketchfab.com/3d-models/tapirus-terrestris-colombianus-0042bc0f94bc4c7c86ff3e1435d842a8 | `models/sketchfab/animals/tapir.glb` | 6,066,332 bytes | `d6633523ed40e1d7701a1f9f17030569825e0a13b0cfb9ee6c1f981fee0e115e` |
 | `animal:anaconda` | Sucuri-verde (Eunectes murinus) | Do_real_ao_digital | CC Attribution 4.0 | https://sketchfab.com/3d-models/sucuri-verde-eunectes-murinus-5aea350d7129492b8ee0f502dbcaab0b | `models/sketchfab/animals/anaconda.glb` | 2,398,956 bytes | `e937c370169d04adcb26a21323c3386e3e90696607c1a448a4812dfa63fcfd82` |
 | `animal:frog` | POISON DART FROG | 2be3d | CC Attribution 4.0 | https://sketchfab.com/3d-models/poison-dart-frog-97142ccef8c74650b34e0547b2812c2b | `models/sketchfab/animals/frog.glb` | 2,839,212 bytes | `e33a3a848003ea622417f97265798e5fdf1f1439d416f86499f3c2ad1e037e61` |
 | `animal:macaw` | High Poly Macaw Flying 3D Model Free | rt699448 | CC Attribution 4.0 | https://sketchfab.com/3d-models/high-poly-macaw-flying-3d-model-free-3f6fce2f0b7748688dbb9947f26c42de | `models/sketchfab/animals/macaw.glb` | 5,645,756 bytes | `0d778b7bf7a47e42c7f09152e30c613cbcd2cf219443a986928330d25967efca` |
 | `animal:scorpion` | Scorpion | gozdemrl | CC Attribution 4.0 | https://sketchfab.com/3d-models/scorpion-32836c44c370455da53d489d55a508ea | `models/sketchfab/animals/scorpion.glb` | 15,181,120 bytes | `68198ba663aaad4ffd1ffa815ff58f30c97e87788d948152ecc7801d916fe258` |
+| `animal:wolf` | Midium poly Wolf animal 3D model free | rt699448 | CC Attribution 4.0 | https://sketchfab.com/3d-models/midium-poly-wolf-animal-3d-model-free-fdf0a7577fbf4d91b12f820b81f375ec | `models/sketchfab/animals/wolf.glb` | 4,818,240 bytes | `c8e6a9fc89d33383a1fedc35499838ad00f49a184919c860b237bd874ed07064` |
 | `animal:toucan` | Toucan Bird | sevketkabatas6153 | CC Attribution 4.0 | https://sketchfab.com/3d-models/toucan-bird-eb77223ebfd946e69fb58ffe9ad32adf | `models/sketchfab/animals/toucan.glb` | 1,552,360 bytes | `36d2037723991f2ae02750c670235967dcbdbe8157ceabc97da50858fe1af3a0` |
 | `animal:caiman` | Black caiman | darwinmuseum.ru | CC0 Public Domain | https://sketchfab.com/3d-models/black-caiman-fe345a7b30a7452b976fd1f43262dbea | `models/sketchfab/animals/caiman.glb` | 6,920,896 bytes | `923c7bc580231a2f2b0efc98773a4d01fb2ada956b55327c41f32de5e51bf72c` |
 | `animal:monitor` | Monitor Lizard | FreddyFoxFreddy | CC Attribution 4.0 | https://sketchfab.com/3d-models/monitor-lizard-a5a85a3f48da456fb61c9a3f432943aa | `models/sketchfab/animals/monitor.glb` | 9,277,740 bytes | `d99a4f9755d50dde02339c77ce0de1aa38436124b3f434c477efcc3a6d4aa64c` |
-| `plant:puddle-a` | Puddled Ground - PBR Seamless (disc A, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-a.glb` | 1,344,604 bytes | `5b02acaacd4f55dd994a84d3d88128ae93927bb382965800ce4af57b91630a3f` |
-| `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
-| `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
-| `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 17,823,496 bytes | `c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943` |
+| `plant:forest-model` | Pine Forest at Sunset (integrated Amazon foundation) | Jagobo | CC Attribution 4.0 | https://sketchfab.com/3d-models/pine-forest-at-sunset-bef89be6b189456095db79107045d726 | `models/sketchfab/amazon-rebuild.glb` | 131,293,080 bytes | `89f400c64752d28e503cf3fee32078ca2261ad22ec1fbf3c709a9f47d187babe` |
+| `hdri:dry-orchard` | Dry Orchard Meadow (2k HDR) | Alexander Scholten (Poly Haven) | CC0 Public Domain | https://polyhaven.com/a/dry_orchard_meadow | `hdri/dry-orchard.hdr` | 6,319,907 bytes | `8620704393b4fa985d0e1c4f1742b9c2` |
+| `environment:desert-rocky-terrain` | Rocky Desert - Terrain (integrated Sahara foundation) | artfromheath | CC Attribution 4.0 | https://sketchfab.com/3d-models/rocky-desert-terrain-0abbd5ee9c404913bc815b7d59a505e3 | `models/sketchfab/environments/desert-rocky-terrain.glb` | 3,852,604 bytes | `5dc38cdd4af1588b4fb16167346ac3eefeded9e0b28a5116f383da75de55a8e5` |
+| `environment:desert-sj04` | Desert SJ 04 | Tom36 | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-sj-04-32067f5e5d89498aa1c6fb4f2ff09077 | `models/sketchfab/environments/desert-sj04.glb` | 1,309,852 bytes | `b4af4610a4cbb0bcff6d2e58e9d45efb2e6d30afeb30b3ee64a1603666b3dc8a` |
+| `environment:desert-cemetery` | Desert, cemetery of spaceships | krivolap.denis | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-cemetery-of-spaceships-a1f9720658734589b3bb7369fe7c92a7 | `models/sketchfab/environments/desert-cemetery.glb` | 13,037,832 bytes | `0e38c7e3fcc7082bfd418260b1b7e9f47211e475f3b0cbebb85f9f40c4b355cf` |
+| `environment:desert-fort` | Mudbrick Fort (Arabian) — substitute for blocked Ancient Desert Fort (see rejected list) | IdkCallMeJunia | CC Attribution 4.0 | https://sketchfab.com/3d-models/mudbrick-fort-arabian-9f11f998dd9844cbba4d9f6176ba286c | `models/sketchfab/environments/desert-fort.glb` | 15,617,496 bytes | `284d24e1079d0724cfcd631d69c4717df4397c5ecc21b18aff3de83bcf6f735e` |
+| `environment:cactus-prickly-pear` | Cactus 2 (Downloadable) | rhcreations | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-2-downloadable-290ead6382604fb6b623dd0dc3deb07c | `models/sketchfab/environments/cactus-prickly-pear.glb` | 4,311,308 bytes | `b1037109945999c7f8157e0956bf4642da1e9c2684449514b5325cd18dd92654` |
+| `environment:cactus-barrel-senyul` | Cactus | senyul | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-5075567f087041dd8bd2a0131ccf7ec0 | `models/sketchfab/environments/cactus-barrel-senyul.glb` | 2,439,024 bytes | `0c9afb052fad15552d4504c0b747c86ae1858826ce493e4b64ba2340b19190fb` |
+| `environment:cactus-columnar-megalith` | Cactus | megalitharchive | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-1956c567a5d645a2b6ad752cd3418e37 | `models/sketchfab/environments/cactus-columnar-megalith.glb` | 2,079,800 bytes | `841a486f74fcfb0de0bdd4d04ab74cb06ad6fe969315fea4de81ff7fe190bf7a` |
+| `environment:desert-landscape` | Desert Landscape | simonustal | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-landscape-220c14d161e44e83be64f30f2034cf4b | `models/sketchfab/environments/desert-landscape.glb` | 2,031,072 bytes | `2d7b56d217f1e86fe773e4a3a820d16043df5678f22de5808487858514960276` |
+| `environment:desert-mountainous` | Mountainous Desert | simonustal | CC Attribution 4.0 | https://sketchfab.com/3d-models/mountainous-desert-e52a730cae444a80b85ff1ee5bd20879 | `models/sketchfab/environments/desert-mountainous.glb` | 2,511,076 bytes | `cba81563003a31d01295db0d7c526d386cfb9fed3963e55dc345ea338a6dbbc2` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -77,7 +84,7 @@ deck corridor crops (two attempts) still contain scan foliage masses, so the
 GLB was **not** integrated; the in-scene stone bridge is assembled from
 `plant:forest-rock-a/b` abutments + displaced-rock slabs. The two `.arthur`
 PBR texture models (31.7/31.6 MB) contributed only their texture sets to the
-derived puddle/wet-ground discs above (preview-plane geometry discarded). Pink river dolphin (`animal:dolphin`, ShinGoji729) was **withdrawn** from the Amazon scene/catalogue per user direction (2026-12-15 consolidated task); GLB removed from `public/` (preserved in git history). Aerial_Grass mesh removed from `plant:forest-model` (flat green sheet over terrain). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
+derived puddle/wet-ground discs above (preview-plane geometry discarded). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf sheet meshes (Puddle_Streaks, Dirt_Road overlay, Rock_Decal, Dirt_Road_Trails, Road_Edge_Gravel_Dusty) were removed from the integrated GLB (298,417 tris, 18,445,660 bytes; opaque Dirt_Road_Bare road bed retained). **Fallen_Generic_Leaves + Fallen_Maple_Leaves meshes RETAINED per user direction (leaves stay); remaining BLEND vegetation uses soft alpha with a low 0.08 alphaTest floor (no hard cutout stripping canopy). App-side LightShafts planes and drifting Mist points were also removed; waterfall spray given a soft sprite map (no square points). Amazon scene fog removed per user direction (Sahara fog untouched). The `.arthur` PBR texture models (31.7/31.6 MB) contributed only their texture sets to the derived puddle/wet-ground discs above (preview-plane geometry discarded). Pink river dolphin (`animal:dolphin`, ShinGoji729) was **withdrawn** from the Amazon scene/catalogue per user direction (2026-12-15 consolidated task); GLB removed from `public/` (preserved in git history). Aerial_Grass mesh removed from `plant:forest-model` (flat green sheet over terrain). **Transparent-sheet removal (2026-12-15):** BLEND decal/leaf meshes
 (Puddle_Streaks, Dirt_Road overlay, Rock_Decal, Dirt_Road_Trails,
 Road_Edge_Gravel_Dusty) were removed from the integrated GLB (298,417 tris,
 18,445,660 bytes, fallen-leaf meshes retained per user direction); remaining
@@ -302,3 +309,29 @@ measurement + in-browser screenshots). Supersedes earlier rows where they confli
   `execute_code`); this add-on build does **not** expose a `get_addon_status`
   command. All inspections ran on copies; the live Blender scene was restored
   after each probe.
+
+## Sahara environment replacement (2026-12-16) — requested assets not integrated
+
+Three of the ten requested Sketchfab UIDs fail the licence/download gate
+(verified via the sketchfab-ops service `/model` + `/download`, download
+descriptor 403) and one is not usable geometry. None may be shipped:
+
+- **Ancient Desert Fort** (`f95e6a6e748b4975bc5a9f435ac41333`, omarme37):
+  licence **Editorial**, `isDownloadable: false`, download 403. Slot filled by
+  the CC BY Mudbrick Fort (Arabian) substitute row above.
+- **Desert Land** (`608c6ca397eb4fbf91404dc98988f4de`, rispatmomit):
+  licence **Standard**, `isDownloadable: false`, download 403. Foundation slot
+  filled by Rocky Desert Terrain + Desert SJ 04 rows above.
+- **Valley Pond** (`d7bf45d6e5ad422b949d58140fae13f7`, MaconPonds):
+  licence **null**, `isDownloadable: false`, download 403. The existing oasis
+  pool dressing at (10,6) is retained as the scene's pond feature (its pad is
+  levelled to h=0 in the baked foundation).
+- **Fishhook barrel cactus** (`1f088de099d24cea9d8bba2a3d067403`, hermes3):
+  CC BY and downloadable, but the GLB is a **point cloud** (all primitives
+  mode 0 POINTS, 645k vertex-coloured points, 0 faces in Blender) — no mesh
+  surface exists to integrate as a realistic solid cactus. Rejected after
+  Blender + GLB-JSON inspection; the other three cactus assets cover the slot.
+
+Raw downloads for these UIDs were never staged (fetch refuses blocked
+licences; the fishhook staged GLB remains in git-ignored
+`.sketchfab-staging/` as rejection evidence). No staging assets were deleted.

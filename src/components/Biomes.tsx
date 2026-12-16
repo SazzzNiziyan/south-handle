@@ -1,18 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, Html, Environment, useGLTF } from '@react-three/drei'
+import { OrbitControls, Html, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
 import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
-import { sketchfabAssetForPlant } from '../data/sketchfabAssets'
+import { sketchfabAsset, sketchfabAssetForPlant, sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff } from 'lucide-react'
-import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { FOREST_HEIGHTS, FOREST_GRID_MIN, FOREST_GRID_STEP, FOREST_GRID_SIZE } from '../data/forestHeight'
+import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } from '../data/desertHeight'
 import { AnimatePresence } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
+import { useGLTF } from '@react-three/drei'
 
 /* ---------------- shared chrome ---------------- */
 function Panel({ children }: { children: React.ReactNode }) {
@@ -217,49 +218,9 @@ function fbm(x: number, y: number, oct = 4) {
   for (let i = 0; i < oct; i++) { sum += amp * vnoise(x * f, y * f); norm += amp; amp *= 0.5; f *= 2.03; }
   return sum / norm;
 }
-/* Asymmetric barchan ridges: gentle windward (x−) rise, steep lee slip face.
-   A sawtooth phase along wind direction gives the classic crescent profile,
-   warped by fBm so crests wander naturally. A dry wadi channel is carved
-   along a meandering line for drainage-pattern realism. */
-function duneHeight(x: number, z: number) {
-  const warp = fbm(x * 0.05, z * 0.05, 3) * 3.2;
-  const phase = (z * 0.055 + warp * 0.055 + x * 0.004) % 1;
-  const p = phase < 0 ? phase + 1 : phase;
-  const crest = p < 0.72
-    ? Math.sin((p / 0.72) * Math.PI * 0.5)          // long gentle stoss slope
-    : 1 - (p - 0.72) / 0.28;                        // steep slip face
-  const ridge = Math.pow(Math.max(0, crest), 1.6);
-  const swell = fbm(x * 0.055, z * 0.055, 4) - 0.5;
-  const detail = fbm(x * 0.35, z * 0.35, 3) - 0.5;
-  const wadiX = Math.sin(z * 0.11) * 9 + 4;
-  const wadi = Math.exp(-Math.pow((x - wadiX) / 2.4, 2)) * -1.15; // carved dry channel
-  return (ridge * 1.9 + swell * 3.2 + detail * 0.5 + wadi);
-}
-function sandTextures() {
-  const dots = (base: string, speck: string[]) => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const c = cv.getContext('2d')!;
-    c.fillStyle = base; c.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 9000; i++) {
-      c.fillStyle = speck[Math.random() * speck.length | 0];
-      c.globalAlpha = 0.12 + Math.random() * 0.3;
-      c.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 2);
-    }
-    c.globalAlpha = 1;
-    for (let y = 6; y < 256; y += 9) {
-      c.strokeStyle = 'rgba(120,84,40,0.13)'; c.lineWidth = 1;
-      c.beginPath();
-      for (let x = 0; x <= 256; x += 16) c.lineTo(x, y + Math.sin(x * 0.05 + y) * 2.2);
-      c.stroke();
-    }
-    const t = new THREE.CanvasTexture(cv);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16);
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return t;
-  };
-  return { map: dots('#e0aa62', ['#c98f4a', '#f2cd8a', '#a87c38', '#8a6a44']), bump: dots('#8a8a8a', ['#b8b8b8', '#5f5f5f', '#d8d8d8']) };
-}
-let sandTexCache: ReturnType<typeof sandTextures> | null = null;
+/* Procedural duneHeight/sandTextures removed 2026-12-16: the Sahara land
+   foundation is now the baked Rocky Desert Terrain GLB (desertGroundAt
+   above / DesertFoundation). fbm remains for rock/canopy displacement. */
 /* Irregular rock: high-segment sphere displaced by multi-octave fBm along its
    normals, flattened at the base so instances sit into the ground. Replaces
    perfect dodecahedrons (uniform 12-face solids that read as primitives). */
@@ -340,45 +301,97 @@ function grassBladeGeo() {
   return g;
 }
 
-function SaharaTerrain() {
-  const tex = useMemo(() => { if (!sandTexCache) sandTexCache = sandTextures(); return sandTexCache; }, []);
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(90, 90, 160, 160);
-    g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const cSand = new THREE.Color('#e8b96c'), cShadowSand = new THREE.Color('#b87c3e');
-    const cRock = new THREE.Color('#7d6a58'), cSoil = new THREE.Color('#6d5b3a');
-    const cOasisGrass = new THREE.Color('#6d7a3d');
-    const tmp = new THREE.Color();
-    const hAt = (x: number, z: number) => {
-      const dOasis = Math.hypot(x - 10, z - 6);
-      const damp = THREE.MathUtils.clamp((dOasis - 3) / 9, 0, 1);
-      return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
-    };
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const h = hAt(x, z);
-      pos.setY(i, h);
-      const slope = Math.abs(hAt(x + 0.8, z) - h) + Math.abs(hAt(x, z + 0.8) - h);
-      const n = fbm(x * 0.12, z * 0.12, 3);
-      tmp.copy(cSand).lerp(cShadowSand, THREE.MathUtils.clamp(0.35 + (h + 2) * 0.08 + n * 0.35, 0, 1));
-      if (slope > 1.15) tmp.lerp(cRock, THREE.MathUtils.clamp((slope - 1.15) * 0.9, 0, 0.85));
-      const dOasis = Math.hypot(x - 10, z - 6);
-      if (dOasis < 5.4) tmp.lerp(cSoil, 0.55);
-      if (dOasis < 3.6) tmp.lerp(cOasisGrass, 0.45);
-      colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    return g;
-  }, []);
+/* Desert foundation (2026-12-16): the procedural dune plane is replaced by
+   the Rocky Desert Terrain GLB (Blender Z-flattened, pad-levelled, baked to
+   src/data/desertHeight.ts). LODModel grounds the GLB at its bbox minimum,
+   so the group is lowered by the baked minimum height to restore the
+   authored surface: visible surface = desertGroundAt(x, z) exactly.
+   Existing animals/trees keep their XZ placements; only groundY's source
+   changed (see SaharaExplorer). */
+function desertGroundAt(x: number, z: number) {
+  const fx = THREE.MathUtils.clamp((x - DESERT_GRID_MIN) / DESERT_GRID_STEP, 0, DESERT_GRID_SIZE - 1.001);
+  const fz = THREE.MathUtils.clamp((z - DESERT_GRID_MIN) / DESERT_GRID_STEP, 0, DESERT_GRID_SIZE - 1.001);
+  const x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+  const i = (xx: number, zz: number) => DESERT_HEIGHTS[zz * DESERT_GRID_SIZE + xx];
+  const a = i(x0, z0), b = i(x0 + 1, z0), c = i(x0, z0 + 1), d = i(x0 + 1, z0 + 1);
+  return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+}
+const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
+function DesertFoundation() {
   return (
-    <mesh geometry={geo} castShadow receiveShadow>
-      {/* sand PBR: colour + grain bump + roughness variation from the same field */}
-      <meshStandardMaterial map={tex.map} bumpMap={tex.bump} bumpScale={0.6} roughnessMap={tex.bump} roughness={1} metalness={0} vertexColors envMapIntensity={0.25} />
-    </mesh>
-  )
+    <group position={[0, DESERT_MIN_H, 0]}>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')}>{null}</LODModel>
+    </group>
+  );
+}
+/* Three-terrain desert bed (2026-12-16 user direction): Rocky (baked,
+   above) is the central playfield the preserved wildlife/trees stand on;
+   Desert Landscape is sunk beneath it as the wide red-sand mid-layer
+   reaching the horizon; Mountainous Desert forms the northern backdrop
+   range behind the hamada ring. Heights are absolute group offsets tuned
+   so each layer tucks under the next without visible seams at playfield
+   distances (fog 45-130 softens the far joins). */
+function DesertLayers() {
+  return (
+    <>
+      <group position={[0, -11.6, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-landscape')}>{null}</LODModel>
+      </group>
+      <group position={[0, -6.2, -85]}>
+        <LODModel asset={sketchfabAsset('environment:desert-mountainous')}>{null}</LODModel>
+      </group>
+    </>
+  );
+}
+/* Landmark chunks sunk into the foundation pads: mudbrick fort (NW),
+   spaceship-cemetery wreck patch (E; its internal sand plane sits
+   1.465 authored units above its bbox bottom, i.e. ~6.7 scene units at
+   width-fit 17 — lowered so that plane meets the pad), and the Desert
+   SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
+function DesertLandmarks({ groundY }: { groundY: (x: number, z: number) => number }) {
+  return (
+    <>
+      <group position={[-19, groundY(-19, -13) - 0.3, -13]} rotation={[0, 0.5, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-fort')}>{null}</LODModel>
+      </group>
+      <group position={[20, groundY(20, -4) - 6.45, -4]} rotation={[0, -0.4, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-cemetery')}>{null}</LODModel>
+      </group>
+      <group position={[-52, groundY(-52, -34) - 7.5, -34]} rotation={[0, 0.8, 0]}>
+        <LODModel asset={sketchfabAsset('environment:desert-sj04')}>{null}</LODModel>
+      </group>
+    </>
+  );
+}
+/* Cactus dressing (new vegetation; existing trees untouched): columnar
+   cluster, prickly pear and barrel cactus scattered clear of wildlife
+   spots, tree canopies, the oasis and the settlement. The barrel cactus
+   scan includes its specimen sand patch + label textured into the chunks;
+   it is sunk 0.18 so patch/label bury into the sand (documented). */
+const CACTUS_SPOTS: { key: string; x: number; z: number; ry: number; sink: number }[] = [
+  { key: 'environment:cactus-columnar-megalith', x: -24, z: 6, ry: 0.7, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: 26, z: 12, ry: 2.1, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: -4, z: -22, ry: 4.0, sink: 0.15 },
+  { key: 'environment:cactus-columnar-megalith', x: 30, z: -18, ry: 5.3, sink: 0.15 },
+  { key: 'environment:cactus-prickly-pear', x: 5, z: -11, ry: 1.2, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: -10, z: 14, ry: 3.4, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: 15, z: -15, ry: 5.8, sink: 0.04 },
+  { key: 'environment:cactus-prickly-pear', x: -28, z: -4, ry: 0.3, sink: 0.04 },
+  { key: 'environment:cactus-barrel-senyul', x: 3, z: 15, ry: 2.6, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: -17, z: 10, ry: 4.4, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: 12, z: -9, ry: 1.9, sink: 0.18 },
+  { key: 'environment:cactus-barrel-senyul', x: -9, z: -18, ry: 5.9, sink: 0.18 },
+];
+function CactusScatter({ groundY }: { groundY: (x: number, z: number) => number }) {
+  return (
+    <>
+      {CACTUS_SPOTS.map((c, i) => (
+        <group key={i} position={[c.x, groundY(c.x, c.z) - c.sink, c.z]} rotation={[0, c.ry, 0]}>
+          <LODModel asset={sketchfabAsset(c.key)}>{null}</LODModel>
+        </group>
+      ))}
+    </>
+  );
 }
 
 /* Distant hamada plateau ridge ringing the horizon — layered silhouettes
@@ -397,7 +410,7 @@ function HamadaBackdrop() {
       const crest = 5 + fbm(ca * 3 + 9, sa * 3, 3) * 11;
       const shoulder = crest * (0.45 + fbm(ca * 5 + 3, sa * 5, 3) * 0.3);
       const jag = (fbm(ca * 14, sa * 14, 3) - 0.5) * 2.4;
-      pts.push(ca * R0, -2.5, sa * R0, ca * R1, shoulder + jag * 0.4, sa * R1, ca * R2, crest + jag, sa * R2);
+      pts.push(ca * R0, -9, sa * R0, ca * R1, shoulder + jag * 0.4, sa * R1, ca * R2, crest + jag, sa * R2);
       if (i < SEG) { const k = i * 3; idx.push(k, k + 3, k + 1, k + 3, k + 4, k + 1, k + 1, k + 4, k + 2, k + 4, k + 5, k + 2); }
     }
     const g = new THREE.BufferGeometry();
@@ -665,7 +678,7 @@ function GrassMarker() {
 const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   // monitor moved (2026-12-15): was [12,8], inside the tamarisk at
   // [12.8,8.6] — focus views landed inside its foliage. Now on open sand.
-  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6],
+  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6], wolf: [8, 1.2, -10],
 };
 export function SaharaExplorer() {
   const [night, setNight] = useState(false);
@@ -710,10 +723,7 @@ export function SaharaExplorer() {
     focusEpoch.current++;
     setFocus({ pos, dist, epoch: focusEpoch.current, cam });
   };
-  const groundY = useCallback((x: number, z: number) => {
-    const damp = THREE.MathUtils.clamp((Math.hypot(x - 10, z - 6) - 3) / 9, 0, 1);
-    return duneHeight(x, z) * damp + (fbm(x * 0.5, z * 0.5, 2) - 0.5) * 0.35 * damp;
-  }, []);
+  const groundY = useCallback((x: number, z: number) => desertGroundAt(x, z), []);
   const pickAnimal = (s: Species) => {
     setAnimal(s); setPlant(null);
     const p = SAHARA_SPOTS[s.id] ?? [0, 1, 0];
@@ -724,13 +734,13 @@ export function SaharaExplorer() {
     // animal was a speck at the frame edge. Per-species distances/targets
     // below; monitor gets an explicit cam from open sand (its old spot
     // sat inside the tamarisk, so focus shots showed only foliage).
-    const lift = s.kind === 'camel' ? 1.15 : s.kind === 'antelope' || s.kind === 'gazelle' ? 0.85 : 0.55;
-    const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4 };
+    const lift = s.kind === 'camel' ? 1.15 : s.kind === 'antelope' || s.kind === 'gazelle' ? 0.85 : s.kind === 'wolf' ? 0.85 : 0.55;
+    const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4, wolf: 3 };
     // Target lifts = placement offset (0.55 for these kinds, see the
     // SAHARA_ANIMALS loop) + half the GLB's fitted height, i.e. the actual
     // model-centre height. (First cut used 0.18/0.10/0.45 — below the
     // models; corrected in the #9/#10 conflict resolution.)
-    const liftById: Record<string, number> = { fennec: 0.63, scorpion: 0.57, monitor: 0.65 };
+    const liftById: Record<string, number> = { fennec: 0.63, scorpion: 0.57, monitor: 0.65, wolf: 0.85 };
     const dist = distById[s.id] ?? (s.kind === 'camel' ? 7 : 5);
     const ty = liftById[s.id] ?? lift + 0.6;
     const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
@@ -746,7 +756,7 @@ export function SaharaExplorer() {
   };
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
-      <Canvas camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
+      <Canvas frameloop={explore ? 'never' : 'always'} camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
         <color attach="background" args={[night ? '#0a1226' : '#e8b06a']} />
         <fog attach="fog" args={[night ? '#0a1226' : '#e8b06a', night ? 38 : 45, 130]} />
         <ambientLight intensity={night ? 0.18 : 0.4} color={night ? '#8fb4ff' : '#ffe8c0'} />
@@ -755,8 +765,20 @@ export function SaharaExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-34} shadow-camera-right={34}
           shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-near={1} shadow-camera-far={90}
           shadow-bias={-0.0004} shadow-normalBias={0.06} />
-        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.5} />
-        <SaharaTerrain />
+        {/* No drei <Environment> HDRI in the Sahara scene (lighting-consistency
+            fix): the previous files="/hdri/daytime.hdr" IBL applied
+            asynchronously, so the desert rendered in two different lighting
+            states depending on load timing/cache — the darker lights-only
+            look on first load vs the washed-out IBL look once the HDR was
+            cached (e.g. after returning from immersive exploration, whose
+            own preset environment uses the same drei loader cache). Sahara
+            lighting is now fixed lights + film pass only: identical on first
+            load, after immersive cycles, and after view-switch remounts, and
+            immersive mode cannot modify it. Amazon keeps its Environment. */}
+        <DesertLayers />
+        <DesertFoundation />
+        <DesertLandmarks groundY={groundY} />
+        <CactusScatter groundY={groundY} />
         <HamadaBackdrop />
         <RockScatter groundY={groundY} />
         <GrassTufts groundY={groundY} />
@@ -854,29 +876,20 @@ function amazonGroundH(x: number, z: number) {
   // without the lift).
   return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz + 0.22;
 }
-/* Integrated forest-model foundation (99.Miles Dirt Road model, scaled and
-   river-carved in Blender; see plant:forest-model registry entry). The model
-   terrain/vegetation/roads are the environment ground — the previous
-   procedural AmazonTerrain plane is no longer used (kept below for reference
-   but unmounted). A dark underlay disc prevents see-through gaps beyond the
-   model edge while/where the model is absent. */
-function ModelForest() {
+/* ---------------- AMAZON REBUILD (2026-12-16) ---------------- */
+/* New Pine Forest foundation — single GLB from Blender assembly.
+   Loads amazon-rebuild.glb (Pine Forest at Sunset + 11 animals + Kapok/Mahogany + new models).
+   Heightfield from forestHeight.ts provides ground elevation.
+   All animals positioned per Blender assembly. */
+function AmazonRebuild() {
   const asset = sketchfabAssetForPlant('forest-model');
-  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/plants/forest-model.glb');
+  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/amazon-rebuild.glb');
   const scene = useMemo(() => {
     const s = gltf.scene.clone(true);
     s.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true; mesh.receiveShadow = true;
-        // Billboard/decal materials export as BLEND (their alpha MATH node is
-        // dropped by the glTF exporter), rendering as translucent squares in
-        // three.js. AlphaTest cutout restores the intended foliage shapes.
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        mats.forEach((m) => {
-          const std = m as THREE.MeshStandardMaterial;
-          if (std && std.transparent) { std.alphaTest = 0.08; }
-        });
       }
     });
     return s;
@@ -1446,8 +1459,8 @@ function OrchidMarker({ pos, onClick }: { pos: [number, number, number]; onClick
   );
 }
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  jaguar: [10.1, 8.02, 19, 0.7], sloth: [-18.0, -0.92, -14.0, 0.4], capybara: [5.0, 8.09, 24.0, 1.2],
-  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4], howler: [10, 2.87, -10.0, 1.8],
+  jaguar: [10.1, 8.02, 19, 0.7], capybara: [5.0, 8.09, 24.0, 1.2],
+  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4],
   toucan: [-20, -0.98, -8.0, 2.8], macaw: [24.0, 11.29, -1.0, 1.1], anaconda: [-6.5, -2.66, -3.2, 2.9],
   frog: [-16, -9.9, 23.0, 0.9], caiman: [-7.0, -3.55, -14, 2.2],
 };
@@ -1545,18 +1558,12 @@ export function AmazonExplorer() {
       focusOn([spot[0], gy + cy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
-    const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw';
+    const canopyFocus = s.kind === 'toucan' || s.kind === 'macaw';
     const baseY = canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2]);
     focusOn([spot[0], baseY + cy, spot[2]], dist);
   };
   const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number; cam?: [number, number, number] }> = {
     kapok: { x: -14, z: -10, yOff: 5, dist: 14, cam: [-4.5, 4.2, 1.5] },
-    brazilnut: { x: -19, z: 3, yOff: 3, dist: 10.5 },
-    rubber: { x: 9, z: -14, yOff: 3, dist: 10.5, cam: [16.5, 3.6, -5.5] },
-    acai: { x: -10, z: 9, yOff: 3, dist: 10 },
-    heliconia: { x: -7, z: -3, yOff: 0.9, dist: 6 },
-    lily: { x: 7.7, z: 10, yOff: 0.3, dist: 7 },
-    orchid: { x: 5, z: -8, yOff: 4.5, dist: 6 },
     mahogany: { x: 17, z: 2, yOff: 3.5, dist: 12 },
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
@@ -1614,28 +1621,11 @@ export function AmazonExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.55} />
+        <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
         <React.Suspense fallback={null}>
-          <ModelForest />
-        </React.Suspense>
-        <React.Suspense fallback={null}>
-          <StoneBridge />
-          <RiverPuddles />
+          <AmazonRebuild />
         </React.Suspense>
         <FallenLogs />
-        {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
-            the inherited camera direction put these shots inside the trunk
-            crown / a black canopy interior. */}
-        <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [-14, groundAt(-14, -10) + 5, -10], 14, [-4.5, groundAt(-14, -10) + 4.2, 1.5])} />
-        <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 14, [22.5, groundAt(13, 12) + 4.2, 23])} />
-        <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
-        <CanopyTree pos={[-19, groundAt(-19, 3), 3]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[1], [-19, groundAt(-19, 3) + 3, 3], 10.5)} />
-        <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
-        <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
-        <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
-        <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
-        <HeliconiaMarker pos={[-7, groundAt(-7, -3), -3]} onClick={() => pickPlant(AMAZON_PLANTS[4], [-7, groundAt(-7, -3) + 0.9, -3], 6)} />
-        <OrchidMarker pos={[5, 5.6, -8]} onClick={() => pickPlant(AMAZON_PLANTS[6], [5, 5.9, -8], 6)} />
         {ALL_AMAZON_ANIMALS.map(sp => {
           const s = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
           const isDolphin = sp.id === 'dolphin';
@@ -1671,10 +1661,8 @@ export function AmazonExplorer() {
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p,
         p.id === 'kapok' ? <Emergent pos={[0, 0, 0]} />
-        : p.id === 'lily' ? <WaterLily pos={[0, 0, 0]} />
-        : p.id === 'heliconia' ? <HeliconiaMarker pos={[0, 0, 0]} />
-        : p.id === 'orchid' ? <OrchidMarker pos={[0, 0, 0]} />
-        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'brazilnut' ? 'brazilnut' : p.id === 'rubber' ? 'rubber' : p.id === 'acai' ? 'acai' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
+        : p.id === 'mahogany' ? <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey='mahogany' />
+        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'kapok' ? 'kapok' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
         'amazon'))} />}
       <AnimatePresence>
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}

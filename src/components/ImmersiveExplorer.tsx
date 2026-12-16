@@ -33,9 +33,10 @@ function relightUnlit(scene: THREE.Object3D) {
     const convert = (m: THREE.Material) => {
       const mat = m as THREE.MeshBasicMaterial & { map?: THREE.Texture | null };
       if (!('isMeshBasicMaterial' in mat) || !mat.isMeshBasicMaterial) return m;
-      return new THREE.MeshStandardMaterial({
+      const std = new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
+        vertexColors: mat.vertexColors,
         roughness: 0.85,
         metalness: 0,
         envMapIntensity: 0.8,
@@ -43,6 +44,8 @@ function relightUnlit(scene: THREE.Object3D) {
         transparent: mat.transparent,
         opacity: mat.opacity,
       });
+      std.userData.__cloneOwned = true;
+      return std;
     };
     if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(convert);
     else if (mesh.material) mesh.material = convert(mesh.material);
@@ -68,24 +71,22 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
     relightUnlit(clone);
-    return normalizeForStage(clone, asset);
+    normalizeForStage(clone, asset);
+    return clone;
   }, [scene, asset]);
   useEffect(() => () => {
+    /* Ownership contract (see LODModel): the clone shares geometry/materials/
+       textures with the useGLTF cache — dispose ONLY the PBR materials this
+       clone created in relightUnlit, never cache geometries or texture maps. */
+    const owned = new Set<THREE.Material>();
     prepared.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      mats.forEach(m => {
-        const std = m as THREE.MeshStandardMaterial;
-        std.map?.dispose();
-        std.bumpMap?.dispose();
-        std.normalMap?.dispose();
-        std.roughnessMap?.dispose();
-        std.metalnessMap?.dispose();
-        m.dispose();
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
+        if (m && m.userData.__cloneOwned) owned.add(m);
       });
     });
+    owned.forEach(m => m.dispose());
   }, [prepared]);
   return <primitive object={prepared} />;
 }
