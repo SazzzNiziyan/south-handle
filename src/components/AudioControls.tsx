@@ -25,7 +25,7 @@ function Artwork({ track, size }: { track: MusicTrack; size: number }) {
   );
 }
 
-export default function AudioControls({ view }: { view?: string } = {}) {
+export default function AudioControls({ view }: { view?: Soundscape } = {}) {
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => audio.subscribeMusic(force), []);
   const [started, setStarted] = useState(audio.isStarted);
