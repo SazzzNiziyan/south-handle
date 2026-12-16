@@ -678,7 +678,7 @@ function GrassMarker() {
 const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   // monitor moved (2026-12-15): was [12,8], inside the tamarisk at
   // [12.8,8.6] — focus views landed inside its foliage. Now on open sand.
-  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6],
+  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6], wolf: [8, 1.2, -10],
 };
 export function SaharaExplorer() {
   const [night, setNight] = useState(false);
@@ -734,13 +734,13 @@ export function SaharaExplorer() {
     // animal was a speck at the frame edge. Per-species distances/targets
     // below; monitor gets an explicit cam from open sand (its old spot
     // sat inside the tamarisk, so focus shots showed only foliage).
-    const lift = s.kind === 'camel' ? 1.15 : s.kind === 'antelope' || s.kind === 'gazelle' ? 0.85 : 0.55;
-    const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4 };
+    const lift = s.kind === 'camel' ? 1.15 : s.kind === 'antelope' || s.kind === 'gazelle' ? 0.85 : s.kind === 'wolf' ? 0.85 : 0.55;
+    const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4, wolf: 3 };
     // Target lifts = placement offset (0.55 for these kinds, see the
     // SAHARA_ANIMALS loop) + half the GLB's fitted height, i.e. the actual
     // model-centre height. (First cut used 0.18/0.10/0.45 — below the
     // models; corrected in the #9/#10 conflict resolution.)
-    const liftById: Record<string, number> = { fennec: 0.63, scorpion: 0.57, monitor: 0.65 };
+    const liftById: Record<string, number> = { fennec: 0.63, scorpion: 0.57, monitor: 0.65, wolf: 0.85 };
     const dist = distById[s.id] ?? (s.kind === 'camel' ? 7 : 5);
     const ty = liftById[s.id] ?? lift + 0.6;
     const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
