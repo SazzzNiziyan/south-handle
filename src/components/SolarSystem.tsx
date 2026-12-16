@@ -214,11 +214,13 @@ function SaturnRings({ radius }: { radius: number }) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return g;
   }, [radius]);
+  const tmpWorld=useRef(new THREE.Vector3()); const tmpDir=useRef(new THREE.Vector3());
+  useEffect(()=>()=>{ mat.dispose(); particles.dispose(); },[mat,particles]);
   useFrame(({ camera }) => {
     if (grp.current) {
-      const world = new THREE.Vector3(); grp.current.getWorldPosition(world);
-      const sunDir = world.clone().multiplyScalar(-1).normalize(); // pointing from planet toward Sun (Sun at origin)
-      (mat.uniforms.uSunDir.value as THREE.Vector3).copy(sunDir);
+      grp.current.getWorldPosition(tmpWorld.current);
+      tmpDir.current.copy(tmpWorld.current).multiplyScalar(-1).normalize(); // pointing from planet toward Sun (Sun at origin)
+      (mat.uniforms.uSunDir.value as THREE.Vector3).copy(tmpDir.current);
       void camera;
     }
   });
@@ -242,12 +244,15 @@ function PlanetFallback({planet}:{planet:Planet}){
 }
 
 function OrbitPath({radius,selected,dwarf}:{radius:number;selected:boolean;dwarf?:boolean}){
-  const line=useMemo(()=>{
+  const geo=useMemo(()=>{
     const pts:number[]=[]; for(let i=0;i<=180;i++){ const a=i/180*Math.PI*2; pts.push(Math.cos(a)*radius,0,Math.sin(a)*radius); }
-    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
-    const mat=new THREE.LineBasicMaterial({ color: selected?0xe8c87a: dwarf?0x6a5a44:0x3d5578, transparent:true, opacity:selected?0.85:dwarf?0.4:0.55 });
-    return new THREE.LineLoop(geo,mat);
-  },[radius,selected,dwarf]);
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); return g;
+  },[radius]);
+  const mat=useMemo(()=>new THREE.LineBasicMaterial({ color: 0x3d5578, transparent:true, opacity:0.55 }),[]);
+  useEffect(()=>{ mat.color.set(selected?0xe8c87a: dwarf?0x6a5a44:0x3d5578); mat.opacity=selected?0.85:dwarf?0.4:0.55; },[mat,selected,dwarf]);
+  const line=useMemo(()=>new THREE.LineLoop(geo,mat),[geo,mat]);
+  useEffect(()=>()=>{ geo.dispose(); },[geo]);
+  useEffect(()=>()=>{ mat.dispose(); },[mat]);
   return <primitive object={line}/>;
 }
 
@@ -264,6 +269,7 @@ function AsteroidBelt(){
       const s=0.3+Math.random()*0.9; d.scale.set(s,s*(0.6+Math.random()),s); d.updateMatrix(); inst.setMatrixAt(i,d.matrix); }
     inst.instanceMatrix.needsUpdate=true; return inst;
   },[]);
+  useEffect(()=>()=>{ mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); mesh.dispose(); },[mesh]);
   useFrame((_,dt)=>{ if(ref.current) ref.current.rotation.y+=dt*0.02; });
   return <group ref={ref}><primitive object={mesh}/></group>;
 }
@@ -271,6 +277,7 @@ function AsteroidBelt(){
 /* ---------- sun ---------- */
 function Sun(){
   const tex=useMemo(sunTexture,[]); const glow=useMemo(()=>glowTexture(),[]);
+  useEffect(()=>()=>{ tex.dispose(); glow.dispose(); },[tex,glow]);
   const m=useRef<THREE.Mesh>(null!); const s=useRef<THREE.Sprite>(null!);
   useFrame(({clock})=>{ const t=clock.elapsedTime; if(m.current) m.current.rotation.y=t*0.02;
     if(s.current){ const sc=15+Math.sin(t*0.8)*0.7; s.current.scale.set(sc,sc,1);} });
@@ -289,6 +296,7 @@ function Sun(){
 /* ---------- exploration spaceship ---------- */
 const SHIP_ROUTE = ['mars', 'jupiter', 'saturn', 'venus', 'earth', 'neptune', 'mercury', 'uranus'];
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _bezA = new THREE.Vector3(), _bezB = new THREE.Vector3(), _approach = new THREE.Vector3();
 function quadBezier(out: THREE.Vector3, a: THREE.Vector3, c: THREE.Vector3, b: THREE.Vector3, t: number) {
   const u = 1 - t;
   out.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(c, 2 * u * t).addScaledVector(b, t * t);
@@ -311,6 +319,7 @@ function ExplorationShip({ bodies, paused, registerShip, onApproach }: {
     const mat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     return new THREE.Line(geo, mat);
   }, []);
+  useEffect(()=>()=>{ trail.geometry.dispose(); (trail.material as THREE.Material).dispose(); },[trail]);
   const newLeg = (cur: THREE.Vector3, approach: THREE.Vector3) => {
     const L = leg.current;
     L.from.copy(cur);
@@ -328,15 +337,15 @@ function ExplorationShip({ bodies, paused, registerShip, onApproach }: {
     const tobj = bodies.get(targetId);
     if (!tobj) return;
     tobj.getWorldPosition(_v1);
-    const outward = _v3.copy(_v1).setY(0).normalize().clone();
-    const approach = _v1.clone().addScaledVector(outward, planet.radius + 2.4); approach.y = _v1.y + planet.radius * 0.7;
+    const outward = _v3.copy(_v1).setY(0).normalize();
+    const approach = _approach.copy(_v1).addScaledVector(outward, planet.radius + 2.4); approach.y = _v1.y + planet.radius * 0.7;
     if (!L.started) newLeg(grp.position, approach);
     const speedScale = paused ? 0 : 1;
     if (L.t < 1) {
       L.t = Math.min(1, L.t + (dt * speedScale) / L.dur);
       const t = L.t * L.t * (3 - 2 * L.t);
-      const pos = quadBezier(new THREE.Vector3(), L.from, L.control, approach, t);
-      const ahead = quadBezier(new THREE.Vector3(), L.from, L.control, approach, Math.min(1, t + 0.02));
+      const pos = quadBezier(_bezA, L.from, L.control, approach, t);
+      const ahead = quadBezier(_bezB, L.from, L.control, approach, Math.min(1, t + 0.02));
       grp.position.copy(pos);
       if (ahead.distanceTo(pos) > 0.001) grp.lookAt(ahead);
       if (t > 0.8 && !L.notified) { L.notified = true; onApproach(planet.name); }
@@ -347,14 +356,14 @@ function ExplorationShip({ bodies, paused, registerShip, onApproach }: {
       const a = state.clock.elapsedTime * 0.45;
       const r = planet.radius + 2.4;
       _v2.set(_v1.x + Math.cos(a) * r, _v1.y + planet.radius * 0.7 + Math.sin(a * 2) * 0.3, _v1.z + Math.sin(a) * r);
-      const ahead = _v2.clone(); ahead.x = _v1.x + Math.cos(a + 0.05) * r; ahead.z = _v1.z + Math.sin(a + 0.05) * r;
+      const ahead = _bezB.copy(_v2); ahead.x = _v1.x + Math.cos(a + 0.05) * r; ahead.z = _v1.z + Math.sin(a + 0.05) * r;
       grp.position.copy(_v2); grp.lookAt(ahead);
       if (L.dwell > 3.2) { L.targetIdx++; newLeg(grp.position, approach); }
     }
-    // trail
+    // trail (reuse oldest point object instead of allocating a clone per frame)
     const pts = trailPts.current;
-    pts.push(grp.position.clone());
-    if (pts.length > 90) pts.shift();
+    const reused = pts.length >= 90 ? pts.shift()! : new THREE.Vector3();
+    reused.copy(grp.position); pts.push(reused);
     const attr = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
     pts.forEach((p, i) => attr.setXYZ(i, p.x, p.y, p.z));
     attr.needsUpdate = true;
@@ -415,6 +424,7 @@ function CameraRig({bodies,selectedId,satId,focusEpoch,resetEpoch,home}:RigProps
   const camera=useThree(s=>s.camera); const controls=useThree(s=>s.controls) as unknown as {target:THREE.Vector3;update:()=>void}|undefined;
   const stage=useRef<'free'|'toPlanet'|'follow'|'toHome'>('free');
   const prev=useRef(new THREE.Vector3()); const tmp=useRef(new THREE.Vector3()); const desired=useRef(new THREE.Vector3());
+  const radial=useRef(new THREE.Vector3()); const tangent=useRef(new THREE.Vector3()); const deltaV=useRef(new THREE.Vector3()); const homeV=useRef(new THREE.Vector3());
   const firstFocus=useRef(true);
   useEffect(()=>{ if(!effId) return; if(firstFocus.current){firstFocus.current=false;} stage.current='toPlanet'; prev.current.set(0,0,0); },[effId,focusEpoch,satId]);
   useEffect(()=>{ if(resetEpoch>0) stage.current='toHome'; },[resetEpoch]);
@@ -426,9 +436,9 @@ function CameraRig({bodies,selectedId,satId,focusEpoch,resetEpoch,home}:RigProps
       obj.getWorldPosition(tmp.current);
       const p=[...PLANETS,PLUTO].find(x=>x.id===effId); const rad=p?p.radius:0.55;
       // Approach from the sunlit side: blend toward the Sun direction + tangent + slight elevation
-      const radial=tmp.current.clone().setY(0).normalize();
-      const tangent=new THREE.Vector3(-radial.z,0,radial.x);
-      desired.current.copy(radial).multiplyScalar(-0.85).add(tangent.multiplyScalar(0.5));
+      const radV=radial.current.copy(tmp.current).setY(0).normalize();
+      const tanV=tangent.current.set(-radV.z,0,radV.x);
+      desired.current.copy(radV).multiplyScalar(-0.85).add(tanV.multiplyScalar(0.5));
       desired.current.y += 0.42;
       if(desired.current.lengthSq()<0.001) desired.current.set(1,0.4,1);
       desired.current.normalize().multiplyScalar(Math.max(rad*4.2, rad+2.2));
@@ -439,13 +449,14 @@ function CameraRig({bodies,selectedId,satId,focusEpoch,resetEpoch,home}:RigProps
       if(camera.position.distanceTo(desired.current) < Math.max(rad*0.35,0.35)){ stage.current='follow'; obj.getWorldPosition(prev.current); }
     } else if(stage.current==='follow' && effId){
       const obj=bodies.get(effId); if(obj){ obj.getWorldPosition(tmp.current);
-        const d=tmp.current.clone().sub(prev.current);
+        const d=deltaV.current.copy(tmp.current).sub(prev.current);
         camera.position.add(d); controls.target.copy(tmp.current); prev.current.copy(tmp.current); }
     } else if(stage.current==='toHome'){
       const k=1-Math.exp(-2.2*delta);
-      camera.position.lerp(new THREE.Vector3(...home),k);
-      controls.target.lerp(new THREE.Vector3(0,0,0),k);
-      if(camera.position.distanceTo(new THREE.Vector3(...home))<0.4) stage.current='free';
+      homeV.current.set(home[0],home[1],home[2]);
+      camera.position.lerp(homeV.current,k);
+      controls.target.lerp(deltaV.current.set(0,0,0),k);
+      if(camera.position.distanceTo(homeV.current)<0.4) stage.current='free';
     }
     controls.update();
   });

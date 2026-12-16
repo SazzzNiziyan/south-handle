@@ -48,7 +48,7 @@ function relightUnlit(scene: THREE.Object3D) {
       if (!('isMeshBasicMaterial' in mat) || !mat.isMeshBasicMaterial) return m;
       // NB: clone shares materials with the useGLTF cache — never dispose the
       // source material here; the new PBR material is owned by this clone.
-      return new THREE.MeshStandardMaterial({
+      const std = new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
         // Preserve authored vertex colours (2026-12-16): the columnar cactus
@@ -62,6 +62,8 @@ function relightUnlit(scene: THREE.Object3D) {
         transparent: mat.transparent,
         opacity: mat.opacity,
       });
+      std.userData.__cloneOwned = true;
+      return std;
     };
     if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(convert);
     else if (mesh.material) mesh.material = convert(mesh.material);
@@ -83,20 +85,23 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
     const box = new THREE.Box3().setFromObject(prepared);
     onSize(box.getSize(new THREE.Vector3()));
   }, [prepared, onSize]);
+  /* Ownership contract: scene.clone(true) SHARES geometry, materials and
+     textures with the useGLTF cache. Disposing them here (as this cleanup
+     previously did) destroys cache GPU buffers that sibling instances and
+     the next mount still use — forcing full re-uploads on every view
+     re-entry. Only materials created by relightUnlit for THIS clone are
+     owned; dispose those (never their shared texture maps). */
   useEffect(() => {
     return () => {
+      const owned = new Set<THREE.Material>();
       prepared.traverse(o => {
         const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) {
-          mesh.geometry.dispose();
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach(m => {
-            const std = m as THREE.MeshStandardMaterial;
-            std.map?.dispose(); std.bumpMap?.dispose(); std.roughnessMap?.dispose(); std.metalnessMap?.dispose();
-            m.dispose();
-          });
-        }
+        if (!mesh.isMesh) return;
+        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
+          if (m && m.userData.__cloneOwned) owned.add(m);
+        });
       });
+      owned.forEach(m => m.dispose());
     };
   }, [prepared]);
   return <primitive object={prepared} />;
