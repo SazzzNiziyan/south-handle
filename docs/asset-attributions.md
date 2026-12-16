@@ -36,6 +36,15 @@ the git-ignored `.sketchfab-staging/` directory.
 | `plant:puddle-b` | Puddled Ground - PBR Seamless (disc B, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/puddled-ground-pbr-seamless-1377e83822084479ac248dd887e43594 | `models/sketchfab/plants/puddle-b.glb` | 1,344,780 bytes | `0939658b8e31f70fa299e9229cf5dcd3b2908ec1f4052e1e76fa1f3f4f42a284` |
 | `plant:wet-ground` | Ground Liquid (Leaves & Twigs) - PBR Seamless (disc, derived) | .arthur | CC Attribution 4.0 | https://sketchfab.com/3d-models/ground-liquid-leaves-twigs-pbr-seamless-b17c3653480542a587121ebf04229697 | `models/sketchfab/plants/wet-ground.glb` | 1,408,976 bytes | `814b0246f57c434de1ce6ab71e050bd0b2cb4dd82a6a047c57ba05e0d064ee92` |
 | `plant:forest-model` | [UPDATE] Dirt Road Through Forest (integrated Amazon foundation) | 99.Miles | CC Attribution 4.0 | https://sketchfab.com/3d-models/update-dirt-road-through-forest-c4676cdf7715484382400ff63faffd45 | `models/sketchfab/plants/forest-model.glb` | 17,823,496 bytes | `c837177ed1430ed903b8d48d982d1f9547cd34ea3a84d42fa5d225ec450ae943` |
+| `environment:desert-rocky-terrain` | Rocky Desert - Terrain (integrated Sahara foundation) | artfromheath | CC Attribution 4.0 | https://sketchfab.com/3d-models/rocky-desert-terrain-0abbd5ee9c404913bc815b7d59a505e3 | `models/sketchfab/environments/desert-rocky-terrain.glb` | 3,852,604 bytes | `5dc38cdd4af1588b4fb16167346ac3eefeded9e0b28a5116f383da75de55a8e5` |
+| `environment:desert-sj04` | Desert SJ 04 | Tom36 | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-sj-04-32067f5e5d89498aa1c6fb4f2ff09077 | `models/sketchfab/environments/desert-sj04.glb` | 1,309,852 bytes | `b4af4610a4cbb0bcff6d2e58e9d45efb2e6d30afeb30b3ee64a1603666b3dc8a` |
+| `environment:desert-cemetery` | Desert, cemetery of spaceships | krivolap.denis | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-cemetery-of-spaceships-a1f9720658734589b3bb7369fe7c92a7 | `models/sketchfab/environments/desert-cemetery.glb` | 13,037,832 bytes | `0e38c7e3fcc7082bfd418260b1b7e9f47211e475f3b0cbebb85f9f40c4b355cf` |
+| `environment:desert-fort` | Mudbrick Fort (Arabian) — substitute for blocked Ancient Desert Fort (see rejected list) | IdkCallMeJunia | CC Attribution 4.0 | https://sketchfab.com/3d-models/mudbrick-fort-arabian-9f11f998dd9844cbba4d9f6176ba286c | `models/sketchfab/environments/desert-fort.glb` | 15,617,496 bytes | `284d24e1079d0724cfcd631d69c4717df4397c5ecc21b18aff3de83bcf6f735e` |
+| `environment:cactus-prickly-pear` | Cactus 2 (Downloadable) | rhcreations | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-2-downloadable-290ead6382604fb6b623dd0dc3deb07c | `models/sketchfab/environments/cactus-prickly-pear.glb` | 4,311,308 bytes | `b1037109945999c7f8157e0956bf4642da1e9c2684449514b5325cd18dd92654` |
+| `environment:cactus-barrel-senyul` | Cactus | senyul | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-5075567f087041dd8bd2a0131ccf7ec0 | `models/sketchfab/environments/cactus-barrel-senyul.glb` | 2,439,024 bytes | `0c9afb052fad15552d4504c0b747c86ae1858826ce493e4b64ba2340b19190fb` |
+| `environment:cactus-columnar-megalith` | Cactus | megalitharchive | CC Attribution 4.0 | https://sketchfab.com/3d-models/cactus-1956c567a5d645a2b6ad752cd3418e37 | `models/sketchfab/environments/cactus-columnar-megalith.glb` | 2,079,800 bytes | `841a486f74fcfb0de0bdd4d04ab74cb06ad6fe969315fea4de81ff7fe190bf7a` |
+| `environment:desert-landscape` | Desert Landscape | simonustal | CC Attribution 4.0 | https://sketchfab.com/3d-models/desert-landscape-220c14d161e44e83be64f30f2034cf4b | `models/sketchfab/environments/desert-landscape.glb` | 2,031,072 bytes | `2d7b56d217f1e86fe773e4a3a820d16043df5678f22de5808487858514960276` |
+| `environment:desert-mountainous` | Mountainous Desert | simonustal | CC Attribution 4.0 | https://sketchfab.com/3d-models/mountainous-desert-e52a730cae444a80b85ff1ee5bd20879 | `models/sketchfab/environments/desert-mountainous.glb` | 2,511,076 bytes | `cba81563003a31d01295db0d7c526d386cfb9fed3963e55dc345ea338a6dbbc2` |
 
 Optimization: `@gltf-transform` prune/dedup/flatten/join (static models), quantize and
 Meshopt compression; skins/animations preserved where present (jaguar, capybara, anteater);
@@ -302,3 +311,29 @@ measurement + in-browser screenshots). Supersedes earlier rows where they confli
   `execute_code`); this add-on build does **not** expose a `get_addon_status`
   command. All inspections ran on copies; the live Blender scene was restored
   after each probe.
+
+## Sahara environment replacement (2026-12-16) — requested assets not integrated
+
+Three of the ten requested Sketchfab UIDs fail the licence/download gate
+(verified via the sketchfab-ops service `/model` + `/download`, download
+descriptor 403) and one is not usable geometry. None may be shipped:
+
+- **Ancient Desert Fort** (`f95e6a6e748b4975bc5a9f435ac41333`, omarme37):
+  licence **Editorial**, `isDownloadable: false`, download 403. Slot filled by
+  the CC BY Mudbrick Fort (Arabian) substitute row above.
+- **Desert Land** (`608c6ca397eb4fbf91404dc98988f4de`, rispatmomit):
+  licence **Standard**, `isDownloadable: false`, download 403. Foundation slot
+  filled by Rocky Desert Terrain + Desert SJ 04 rows above.
+- **Valley Pond** (`d7bf45d6e5ad422b949d58140fae13f7`, MaconPonds):
+  licence **null**, `isDownloadable: false`, download 403. The existing oasis
+  pool dressing at (10,6) is retained as the scene's pond feature (its pad is
+  levelled to h=0 in the baked foundation).
+- **Fishhook barrel cactus** (`1f088de099d24cea9d8bba2a3d067403`, hermes3):
+  CC BY and downloadable, but the GLB is a **point cloud** (all primitives
+  mode 0 POINTS, 645k vertex-coloured points, 0 faces in Blender) — no mesh
+  surface exists to integrate as a realistic solid cactus. Rejected after
+  Blender + GLB-JSON inspection; the other three cactus assets cover the slot.
+
+Raw downloads for these UIDs were never staged (fetch refuses blocked
+licences; the fishhook staged GLB remains in git-ignored
+`.sketchfab-staging/` as rejection evidence). No staging assets were deleted.
