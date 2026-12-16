@@ -765,7 +765,16 @@ export function SaharaExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-34} shadow-camera-right={34}
           shadow-camera-top={34} shadow-camera-bottom={-34} shadow-camera-near={1} shadow-camera-far={90}
           shadow-bias={-0.0004} shadow-normalBias={0.06} />
-        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.5} />
+        {/* No drei <Environment> HDRI in the Sahara scene (lighting-consistency
+            fix): the previous files="/hdri/daytime.hdr" IBL applied
+            asynchronously, so the desert rendered in two different lighting
+            states depending on load timing/cache — the darker lights-only
+            look on first load vs the washed-out IBL look once the HDR was
+            cached (e.g. after returning from immersive exploration, whose
+            own preset environment uses the same drei loader cache). Sahara
+            lighting is now fixed lights + film pass only: identical on first
+            load, after immersive cycles, and after view-switch remounts, and
+            immersive mode cannot modify it. Amazon keeps its Environment. */}
         <DesertLayers />
         <DesertFoundation />
         <DesertLandmarks groundY={groundY} />
