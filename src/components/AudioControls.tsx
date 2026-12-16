@@ -34,16 +34,18 @@ export default function AudioControls({ view }: { view?: string } = {}) {
   const [volume, setVolume] = useState(audio.getVolume());
   const [ambientOn, setAmbientOn] = useState(audio.getAmbientOn());
   const [ambientVol, setAmbientVol] = useState(audio.getAmbientVolume());
+  const [shipOn, setShipOn] = useState(audio.getShipOn());
+  const [shipVol, setShipVol] = useState(audio.getShipVolume());
   const [sfxOn, setSfxOn] = useState(audio.getSfxOn());
   const [musicOn, setMusicOn] = useState(audio.getMusicOn());
   const [musicVol, setMusicVol] = useState(audio.getMusicVolume());
   const [env, setEnv] = useState<Soundscape>(audio.getEnvironment());
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(audio.getRepeatMode());
-  // Queue (playlist) is hidden by default on every load/navigation; toggled
-  // by the Queue button, closed by Escape / outside click / track selection.
+  // Queue (playlist) is hidden by default on load. Its state persists across
+  // navigation and track switching (prev/next); it changes only via the Queue
+  // toggle, the explicit Close queue button, Escape / outside click, or
+  // selecting a track row.
   const [queueOpen, setQueueOpen] = useState(false);
-  // Navigating between sections always returns the queue to hidden.
-  useEffect(() => { setQueueOpen(false); }, [view]);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!queueOpen) return;
@@ -69,6 +71,8 @@ export default function AudioControls({ view }: { view?: string } = {}) {
   const changeMusicVol = (v: number) => { setMusicVol(v); audio.setMusicVolume(v); if (v > 0 && !musicOn) { setMusicOn(true); audio.setMusicOn(true); } };
   const toggleAmbient = () => { const on = !ambientOn; setAmbientOn(on); audio.setAmbientOn(on); };
   const changeAmbientVol = (v: number) => { setAmbientVol(v); audio.setAmbientVolume(v); if (v > 0 && !ambientOn) { setAmbientOn(true); audio.setAmbientOn(true); } };
+  const toggleShip = () => { const on = !shipOn; setShipOn(on); audio.setShipOn(on); };
+  const changeShipVol = (v: number) => { setShipVol(v); audio.setShipVolume(v); if (v > 0 && !shipOn) { setShipOn(true); audio.setShipOn(true); } };
   const onRowClick = (id: string) => {
     if (id === current.id) audio.togglePlay();
     else audio.playTrack(id);
@@ -153,9 +157,10 @@ export default function AudioControls({ view }: { view?: string } = {}) {
             </div>
             </>)}
 
-            {/* three independent volume buses — sliders stay enabled even when
-                their bus is off: dragging above 0 re-enables that bus (handlers
-                above), so the controls are never dead/missing */}
+            {/* four independent volume buses (master/music/ship/ambient) —
+                sliders stay enabled even when their bus is off: dragging above
+                0 re-enables that bus (handlers above), so controls are never
+                dead/missing; muting a bus keeps its slider value for restore */}
             <div className="mt-4 space-y-2.5">
               <div className="flex items-center gap-2">
                 <button onClick={toggleMute} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={muted ? 'Unmute master' : 'Mute master'}>{muted ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>
@@ -169,6 +174,13 @@ export default function AudioControls({ view }: { view?: string } = {}) {
                 <input type="range" min={0} max={1} step={0.01} value={musicVol}
                   onChange={(e) => changeMusicVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Music volume" />
                 <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(musicVol * 100)}%</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={toggleShip} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={shipOn ? 'Mute ship sound' : 'Unmute ship sound'} aria-pressed={shipOn}>{shipOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
+                <span className="text-[11px] text-slate-300 w-12 shrink-0">Ship</span>
+                <input type="range" min={0} max={1} step={0.01} value={shipVol}
+                  onChange={(e) => changeShipVol(parseFloat(e.target.value))} className="flex-1 min-w-0" aria-label="Ship volume" />
+                <span className="text-[11px] text-slate-300 w-9 text-right shrink-0">{Math.round(shipVol * 100)}%</span>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={toggleAmbient} className="p-1.5 rounded-full bg-white/[0.06] hover:bg-white/10 shrink-0" aria-label={ambientOn ? 'Mute ambient' : 'Unmute ambient'} aria-pressed={ambientOn}>{ambientOn ? <Volume2 size={14} /> : <VolumeX size={14} />}</button>
