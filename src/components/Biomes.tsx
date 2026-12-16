@@ -1044,94 +1044,6 @@ function River() {
     </group>
   )
 }
-/* Stone footbridge across the main river at z≈2 (river phase). The provided
-   Stone Footbridge GLB is a photogrammetry chunk whose bridge deck cannot be
-   isolated cleanly (surrounding vegetation is fused into the same scan
-   tiles), so the bridge is assembled from approved extracted rock GLBs
-   (abutments) + displaced-rock slabs + bark posts/rails. */
-function StoneBridge() {
-  const rock = useMemo(() => rockTexture(2), []);
-  const bark = useMemo(() => barkTexture(2), []);
-  const slabGeos = useMemo(() => [displacedRockGeo(0.95, 5), displacedRockGeo(0.9, 19), displacedRockGeo(0.85, 31)], []);
-  const cx = riverXAt(2);
-  const yaw = Math.atan2(7 * 0.12 * Math.cos(0.24), 1); // +X maps across the flow
-  const abutGeo = useMemo(() => [displacedRockGeo(1.5, 41), displacedRockGeo(1.3, 53)], []);
-  return (
-    <>
-      <group position={[cx, 0, 2]} rotation={[0, yaw, 0]}>
-        {[-4.3, -2.6, -0.9, 0.9, 2.6, 4.3].map((lx, i) => {
-          const t = (lx + 5.2) / 10.4;
-          const arcY = -0.18 + Math.sin(t * Math.PI) * 0.34;
-          return (
-            <mesh key={i} geometry={slabGeos[i % 3]} position={[lx, arcY, 0]} rotation={[0, i * 0.7, 0]} scale={[1.55, 0.34, 1.15]} castShadow receiveShadow>
-              <meshStandardMaterial map={rock.map} bumpMap={rock.bump} bumpScale={0.8} color="#8f8a7a" roughness={1} />
-            </mesh>
-          );
-        })}
-        {[-4.4, -2.2, 0, 2.2, 4.4].map((lx, i) => (
-          <group key={i}>
-            {[-0.62, 0.62].map((lz, j) => (
-              <mesh key={j} position={[lx, 0.45 + Math.sin(((lx + 5.2) / 10.4) * Math.PI) * 0.3, lz]} castShadow>
-                <cylinderGeometry args={[0.07, 0.09, 1.15, 8]} />
-                <meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#6e5138" roughness={1} />
-              </mesh>
-            ))}
-          </group>
-        ))}
-        {[-0.62, 0.62].map((lz, j) => (
-          <mesh key={j} position={[0, 0.98, lz]} castShadow>
-            <boxGeometry args={[9.6, 0.09, 0.12]} />
-            <meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#77593c" roughness={1} />
-          </mesh>
-        ))}
-      </group>
-      {[-5.5, 5.5].map((lx, i) => (
-        <mesh key={i} geometry={abutGeo[i]} position={[lx, -0.55, 0]} rotation={[0, i * 1.7, 0]} scale={[2.1, 1.15, 1.7]} castShadow receiveShadow>
-          <meshStandardMaterial map={rock.map} bumpMap={rock.bump} bumpScale={0.9} color="#8a8474" roughness={1} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-/* Puddles + wet-leaf ground patches (river phase): instanced discs using the
-   .arthur PBR texture sets (puddled ground / wet leaves), placed on forest
-   floor hollows and damp bank margins. Discs sit 3 cm proud of the terrain
-   to avoid z-fighting; polygonOffset in materials would also work but the
-   lift is invisible at these scales. */
-function RiverPuddles() {
-  const mk = (n: number, seed: number, bankBias: boolean, minDR: number) => {
-    const rnd = seededRnd(seed);
-    const out: InstancePlacement[] = [];
-    let placed = 0, guard = 0;
-    while (placed < n && guard++ < n * 30) {
-      let x: number, z: number;
-      if (bankBias && rnd() < 0.55) {
-        z = (rnd() - 0.5) * 64;
-        const side = rnd() < 0.5 ? -1 : 1;
-        x = riverXAt(z) + side * (3.0 + rnd() * 2.6);
-      } else {
-        x = (rnd() - 0.5) * 72; z = (rnd() - 0.5) * 72;
-        if (Math.abs(x - riverXAt(z)) < minDR) continue;
-        if (westTribDist(x, z) < 2.2) continue;
-      }
-      if (Math.hypot(x, z) > 38) continue;
-      if (Object.values(AMAZON_SPOTS).some((sp) => Math.hypot(sp[0] - x, sp[2] - z) < 4.5)) continue;
-      out.push({ x, z, s: 0.8 + rnd() * 1.3, rot: rnd() * Math.PI * 2 });
-      placed++;
-    }
-    return out;
-  };
-  const pudA = useMemo(() => mk(9, 4242, false, 4.2), []);
-  const pudB = useMemo(() => mk(7, 5151, false, 4.2), []);
-  const wet = useMemo(() => mk(11, 6060, true, 3.4), []);
-  return (
-    <>
-      <GLBInstanceLayer assetKey="puddle-a" placements={pudA} sink={-0.03} castShadow={false} receiveShadow />
-      <GLBInstanceLayer assetKey="puddle-b" placements={pudB} sink={-0.03} castShadow={false} receiveShadow />
-      <GLBInstanceLayer assetKey="wet-ground" placements={wet} sink={-0.02} castShadow={false} receiveShadow />
-    </>
-  );
-}
 
 function CanopyTree({ pos, h = 4, onPlant, assetKey }: { pos: [number, number, number]; h?: number; onPlant?: () => void; assetKey?: string }) {
   const bark = useMemo(() => barkTexture(2), []);
@@ -1176,72 +1088,6 @@ function Emergent({ pos, onPlant }: { pos: [number, number, number]; onPlant?: (
       <mesh><sphereGeometry args={[1.2, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     </group>
   )
-}
-/* ---- GLB instance layers (Amazon rebuild 2026-12-15) ----
-   Backdrop/understory tiers are now real GLB geometry instanced in bulk:
-   - canopy/mid trees: decimated mahogany GLB (plant:forest-mahogany) at the
-     curated treePositions (perimeter backdrop) plus a sparse mid ring;
-   - understory: bush clusters + grass tufts spatially extracted from the
-     user-provided Dirt Road model (99.Miles, CC-BY) — species-neutral
-     ground cover; its conifer canopy/trunks were evaluated and rejected
-     for Amazon (temperate growth forms);
-   - rocks: Broken_Rocks clusters from the same source, riverbank-biased.
-   This replaces the previous displaced-icosahedron canopy blobs + grey
-   leaf-alpha cards (the translucent-square artifact). Each GLB is loaded
-   once and instanced (one draw call per mesh part); placements are seeded
-   and grounded with amazonGroundH so nothing floats. */
-type InstancePlacement = { x: number; z: number; s: number; rot: number };
-
-function GLBInstanceLayer({ assetKey, placements, sink = 0.2, castShadow = true, receiveShadow = false, alphaCutout = 0 }: {
-  assetKey: string; placements: InstancePlacement[]; sink?: number; castShadow?: boolean; receiveShadow?: boolean; alphaCutout?: number;
-}) {
-  const asset = sketchfabAssetForPlant(assetKey);
-  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/plants/forest-mahogany.glb');
-  const meshes = useMemo(() => {
-    if (!asset || placements.length === 0) return [];
-    const scene = gltf.scene.clone(true);
-    const box = new THREE.Box3().setFromObject(scene);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    // Flat assets (puddle discs) have ~zero height: fit by footprint instead.
-    const fitDim = size.y > 0.05 ? size.y : Math.max(size.x, size.z);
-    const s0 = asset.targetHeight / Math.max(fitDim, 1e-6);
-    const parts: THREE.InstancedMesh[] = [];
-    const M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), C = new THREE.Matrix4();
-    const q = new THREE.Quaternion(), e = new THREE.Euler();
-    scene.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = (mesh.material as THREE.Material).clone();
-      // Extracted bush/tuft cards export opaque (Blender alpha unconnected);
-      // force alpha cutout so only foliage pixels render (no grey squares).
-      if (alphaCutout > 0 && 'alphaTest' in mat) { (mat as THREE.MeshStandardMaterial).alphaTest = alphaCutout; }
-      const im = new THREE.InstancedMesh(mesh.geometry, mat, placements.length);
-      placements.forEach((pl, i) => {
-        const k = s0 * pl.s;
-        e.set(0, pl.rot, 0); q.setFromEuler(e);
-        T.makeTranslation(pl.x, amazonGroundH(pl.x, pl.z) - sink, pl.z);
-        R.makeRotationFromQuaternion(q);
-        S.makeScale(k, k, k);
-        C.makeTranslation(-center.x, -box.min.y, -center.z);
-        M.copy(T).multiply(R).multiply(S).multiply(C);
-        im.setMatrixAt(i, M);
-      });
-      im.instanceMatrix.needsUpdate = true;
-      im.castShadow = castShadow;
-      im.receiveShadow = receiveShadow;
-      im.frustumCulled = false;
-      parts.push(im);
-    });
-    return parts;
-  }, [gltf, asset, placements, sink, castShadow, receiveShadow]);
-  if (!asset) return null;
-  return <group>{meshes.map((m, i) => <primitive key={i} object={m} />)}</group>;
-}
-
-function seededRnd(seed: number) {
-  let s = seed;
-  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 }
 
 function Waterfall({ pos }: { pos: [number, number, number] }) {
@@ -1331,125 +1177,19 @@ function FallenLogs() {
     </group>
   );
 }
-function WaterLily({ pos, onPlant }: { pos: [number, number, number]; onPlant?: () => void }) {
-  const asset = sketchfabAssetForPlant('lily');
-  // procedural pad: lathe profile with the characteristic upturned rim + notch,
-  // radial veins via bump, gentle bobbing on the river surface.
-  const padGeo = useMemo(() => {
-    const pts: THREE.Vector2[] = [];
-    const prof: [number, number][] = [[0.02, 0.015], [0.3, 0.01], [0.55, 0.015], [0.72, 0.05], [0.82, 0.13], [0.85, 0.2]];
-    for (const [x, y] of prof) pts.push(new THREE.Vector2(x, y));
-    const g = new THREE.LatheGeometry(pts, 40);
-    const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i);
-      const a = Math.atan2(z, x);
-      const notch = Math.exp(-Math.pow(((a + Math.PI) % (Math.PI * 2) - Math.PI), 2) / 0.05);
-      const r = Math.hypot(x, z);
-      const dip = notch * Math.max(0, r - 0.25) * 0.16;
-      p.setY(i, p.getY(i) - dip + Math.sin(a * 7 + r * 9) * 0.006);
-    }
-    g.computeVertexNormals();
-    return g;
-  }, []);
-  const ref = useRef<THREE.Group>(null!);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.elapsedTime;
-    ref.current.position.y = pos[1] + Math.sin(t * 1.1 + pos[0]) * 0.03;
-    ref.current.rotation.z = Math.sin(t * 0.9 + pos[2]) * 0.02;
-  });
-  return (
-    <group ref={ref} position={pos} onClick={onPlant ? (e) => { e.stopPropagation(); onPlant(); } : undefined}>
-      <LODModel asset={asset}>
-        <mesh geometry={padGeo} castShadow receiveShadow>
-          <meshStandardMaterial color="#2e7038" roughness={0.55} side={THREE.DoubleSide} envMapIntensity={0.5} />
-        </mesh>
-        <mesh position={[0.35, 0.22, 0.2]}>
-          <sphereGeometry args={[0.16, 14, 12]} />
-          <meshStandardMaterial color="#f5c8da" roughness={0.55} emissive="#8a4a63" emissiveIntensity={0.22} />
-        </mesh>
-        <mesh position={[-0.4, 0.1, -0.3]} scale={[0.7, 0.5, 0.7]}>
-          <sphereGeometry args={[0.14, 12, 10]} />
-          <meshStandardMaterial color="#efa8c4" roughness={0.6} emissive="#7a3d56" emissiveIntensity={0.18} />
-        </mesh>
-      </LODModel>
-      <mesh><sphereGeometry args={[0.8, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
-    </group>
-  )
-}
-function HeliconiaMarker({ pos, onClick }: { pos: [number, number, number]; onClick?: () => void }) {
-  const leaf = useMemo(() => leafAlphaTexture(), []);
-  const bracts = useMemo(() => Array.from({ length: 7 }, (_, i) => ({
-    y: 0.55 + i * 0.16, s: 1 - i * 0.07, warm: i % 2 === 0,
-  })), []);
-  return (
-    <group position={pos} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}>
-      {[0, 1, 2].map(i => {
-        const a = (i / 3) * Math.PI * 2;
-        return (
-          <group key={i} position={[Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35]} rotation={[0, -a, 0]}>
-            <mesh position={[0, 0.55, 0]} castShadow><cylinderGeometry args={[0.03, 0.045, 1.1, 6]} /><meshStandardMaterial color="#4a7a34" roughness={0.85} /></mesh>
-            {/* broad paddle leaves */}
-            <mesh position={[0.42, 0.32, 0]} rotation={[-0.5, 0, -0.7]}><planeGeometry args={[0.85, 0.42]} /><meshStandardMaterial map={leaf} alphaTest={0.3} side={THREE.DoubleSide} color="#4a7d34" roughness={0.9} /></mesh>
-            {/* stacked bracts */}
-            {bracts.map((b, k) => (
-              <mesh key={k} position={[0.06 + k * 0.015, b.y, 0]} rotation={[0.35, 0, -0.55]} scale={b.s} castShadow>
-                <boxGeometry args={[0.34, 0.17, 0.06]} />
-                <meshStandardMaterial color={b.warm ? '#e87a1e' : '#f5b81e'} roughness={0.65} emissive={b.warm ? '#7a3808' : '#8a5f08'} emissiveIntensity={0.18} />
-              </mesh>
-            ))}
-          </group>
-        );
-      })}
-      <mesh><sphereGeometry args={[0.7, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
-    </group>
-  );
-}
-/* Orchid/bromeliad epiphyte: rosette of arching leaves on a branch stub with
-   aerial roots and two small flower spikes. */
-function OrchidMarker({ pos, onClick }: { pos: [number, number, number]; onClick?: () => void }) {
-  const bark = useMemo(() => barkTexture(2), []);
-  const leaf = useMemo(() => leafAlphaTexture(), []);
-  return (
-    <group position={pos} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}>
-      <mesh rotation={[0, 0.4, Math.PI / 2.3]} castShadow><cylinderGeometry args={[0.14, 0.2, 2.6, 8]} /><meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#6e5138" roughness={1} /></mesh>
-      {[0, 1, 2, 3, 4, 5].map(i => {
-        const a = (i / 6) * Math.PI * 2;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 0.32, 0.28 + (i % 2) * 0.12, Math.sin(a) * 0.32]} rotation={[-Math.PI / 3 + i * 0.08, -a, 0.2]} castShadow>
-            <planeGeometry args={[0.55, 0.75]} />
-            <meshStandardMaterial map={leaf} alphaTest={0.3} side={THREE.DoubleSide} color="#5a8a3c" roughness={0.9} />
-          </mesh>
-        );
-      })}
-      {/* aerial roots hanging from the rosette */}
-      {[0.3, 1.7, 3.4, 5.1].map((a, i) => (
-        <mesh key={`r${i}`} position={[Math.cos(a) * 0.3, -0.15, Math.sin(a) * 0.3]} rotation={[Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18]}>
-          <cylinderGeometry args={[0.015, 0.025, 0.65, 5]} /><meshStandardMaterial color="#9a8a70" roughness={0.9} />
-        </mesh>
-      ))}
-      {/* flower spikes */}
-      {[0.5, 2.8].map((a, i) => (
-        <group key={`f${i}`} position={[Math.cos(a) * 0.28, 0.45, Math.sin(a) * 0.28]} rotation={[Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4]}>
-          <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.018, 0.028, 0.45, 5]} /><meshStandardMaterial color="#5a8a3c" roughness={0.85} /></mesh>
-          {[0, 1, 2].map(k => (
-            <mesh key={k} position={[(k - 1) * 0.09, 0.42 + k * 0.07, 0]}>
-              <sphereGeometry args={[0.055, 10, 8]} />
-              <meshStandardMaterial color={i === 0 ? '#d84a90' : '#f5e8f8'} roughness={0.6} emissive={i === 0 ? '#5a1030' : '#4a4048'} emissiveIntensity={0.2} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-      <mesh><sphereGeometry args={[0.8, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
-    </group>
-  );
-}
+
+
+
+/* Per-animal ground-contact lifts vs amazonGroundH(), measured from live
+   GLB bounding boxes vs the baked heightfield (2026-12-15 audit): jaguar
+   geometry extends 0.78 below its group origin; anteater origin sits 0.17
+   above its feet; others rest at raw terrain (sampler +0.22 removed). */
+const GROUND_LIFT: Record<string, number> = { jaguar: 0.56, anteater: -0.39, capybara: -0.22, tapir: -0.22, anaconda: -0.22, frog: -0.22, caiman: -0.22 };
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  jaguar: [10.1, 8.02, 19, 0.7], sloth: [-18.0, -0.92, -14.0, 0.4], capybara: [5.0, 8.09, 24.0, 1.2],
-  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4], howler: [10, 2.87, -10.0, 1.8],
-  toucan: [-20, -0.98, -8.0, 2.8], macaw: [24.0, 11.29, -1.0, 1.1], anaconda: [-6.5, -2.66, -3.2, 2.9],
-  frog: [-16, -9.9, 23.0, 0.9], caiman: [-7.0, -3.55, -14, 2.2],
+  jaguar: [2.0, 0.44, 0.0, 0.7], sloth: [-17.0, 5.66, -11.0, 0.4], capybara: [7.0, 0.27, 15.0, 1.2],
+  anteater: [-17.0, -0.07, 9.0, 2.0], tapir: [12.0, 0.38, -9.0, 2.4], howler: [16.0, 6.3, -13.0, 1.8],
+  toucan: [-12.0, 7.28, -8.0, 2.8], macaw: [18.0, 8.44, 1.0, 1.1], anaconda: [15.0, 0.39, 11.0, 2.9],
+  frog: [-13.0, -0.08, 17.0, 0.9], caiman: [-1.0, 0.09, 18.0, 2.2],
 };
 export function AmazonExplorer() {
   const [animal, setAnimal] = useState<Species | null>(null);
@@ -1482,8 +1222,8 @@ export function AmazonExplorer() {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
-  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
-  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
+  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(15, 7.5, 19), []);
+  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 2.2, 0), []);
   const goHome = useCallback(() => {
     setAnimal(null); setPlant(null);
     focusEpoch.current++;
@@ -1532,16 +1272,16 @@ export function AmazonExplorer() {
     }
     if (s.id === 'frog') {
       // explicit SE-above cam: inherited direction can dive under the slope
-      const fy = amazonGroundH(spot[0], spot[2]) + cy;
+      const fy = amazonGroundH(spot[0], spot[2]) + (GROUND_LIFT[s.id] ?? -0.22) + cy;
       const dir = new THREE.Vector3(2.5, 1.7, 3.0).normalize();
       const cam = new THREE.Vector3(spot[0], fy, spot[2]).add(dir.multiplyScalar(dist));
       focusOn([spot[0], fy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
     if (s.id === 'jaguar') {
-      const gy = amazonGroundH(spot[0], spot[2]) + 0.05;
-      const dir = new THREE.Vector3(0.5, 5.0, 7.5).normalize();
-      const cam = new THREE.Vector3(spot[0], gy + cy, spot[2]).add(dir.multiplyScalar(dist));
+      const gy = amazonGroundH(spot[0], spot[2]) + (GROUND_LIFT[s.id] ?? 0);
+      const dir = new THREE.Vector3(0.5, 12.0, 3.0).normalize();
+      const cam = new THREE.Vector3(spot[0], gy + cy, spot[2]).add(dir.multiplyScalar(dist * 1.6));
       focusOn([spot[0], gy + cy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
@@ -1554,9 +1294,6 @@ export function AmazonExplorer() {
     brazilnut: { x: -19, z: 3, yOff: 3, dist: 10.5 },
     rubber: { x: 9, z: -14, yOff: 3, dist: 10.5, cam: [16.5, 3.6, -5.5] },
     acai: { x: -10, z: 9, yOff: 3, dist: 10 },
-    heliconia: { x: -7, z: -3, yOff: 0.9, dist: 6 },
-    lily: { x: 7.7, z: 10, yOff: 0.3, dist: 7 },
-    orchid: { x: 5, z: -8, yOff: 4.5, dist: 6 },
     mahogany: { x: 17, z: 2, yOff: 3.5, dist: 12 },
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
@@ -1605,22 +1342,18 @@ export function AmazonExplorer() {
   const groundAt = (x: number, z: number) => amazonGroundH(x, z);
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
-      <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
-        <color attach="background" args={['#1d3d26']} />
+      <Canvas camera={{ position: [15, 7.5, 19], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.22 }}>
+        <color attach="background" args={['#4a3421']} />
         {/* fog removed from Amazon per user direction (2026-12-15) */}
-        <ambientLight intensity={0.42} color="#cfe8c8" />
-        <hemisphereLight args={['#cfe8b8', '#2e4420', 0.55]} />
-        <directionalLight position={[16, 26, 10]} intensity={1.7} color="#eef5c8" castShadow
+        <ambientLight intensity={0.6} color="#ffe2b8" />
+        <hemisphereLight args={['#ffe0b3', '#3a2c1c', 0.7]} />
+        <directionalLight position={[-18, 15, 9]} intensity={2.1} color="#ffd9a3" castShadow
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.55} />
+        <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
         <React.Suspense fallback={null}>
           <ModelForest />
-        </React.Suspense>
-        <React.Suspense fallback={null}>
-          <StoneBridge />
-          <RiverPuddles />
         </React.Suspense>
         <FallenLogs />
         {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
@@ -1631,18 +1364,14 @@ export function AmazonExplorer() {
         <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
         <CanopyTree pos={[-19, groundAt(-19, 3), 3]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[1], [-19, groundAt(-19, 3) + 3, 3], 10.5)} />
         <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
-        <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
-        <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
-        <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
-        <HeliconiaMarker pos={[-7, groundAt(-7, -3), -3]} onClick={() => pickPlant(AMAZON_PLANTS[4], [-7, groundAt(-7, -3) + 0.9, -3], 6)} />
-        <OrchidMarker pos={[5, 5.6, -8]} onClick={() => pickPlant(AMAZON_PLANTS[6], [5, 5.9, -8], 6)} />
+        <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[4], [17, groundAt(17, 2) + 3.5, 2], 12)} />
         {ALL_AMAZON_ANIMALS.map(sp => {
           const s = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
           const isDolphin = sp.id === 'dolphin';
           // Ground animals sit on the terrain (was: fixed Y float/sink);
           // aquatic kinds ride the waterline (−0.55); canopy kinds keep spot Y.
           const canopyKind = sp.kind === 'sloth' || sp.kind === 'monkey' || sp.kind === 'toucan' || sp.kind === 'macaw' || sp.kind === 'frog';
-          const posY = sp.id === 'caiman' || sp.kind === 'snake' ? amazonGroundH(s[0], s[2]) : sp.id === 'frog' ? amazonGroundH(s[0], s[2]) : sp.id === 'jaguar' ? amazonGroundH(s[0], s[2]) + 0.05 : canopyKind ? s[1] : amazonGroundH(s[0], s[2]);
+          const posY = canopyKind && sp.id !== 'frog' ? s[1] : amazonGroundH(s[0], s[2]) + (GROUND_LIFT[sp.id] ?? -0.22);
           const pos: [number, number, number] = isDolphin ? [riverXAt(-4), posY, -4] : [s[0], posY, s[2]];
           return (
             <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>
@@ -1671,9 +1400,6 @@ export function AmazonExplorer() {
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p,
         p.id === 'kapok' ? <Emergent pos={[0, 0, 0]} />
-        : p.id === 'lily' ? <WaterLily pos={[0, 0, 0]} />
-        : p.id === 'heliconia' ? <HeliconiaMarker pos={[0, 0, 0]} />
-        : p.id === 'orchid' ? <OrchidMarker pos={[0, 0, 0]} />
         : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'brazilnut' ? 'brazilnut' : p.id === 'rubber' ? 'rubber' : p.id === 'acai' ? 'acai' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
         'amazon'))} />}
       <AnimatePresence>

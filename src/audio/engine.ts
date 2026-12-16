@@ -6,7 +6,7 @@
    Nothing plays until start() is called from an explicit user gesture. */
 import { DEFAULT_TRACK_ID, MUSIC_TRACKS, nextTrackId, trackById } from '../data/musicTracks';
 
-export type Soundscape = 'space' | 'sahara' | 'city';
+export type Soundscape = 'space' | 'sahara' | 'city' | 'amazon';
 export type RepeatMode = 'off' | 'all' | 'one';
 /** Default crossfade length between soundtrack tracks (seconds). */
 export const CROSSFADE_SEC = 3;
@@ -309,6 +309,9 @@ class AudioEngine {
     } else if (env === 'city') {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
+    } else if (env === 'amazon') {
+      mkNoise('lowpass', 420, 0.5, 0.035, 'leaves', 0.07, 0.015);     // leaf rustle bed
+      mkNoise('bandpass', 2400, 0.5, 0.008, 'canopy', 0.13, 0.004);   // canopy hiss / distant insects
     }
     // 'space' = pad only (already running)
   }

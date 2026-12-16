@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
 /* Single-model wrapper (distance-based LOD switching removed 2026-12-15):
@@ -15,11 +16,39 @@ import type { SketchfabAsset } from '../data/sketchfabAssets';
    - Normalization (grounded, centred, targetHeight/fitMode scale, shadows,
      unlit->PBR conversion) and GPU disposal on unmount are unchanged. */
 
+/* Bone-aware world box: Box3.setFromObject uses bind-pose geometry bounds,
+   which mis-measures skinned models (jaguar rendered ~2.7x oversized).
+   SkinnedMesh.computeBoundingBox() accounts for bone transforms. */
+function skinnedAwareBox(scene: THREE.Object3D): THREE.Box3 {
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const tmp = new THREE.Box3();
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const skinned = mesh as THREE.SkinnedMesh;
+    if (skinned.isSkinnedMesh && typeof skinned.computeBoundingBox === 'function') {
+      skinned.computeBoundingBox();
+      if (skinned.boundingBox && !skinned.boundingBox.isEmpty()) {
+        tmp.copy(skinned.boundingBox).applyMatrix4(mesh.matrixWorld);
+        box.union(tmp);
+        return;
+      }
+    }
+    mesh.geometry.computeBoundingBox();
+    if (mesh.geometry.boundingBox && !mesh.geometry.boundingBox.isEmpty()) {
+      tmp.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+      box.union(tmp);
+    }
+  });
+  return box;
+}
+
 function normalizeScene(scene: THREE.Object3D, asset: SketchfabAsset) {
   scene.traverse(o => {
     if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; }
   });
-  const box = new THREE.Box3().setFromObject(scene);
+  const box = skinnedAwareBox(scene);
   const size = new THREE.Vector3();
   box.getSize(size);
   const center = new THREE.Vector3();
@@ -67,7 +96,10 @@ function relightUnlit(scene: THREE.Object3D) {
 function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void }) {
   const { scene } = useGLTF(asset.glbPath);
   const prepared = useMemo(() => {
-    const clone = scene.clone(true);
+    // SkeletonUtils.clone deep-clones bones/skeleton properly; plain
+    // Object3D.clone shares the skeleton, corrupting skinned models
+    // (jaguar chunks rendered displaced/giant in-scene).
+    const clone = skeletonClone(scene);
     relightUnlit(clone);
     normalizeScene(clone, asset);
     return clone;
@@ -76,7 +108,7 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
   // cameras from the model's actual dimensions (60% occupancy fitting).
   useEffect(() => {
     if (!onSize) return;
-    const box = new THREE.Box3().setFromObject(prepared);
+    const box = skinnedAwareBox(prepared);
     onSize(box.getSize(new THREE.Vector3()));
   }, [prepared, onSize]);
   useEffect(() => {

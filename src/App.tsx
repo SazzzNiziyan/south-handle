@@ -10,6 +10,18 @@ import { ERAS, eraById, type EraId } from './data/eras'
 import AudioControls from './components/AudioControls'
 import { audio } from './audio/engine'
 import FilmPanel from './film/FilmPanel'
+import { useEnvironment, useGLTF } from '@react-three/drei'
+
+/* Lighting-init preload (2026-12-15 consolidated fix): warm the biome HDRIs
+   and the pine forest GLB into the loader cache at app startup, so the
+   first Amazon/Sahara opening renders with its intended environment
+   lighting immediately instead of flashing a dark loading state while the
+   HDRI streams in (returning from ImmersiveExplorer looked brighter only
+   because the cache was warm by then — measured identical luminance at
+   matched framing before/after immersive round-trip). */
+useEnvironment.preload({ files: '/hdri/dry-orchard.hdr' });
+useEnvironment.preload({ files: '/hdri/daytime.hdr' });
+useGLTF.preload('/models/sketchfab/plants/forest-model.glb');
 
 const EarthExplorer = lazy(()=>import('./components/EarthExplorer'));
 const SaharaExplorer = lazy(()=>import('./components/Biomes').then(m=>({default:m.SaharaExplorer})));
@@ -351,7 +363,7 @@ export default function App(){
       {view==='discover' && <LearnSection/>}
       </div>
 
-      <AudioControls view={view} />
+      <AudioControls />
       <footer id="about" className="border-t border-white/[0.07] bg-[#04060f] scroll-mt-16">
         <div className="max-w-7xl mx-auto px-5 py-14 grid md:grid-cols-3 gap-10">
           <div>

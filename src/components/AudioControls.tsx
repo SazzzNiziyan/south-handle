@@ -1,10 +1,10 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Volume2, VolumeX, Music, Waves, Zap, X, Play, Pause, SkipBack, SkipForward, Repeat, Repeat1 } from 'lucide-react'
 import { audio, type Soundscape, type RepeatMode } from '../audio/engine'
 import { MUSIC_TRACKS, trackById, type MusicTrack } from '../data/musicTracks'
 
-const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', city: 'City ambience' };
+const ENV_LABEL: Record<Soundscape, string> = { space: 'Deep space ambience', sahara: 'Sahara wind', city: 'City ambience', amazon: 'Rainforest ambience' };
 
 function fmtTime(s: number) {
   if (!Number.isFinite(s) || s < 0) s = 0;
@@ -39,6 +39,7 @@ export default function AudioControls() {
   const [musicVol, setMusicVol] = useState(audio.getMusicVolume());
   const [env, setEnv] = useState<Soundscape>(audio.getEnvironment());
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(audio.getRepeatMode());
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const ms = audio.musicState;
   const current = trackById(ms.trackId ?? audio.currentTrackId) ?? MUSIC_TRACKS[MUSIC_TRACKS.length - 1];
@@ -53,7 +54,6 @@ export default function AudioControls() {
   const onRowClick = (id: string) => {
     if (id === current.id) audio.togglePlay();
     else audio.playTrack(id);
-    setQueueOpen(false);
   };
   const start = () => {
     audio.start();
@@ -157,7 +157,7 @@ export default function AudioControls() {
               <span className="text-[11px] text-amber-100/80 flex items-center gap-1.5 ml-auto"><Waves size={12} /> {ENV_LABEL[env]}</span>
             </div>
             <div className="flex gap-1.5 mt-2.5 flex-wrap">
-              {(['space', 'sahara', 'city'] as Soundscape[]).map(e => (
+              {(['space', 'sahara', 'city', 'amazon'] as Soundscape[]).map(e => (
                 <button key={e} onClick={() => { setEnv(e); audio.setEnvironment(e); }}
                   className={`px-2.5 py-1 rounded-full text-[11px] capitalize border ${env === e ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 text-slate-400 hover:bg-white/10'}`}>{e}</button>
               ))}
