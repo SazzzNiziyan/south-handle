@@ -1,10 +1,11 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { CONTINENTS, CITIES, MONUMENTS, GEO_FEATURES, latLonToVec3, type City, type Monument, type Continent } from '../data/earth'
 import { Search, MapPin, Landmark, Globe2, X, ExternalLink, Mountain, Waves, RotateCw, ChevronRight, Building2, Camera } from 'lucide-react'
 import FilmPass from '../film/FilmPass'
+import { useWikiImage } from './useWikiImage'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 const R = 3;
@@ -28,12 +29,12 @@ function Clouds(){
   useFrame((_,dt)=>{ if(m.current) m.current.rotation.y += dt*0.007; });
   return <mesh ref={m} scale={1.015}><sphereGeometry args={[R,48,48]}/><meshStandardMaterial map={loaded} transparent opacity={0.45} depthWrite={false}/></mesh>;
 }
-function Marker({lat,lon,color,size,label,active,onClick}:{lat:number;lon:number;color:string;size:number;label:string;active:boolean;onClick:()=>void}){
+const Marker = React.memo(function Marker({lat,lon,color,size,label,active,pickId,onPick}:{lat:number;lon:number;color:string;size:number;label:string;active:boolean;pickId:string;onPick:(id:string)=>void}){
   const p=useMemo(()=>{ const v=latLonToVec3(lat,lon,R*1.01); return new THREE.Vector3(v.x,v.y,v.z); },[lat,lon]);
   const [hover,setHover]=useState(false); const ring=useRef<THREE.Mesh>(null!);
   useFrame(({clock})=>{ if(ring.current && active){ const s=1+Math.sin(clock.elapsedTime*3)*0.25; ring.current.scale.set(s,s,s);} });
   return (
-    <group position={p} onClick={(e)=>{e.stopPropagation(); onClick();}}
+    <group position={p} onClick={(e)=>{e.stopPropagation(); onPick(pickId);}}
       onPointerOver={(e)=>{e.stopPropagation(); setHover(true); document.body.style.cursor='pointer';}}
       onPointerOut={()=>{setHover(false); document.body.style.cursor='auto';}}>
       <mesh><sphereGeometry args={[size,14,14]}/><meshBasicMaterial color={color}/></mesh>
@@ -45,7 +46,7 @@ function Marker({lat,lon,color,size,label,active,onClick}:{lat:number;lon:number
       )}
     </group>
   );
-}
+});
 interface Target{lat:number;lon:number;dist:number;key:number}
 function GlobeRig({globeRef,target,auto}:{globeRef:React.RefObject<THREE.Group|null>; target:Target|null; auto:boolean}){
   const camera=useThree(s=>s.camera); const controls=useThree(s=>s.controls) as unknown as {target:THREE.Vector3;update:()=>void}|undefined;
@@ -65,6 +66,11 @@ function GlobeRig({globeRef,target,auto}:{globeRef:React.RefObject<THREE.Group|n
 }
 function Scene({target,auto,showCities,showMonuments,showFeatures,selCity,selMon,selFeature,onCity,onMon,onFeature}:{target:Target|null;auto:boolean;showCities:boolean;showMonuments:boolean;showFeatures:boolean;selCity:City|null;selMon:Monument|null;selFeature:string|null;onCity:(c:City)=>void;onMon:(m:Monument)=>void;onFeature:(name:string,lat:number,lon:number)=>void}){
   const globe=useRef<THREE.Group>(null!);
+  /* Stable pick handlers keyed by name so memoised Markers don't re-render
+     on every selection change (parent handlers are useCallback-stable too). */
+  const pickCity=useCallback((name:string)=>{ const c=CITIES.find(x=>x.name===name); if(c) onCity(c); },[onCity]);
+  const pickMon=useCallback((name:string)=>{ const m=MONUMENTS.find(x=>x.name===name); if(m) onMon(m); },[onMon]);
+  const pickFeature=useCallback((name:string)=>{ const f=GEO_FEATURES.find(x=>x.name===name); if(f) onFeature(f.name,f.lat,f.lon); },[onFeature]);
   return (
     <>
       <ambientLight intensity={0.55} color="#bcd2ff"/>
@@ -78,32 +84,15 @@ function Scene({target,auto,showCities,showMonuments,showFeatures,selCity,selMon
         </B>
         <B fb={null}><Suspense fallback={null}><Clouds/></Suspense></B>
         <mesh scale={1.12}><sphereGeometry args={[R,48,48]}/><meshBasicMaterial color="#5aa8ff" transparent opacity={0.10} side={THREE.BackSide} depthWrite={false}/></mesh>
-        {showCities && CITIES.map(c=> <Marker key={c.name} lat={c.lat} lon={c.lon} color={selCity?.name===c.name?'#e8c87a':'#ffffff'} size={selCity?.name===c.name?0.055:0.038} label={c.name} active={selCity?.name===c.name} onClick={()=>onCity(c)}/>)}
-        {showMonuments && MONUMENTS.map(m=> <Marker key={m.name} lat={m.lat} lon={m.lon} color={selMon?.name===m.name?'#ffb35c':'#e8c87a'} size={selMon?.name===m.name?0.06:0.04} label={m.name} active={selMon?.name===m.name} onClick={()=>onMon(m)}/>)}
-        {showFeatures && GEO_FEATURES.map(f=> <Marker key={f.name} lat={f.lat} lon={f.lon} color={selFeature===f.name?'#ff8a7a':'#ff9d8a'} size={0.04} label={f.name} active={selFeature===f.name} onClick={()=>onFeature(f.name,f.lat,f.lon)}/>)}
+        {showCities && CITIES.map(c=> <Marker key={c.name} lat={c.lat} lon={c.lon} color={selCity?.name===c.name?'#e8c87a':'#ffffff'} size={selCity?.name===c.name?0.055:0.038} label={c.name} active={selCity?.name===c.name} pickId={c.name} onPick={pickCity}/>)}
+        {showMonuments && MONUMENTS.map(m=> <Marker key={m.name} lat={m.lat} lon={m.lon} color={selMon?.name===m.name?'#ffb35c':'#e8c87a'} size={selMon?.name===m.name?0.06:0.04} label={m.name} active={selMon?.name===m.name} pickId={m.name} onPick={pickMon}/>)}
+        {showFeatures && GEO_FEATURES.map(f=> <Marker key={f.name} lat={f.lat} lon={f.lon} color={selFeature===f.name?'#ff8a7a':'#ff9d8a'} size={0.04} label={f.name} active={selFeature===f.name} pickId={f.name} onPick={pickFeature}/>)}
       </group>
       <GlobeRig globeRef={globe} target={target} auto={auto}/>
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={3.6} maxDistance={22} enablePan={false}/>
       <FilmPass/>
     </>
   );
-}
-
-/* wiki image hook */
-export function wikiPhotoUrl(j:any):string|null{
-  const pages=j?.query?.pages; if(!pages) return null;
-  const page=Object.values<any>(pages)[0];
-  return page?.thumbnail?.source ?? null;
-}
-function useWikiImage(title:string|null){
-  const [url,setUrl]=useState<string|null>(null); const [loading,setLoading]=useState(false);
-  useEffect(()=>{ if(!title){setUrl(null);return;} let alive=true; setLoading(true); setUrl(null);
-    fetch(`https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&format=json&origin=*&pithumbsize=900&titles=${encodeURIComponent(title)}`)
-      .then(r=>r.ok?r.json():Promise.reject(new Error('nf'))).then(j=>{ if(alive){ setUrl(wikiPhotoUrl(j)); setLoading(false);} })
-      .catch(()=>{ if(alive) setLoading(false); });
-    return ()=>{alive=false;};
-  },[title]);
-  return {url,loading};
 }
 
 export default function EarthExplorer(){
@@ -119,11 +108,11 @@ export default function EarthExplorer(){
   const [query,setQuery]=useState('');
   const [resultsOpen,setResultsOpen]=useState(false);
   const keyRef=useRef(0);
-  const go=(lat:number,lon:number,dist:number)=>{ keyRef.current++; setTarget({lat,lon,dist,key:keyRef.current}); setAuto(false); };
-  const selectContinent=(c:Continent)=>{ setContinent(c); setCity(null); setMon(null); setFeature(null); go(c.lat,c.lon,8.4); };
-  const selectCity=(c:City)=>{ setCity(c); setMon(null); setFeature(null); const cont=CONTINENTS.find(x=>x.id===c.continent); if(cont) setContinent(cont); go(c.lat,c.lon,6.0); };
-  const selectMon=(m:Monument)=>{ setMon(m); setCity(null); setFeature(null); go(m.lat,m.lon,5.8); };
-  const selectFeature=(name:string,lat:number,lon:number)=>{ setFeature(name); setCity(null); setMon(null); go(lat,lon,7.0); };
+  const go=useCallback((lat:number,lon:number,dist:number)=>{ keyRef.current++; setTarget({lat,lon,dist,key:keyRef.current}); setAuto(false); },[]);
+  const selectCity=useCallback((c:City)=>{ setCity(c); setMon(null); setFeature(null); const cont=CONTINENTS.find(x=>x.id===c.continent); if(cont) setContinent(cont); go(c.lat,c.lon,6.0); },[go]);
+  const selectMon=useCallback((m:Monument)=>{ setMon(m); setCity(null); setFeature(null); go(m.lat,m.lon,5.8); },[go]);
+  const selectFeature=useCallback((name:string,lat:number,lon:number)=>{ setFeature(name); setCity(null); setMon(null); go(lat,lon,7.0); },[go]);
+  const selectContinent=useCallback((c:Continent)=>{ setContinent(c); setCity(null); setMon(null); setFeature(null); go(c.lat,c.lon,8.4); },[go]);
   const reset=()=>{ setContinent(null); setCity(null); setMon(null); setFeature(null); setTarget(null); setAuto(true); };
 
   const searchIndex=useMemo(()=>[

@@ -15,17 +15,35 @@ import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
    invisible hit-sphere. */
 
 type Part = 'head' | 'tail' | 'earL' | 'earR';
-const partRegistry = new Map<string, Map<Part, THREE.Object3D>>();
+/* Sets per part: the same species can be mounted in two canvases at once
+   (biome + ImmersiveExplorer fallback) — a single-object map let the later
+   mount silently overwrite the earlier one's parts. */
+const partRegistry = new Map<string, Map<Part, Set<THREE.Object3D>>>();
+function addPart(id: string, part: Part, o: THREE.Object3D) {
+  let m = partRegistry.get(id);
+  if (!m) { m = new Map(); partRegistry.set(id, m); }
+  let s = m.get(part);
+  if (!s) { s = new Set(); m.set(part, s); }
+  s.add(o);
+}
+function removePart(id: string, part: Part, o: THREE.Object3D) {
+  const m = partRegistry.get(id); if (!m) return;
+  const s = m.get(part); if (!s) return;
+  s.delete(o);
+  if (s.size === 0) m.delete(part);
+  if (m.size === 0) partRegistry.delete(id);
+}
 
 function Mat({ c, rough = 0.85, fur = true }: { c: string; rough?: number; fur?: boolean }) {
   const bump = useMemo(() => (fur ? furBumpTexture(3) : null), [fur]);
   return <meshStandardMaterial color={c} roughness={rough} metalness={0.02} bumpMap={bump ?? undefined} bumpScale={fur ? 0.35 : 0} />;
 }
 function AnimPart({ id, part, base, children }: { id: string; part: Part; base?: [number, number, number]; children: React.ReactNode }) {
+  const mounted = useRef<THREE.Object3D | null>(null);
   const setRef = (o: THREE.Object3D | null) => {
-    let m = partRegistry.get(id);
-    if (!m) { m = new Map(); partRegistry.set(id, m); }
-    if (o) m.set(part, o); else m.delete(part);
+    if (mounted.current && mounted.current !== o) removePart(id, part, mounted.current);
+    mounted.current = o;
+    if (o) addPart(id, part, o);
   };
   return <group ref={setRef} position={base}>{children}</group>;
 }
@@ -261,17 +279,15 @@ export default function AnimalModel({ sp, onSelect, active, onSize }: { sp: Spec
     // articulated idle life: head scans, tail swishes, ears flick occasionally
     const parts = partRegistry.get(sp.id);
     if (parts) {
-      const head = parts.get('head');
-      if (head) {
+      parts.get('head')?.forEach(head => {
         head.rotation.y = Math.sin(t * 0.45) * 0.32;
         head.rotation.x = Math.sin(t * 0.31 + 1.2) * 0.14 - 0.04;
-      }
-      const tail = parts.get('tail');
-      if (tail) tail.rotation.y = Math.sin(t * 1.15) * 0.38;
-      const earL = parts.get('earL');
-      if (earL) earL.rotation.z = Math.max(0, Math.sin(t * 0.9)) * 0.22 * (Math.sin(t * 0.23) > 0.6 ? 1 : 0.15);
-      const earR = parts.get('earR');
-      if (earR) earR.rotation.z = -Math.max(0, Math.sin(t * 0.8 + 2)) * 0.22 * (Math.sin(t * 0.19 + 3) > 0.6 ? 1 : 0.15);
+      });
+      parts.get('tail')?.forEach(tail => { tail.rotation.y = Math.sin(t * 1.15) * 0.38; });
+      const earLz = Math.max(0, Math.sin(t * 0.9)) * 0.22 * (Math.sin(t * 0.23) > 0.6 ? 1 : 0.15);
+      parts.get('earL')?.forEach(earL => { earL.rotation.z = earLz; });
+      const earRz = -Math.max(0, Math.sin(t * 0.8 + 2)) * 0.22 * (Math.sin(t * 0.19 + 3) > 0.6 ? 1 : 0.15);
+      parts.get('earR')?.forEach(earR => { earR.rotation.z = earRz; });
     }
   });
   const click = (e: any) => { e.stopPropagation(); onSelect?.(sp); };
