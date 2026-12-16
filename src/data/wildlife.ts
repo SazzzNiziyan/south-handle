@@ -14,7 +14,7 @@ export interface Species {
   behaviour: string;
   adaptations: string;
   status: string;
-  kind: 'camel' | 'fox' | 'antelope' | 'gazelle' | 'lizard' | 'scorpion' | 'jaguar' | 'sloth' | 'capybara' | 'anteater' | 'tapir' | 'monkey' | 'toucan' | 'macaw' | 'snake' | 'frog' | 'dolphin' | 'caiman';
+  kind: 'camel' | 'fox' | 'antelope' | 'gazelle' | 'lizard' | 'scorpion' | 'jaguar' | 'sloth' | 'capybara' | 'anteater' | 'tapir' | 'monkey' | 'toucan' | 'macaw' | 'snake' | 'frog' | 'dolphin' | 'caiman' | 'wolf';
   colors: { body: string; belly?: string; accent?: string };
 }
 
@@ -25,6 +25,7 @@ export const SAHARA_ANIMALS: Species[] = [
   { id: 'gazelle', common: 'Dorcas Gazelle', latin: 'Gazella dorcas', habitat: 'Desert margins, wadis and steppe', diet: 'Herbivore — leaves, shoots, desert grasses', behaviour: 'Small fast herds; freezes motionless when threatened, then bursts at 80 km/h.', adaptations: 'Concentrates urine and stays cool by panting; can survive without free water.', status: 'Vulnerable', kind: 'gazelle', colors: { body: '#d8b080', belly: '#f2e4c8', accent: '#8a6a48' } },
   { id: 'monitor', common: 'Desert Monitor', latin: 'Varanus griseus', habitat: 'Rocky desert, oases and riverbanks', diet: 'Carnivore — insects, eggs, rodents, other lizards', behaviour: 'Solitary active hunter by day; burrows to escape midday heat.', adaptations: 'Forked tongue tastes air for prey; tough skin limits water loss; powerful claws dig burrows.', status: 'Least Concern', kind: 'lizard', colors: { body: '#9a8a6a', belly: '#b8a888', accent: '#6a5f48' } },
   { id: 'scorpion', common: 'Desert Scorpion', latin: 'Leiurus / Androctonus spp.', habitat: 'Under stones and in sand burrows', diet: 'Insectivore — beetles, spiders, small lizards', behaviour: 'Nocturnal ambush hunter; glows under UV light from its cuticle.', adaptations: 'Waxy cuticle reduces water loss; can survive months without food and long droughts.', status: 'Least Concern', kind: 'scorpion', colors: { body: '#c8a858', belly: '#e0c880', accent: '#9a7a38' } },
+  { id: 'wolf', common: 'African Wolf', latin: 'Canis lupaster', habitat: 'Arid desert margins, rocky plateaus and semi-arid scrub', diet: 'Carnivore — small mammals, birds, carrion, insects', behaviour: 'Solitary or pair hunter; active at dawn and dusk; howls to mark territory.', adaptations: 'Sparse coat for heat tolerance; efficient water retention; keen senses track prey across open terrain.', status: 'Least Concern', kind: 'wolf', colors: { body: '#b8a088', belly: '#d8c8b0', accent: '#8a7860' } },
 ];
 
 export interface PlantInfo {

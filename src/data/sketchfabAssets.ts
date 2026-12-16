@@ -521,6 +521,25 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
+    // NEW (2026-12-16): wolf for Sahara environment.
+    key: 'animal:wolf',
+    uid: 'fdf0a7577fbf4d91b12f820b81f375ec',
+    title: 'Midium poly Wolf animal 3D model free',
+    creator: 'rt699448',
+    sourceUrl: 'https://sketchfab.com/3d-models/midium-poly-wolf-animal-3d-model-free-fdf0a7577fbf4d91b12f820b81f375ec',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/wolf.glb',
+    sha256: 'c8e6a9fc89d33383a1fedc35499838ad00f49a184919c860b237bd874ed07064',
+    sizeBytes: 4818240,
+    faceCount: 134093,
+    // SCALE FIX (2026-12-16): model authored ~2.0 units tall (shoulder); real wolf
+    // shoulder ~0.75 m. Camel anchor 0.823 → targetHeight = 0.75 × 0.823 ≈ 0.62.
+    targetHeight: 0.62,
+    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,596,824 bytes, 335,259 tris). Custom desert pipeline (.sketchfab-staging/optimize-desert.mjs): simplify ratio 0.4 → 134,093 tris, colour textures capped 1024px + JPEG, Meshopt → 4,818,240 bytes. Blender-verified: 60+ materials merged to 1, dozens of textures baked to 3 maps, UVs preserved.',
+  },
+  {
     // RIVER PHASE (2026-12-15): puddle discs built in Blender with the
     // Puddled Ground PBR material from .arthur's texture model (its preview
     // planes are 129k-tri subdivisions — only the PBR texture set is used).

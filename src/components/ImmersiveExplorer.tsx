@@ -36,6 +36,7 @@ function relightUnlit(scene: THREE.Object3D) {
       const std = new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
+        vertexColors: mat.vertexColors,
         roughness: 0.85,
         metalness: 0,
         envMapIntensity: 0.8,
@@ -70,12 +71,13 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
     relightUnlit(clone);
-    return normalizeForStage(clone, asset);
+    normalizeForStage(clone, asset);
+    return clone;
   }, [scene, asset]);
-  /* Ownership contract (see LODModel): the clone shares geometry/materials/
-     textures with the useGLTF cache — dispose ONLY the PBR materials this
-     clone created in relightUnlit, never cache geometries or texture maps. */
   useEffect(() => () => {
+    /* Ownership contract (see LODModel): the clone shares geometry/materials/
+       textures with the useGLTF cache — dispose ONLY the PBR materials this
+       clone created in relightUnlit, never cache geometries or texture maps. */
     const owned = new Set<THREE.Material>();
     prepared.traverse(o => {
       const mesh = o as THREE.Mesh;
@@ -256,13 +258,7 @@ export default function ImmersiveExplorer({ subject, onClose }: Props) {
               shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
             />
             <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
-            {/* Preset HDRs are fetched from a CDN at runtime: isolate
-                suspension/failure so a network error can't blank the stage. */}
-            <Suspense fallback={null}>
-              <SubjectBoundary fallback={null}>
-                <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
-              </SubjectBoundary>
-            </Suspense>
+            <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
             <RotatingSubject subject={subject} paused={paused} />
             <OrbitControls
               makeDefault enableDamping dampingFactor={0.08}
