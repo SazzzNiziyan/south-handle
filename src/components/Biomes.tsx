@@ -1627,14 +1627,11 @@ export function AmazonExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        <Environment files="/hdri/daytime.hdr" resolution={256} background={false} environmentIntensity={0.55} />
-        <React.Suspense fallback={null}>
-          <ModelForest />
-        </React.Suspense>
-        <React.Suspense fallback={null}>
-          <StoneBridge />
-          <RiverPuddles />
-        </React.Suspense>
+        {/* REBUILD STAGING (2026-12-16): old Dirt Road foundation, Amazon HDRI,
+            bridge and puddles unmounted per user-directed clean restart.
+            Component definitions retained below (dead) for recoverability;
+            animals/trees/HDRI will be re-integrated after the user's Blender
+            assembly is approved. Sahara environment untouched. */}
         <FallenLogs />
         {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
             the inherited camera direction put these shots inside the trunk
