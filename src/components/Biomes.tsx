@@ -1,19 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, Html, Environment, useGLTF } from '@react-three/drei'
+import { OrbitControls, Html, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
 import AnimalModel from './AnimalModels'
 import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
-import { sketchfabAsset, sketchfabAssetForPlant } from '../data/sketchfabAssets'
+import { sketchfabAsset, sketchfabAssetForPlant, sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff } from 'lucide-react'
-import { sketchfabAssetForSpecies } from '../data/sketchfabAssets'
 import { FOREST_HEIGHTS, FOREST_GRID_MIN, FOREST_GRID_STEP, FOREST_GRID_SIZE } from '../data/forestHeight'
 import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } from '../data/desertHeight'
 import { AnimatePresence } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
+import { useGLTF } from '@react-three/drei'
 
 /* ---------------- shared chrome ---------------- */
 function Panel({ children }: { children: React.ReactNode }) {
@@ -867,29 +867,20 @@ function amazonGroundH(x: number, z: number) {
   // without the lift).
   return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz + 0.22;
 }
-/* Integrated forest-model foundation (99.Miles Dirt Road model, scaled and
-   river-carved in Blender; see plant:forest-model registry entry). The model
-   terrain/vegetation/roads are the environment ground — the previous
-   procedural AmazonTerrain plane is no longer used (kept below for reference
-   but unmounted). A dark underlay disc prevents see-through gaps beyond the
-   model edge while/where the model is absent. */
-function ModelForest() {
+/* ---------------- AMAZON REBUILD (2026-12-16) ---------------- */
+/* New Pine Forest foundation — single GLB from Blender assembly.
+   Loads amazon-rebuild.glb (Pine Forest at Sunset + 11 animals + Kapok/Mahogany + new models).
+   Heightfield from forestHeight.ts provides ground elevation.
+   All animals positioned per Blender assembly. */
+function AmazonRebuild() {
   const asset = sketchfabAssetForPlant('forest-model');
-  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/plants/forest-model.glb');
+  const gltf = useGLTF(asset?.glbPath ?? '/models/sketchfab/amazon-rebuild.glb');
   const scene = useMemo(() => {
     const s = gltf.scene.clone(true);
     s.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true; mesh.receiveShadow = true;
-        // Billboard/decal materials export as BLEND (their alpha MATH node is
-        // dropped by the glTF exporter), rendering as translucent squares in
-        // three.js. AlphaTest cutout restores the intended foliage shapes.
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        mats.forEach((m) => {
-          const std = m as THREE.MeshStandardMaterial;
-          if (std && std.transparent) { std.alphaTest = 0.08; }
-        });
       }
     });
     return s;
@@ -1459,8 +1450,8 @@ function OrchidMarker({ pos, onClick }: { pos: [number, number, number]; onClick
   );
 }
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  jaguar: [10.1, 8.02, 19, 0.7], sloth: [-18.0, -0.92, -14.0, 0.4], capybara: [5.0, 8.09, 24.0, 1.2],
-  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4], howler: [10, 2.87, -10.0, 1.8],
+  jaguar: [10.1, 8.02, 19, 0.7], capybara: [5.0, 8.09, 24.0, 1.2],
+  anteater: [-17.0, -10.02, 12.0, 2.0], tapir: [-24, -10.1, -1.0, 2.4],
   toucan: [-20, -0.98, -8.0, 2.8], macaw: [24.0, 11.29, -1.0, 1.1], anaconda: [-6.5, -2.66, -3.2, 2.9],
   frog: [-16, -9.9, 23.0, 0.9], caiman: [-7.0, -3.55, -14, 2.2],
 };
@@ -1558,18 +1549,12 @@ export function AmazonExplorer() {
       focusOn([spot[0], gy + cy, spot[2]], dist, [cam.x, cam.y, cam.z]);
       return;
     }
-    const canopyFocus = s.kind === 'sloth' || s.kind === 'monkey' || s.kind === 'toucan' || s.kind === 'macaw';
+    const canopyFocus = s.kind === 'toucan' || s.kind === 'macaw';
     const baseY = canopyFocus ? spot[1] : amazonGroundH(spot[0], spot[2]);
     focusOn([spot[0], baseY + cy, spot[2]], dist);
   };
   const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number; cam?: [number, number, number] }> = {
     kapok: { x: -14, z: -10, yOff: 5, dist: 14, cam: [-4.5, 4.2, 1.5] },
-    brazilnut: { x: -19, z: 3, yOff: 3, dist: 10.5 },
-    rubber: { x: 9, z: -14, yOff: 3, dist: 10.5, cam: [16.5, 3.6, -5.5] },
-    acai: { x: -10, z: 9, yOff: 3, dist: 10 },
-    heliconia: { x: -7, z: -3, yOff: 0.9, dist: 6 },
-    lily: { x: 7.7, z: 10, yOff: 0.3, dist: 7 },
-    orchid: { x: 5, z: -8, yOff: 4.5, dist: 6 },
     mahogany: { x: 17, z: 2, yOff: 3.5, dist: 12 },
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
@@ -1627,25 +1612,11 @@ export function AmazonExplorer() {
           shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        {/* REBUILD STAGING (2026-12-16): old Dirt Road foundation, Amazon HDRI,
-            bridge and puddles unmounted per user-directed clean restart.
-            Component definitions retained below (dead) for recoverability;
-            animals/trees/HDRI will be re-integrated after the user's Blender
-            assembly is approved. Sahara environment untouched. */}
+        <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
+        <React.Suspense fallback={null}>
+          <AmazonRebuild />
+        </React.Suspense>
         <FallenLogs />
-        {/* kapok/brazilnut focus cams (2026-12-15): explicit SE viewpoints —
-            the inherited camera direction put these shots inside the trunk
-            crown / a black canopy interior. */}
-        <Emergent pos={[-14, groundAt(-14, -10), -10]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [-14, groundAt(-14, -10) + 5, -10], 14, [-4.5, groundAt(-14, -10) + 4.2, 1.5])} />
-        <Emergent pos={[13, groundAt(13, 12), 12]} onPlant={() => pickPlant(AMAZON_PLANTS[0], [13, groundAt(13, 12) + 5, 12], 14, [22.5, groundAt(13, 12) + 4.2, 23])} />
-        <CanopyTree pos={[9, groundAt(9, -14), -14]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[2], [9, groundAt(9, -14) + 3, -14], 10.5, [16.5, groundAt(9, -14) + 3.6, -5.5])} />
-        <CanopyTree pos={[-19, groundAt(-19, 3), 3]} h={4.6} onPlant={() => pickPlant(AMAZON_PLANTS[1], [-19, groundAt(-19, 3) + 3, 3], 10.5)} />
-        <CanopyTree pos={[-10, groundAt(-10, 9), 9]} h={4.2} onPlant={() => pickPlant(AMAZON_PLANTS[3], [-10, groundAt(-10, 9) + 3, 9], 10)} />
-        <CanopyTree pos={[17, groundAt(17, 2), 2]} h={6} assetKey="mahogany" onPlant={() => pickPlant(AMAZON_PLANTS[7], [17, groundAt(17, 2) + 3.5, 2], 12)} />
-        <WaterLily pos={[riverXAt(10) + 1.2, -0.35, 10]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(10) + 1.2, 0.2, 10], 7)} />
-        <WaterLily pos={[riverXAt(-12) - 1.4, -0.35, -12]} onPlant={() => pickPlant(AMAZON_PLANTS[5], [riverXAt(-12) - 1.4, 0.2, -12], 7)} />
-        <HeliconiaMarker pos={[-7, groundAt(-7, -3), -3]} onClick={() => pickPlant(AMAZON_PLANTS[4], [-7, groundAt(-7, -3) + 0.9, -3], 6)} />
-        <OrchidMarker pos={[5, 5.6, -8]} onClick={() => pickPlant(AMAZON_PLANTS[6], [5, 5.9, -8], 6)} />
         {ALL_AMAZON_ANIMALS.map(sp => {
           const s = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
           const isDolphin = sp.id === 'dolphin';
@@ -1681,10 +1652,8 @@ export function AmazonExplorer() {
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p,
         p.id === 'kapok' ? <Emergent pos={[0, 0, 0]} />
-        : p.id === 'lily' ? <WaterLily pos={[0, 0, 0]} />
-        : p.id === 'heliconia' ? <HeliconiaMarker pos={[0, 0, 0]} />
-        : p.id === 'orchid' ? <OrchidMarker pos={[0, 0, 0]} />
-        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'brazilnut' ? 'brazilnut' : p.id === 'rubber' ? 'rubber' : p.id === 'acai' ? 'acai' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
+        : p.id === 'mahogany' ? <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey='mahogany' />
+        : <CanopyTree pos={[0, 0, 0]} h={4.4} assetKey={p.id === 'kapok' ? 'kapok' : p.id === 'mahogany' ? 'mahogany' : undefined} />,
         'amazon'))} />}
       <AnimatePresence>
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
