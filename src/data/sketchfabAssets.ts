@@ -339,8 +339,8 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
   // explorer. File removed from public/; macaw slot back to awaiting-user
   // (AMZ-ANI-08). Wattinstitution macaw also rejected (taxidermy mount).
   // SUPERSEDED (2026-12-15 quality improvement): rt699448 macaw integrated
-  // NEW (2026-12-16): wolf for Sahara environment.
   {
+    // NEW (2026-12-16): wolf for Sahara environment.
     key: 'animal:wolf',
     uid: 'fdf0a7577fbf4d91b12f820b81f375ec',
     title: 'Midium poly Wolf animal 3D model free',
