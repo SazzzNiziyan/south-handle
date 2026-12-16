@@ -25,6 +25,12 @@ export interface ExplorationSubject {
 }
 
 function relightUnlit(scene: THREE.Object3D) {
+  // Returns the materials created by this conversion (clone-owned). All other
+  // materials on the clone are SHARED with the useGLTF cache — and with any
+  // biome-view clones of the same GLB still on screen — so unmount cleanup
+  // must dispose only these (see GLBSubject). Disposing shared cache
+  // materials/textures freed GPU resources the Sahara scene was still using.
+  const created: THREE.Material[] = [];
   scene.traverse(o => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -33,9 +39,10 @@ function relightUnlit(scene: THREE.Object3D) {
     const convert = (m: THREE.Material) => {
       const mat = m as THREE.MeshBasicMaterial & { map?: THREE.Texture | null };
       if (!('isMeshBasicMaterial' in mat) || !mat.isMeshBasicMaterial) return m;
-      return new THREE.MeshStandardMaterial({
+      const lit = new THREE.MeshStandardMaterial({
         color: mat.color?.clone() ?? new THREE.Color('#ffffff'),
         map: mat.map ?? null,
+        vertexColors: mat.vertexColors,
         roughness: 0.85,
         metalness: 0,
         envMapIntensity: 0.8,
@@ -43,10 +50,13 @@ function relightUnlit(scene: THREE.Object3D) {
         transparent: mat.transparent,
         opacity: mat.opacity,
       });
+      created.push(lit);
+      return lit;
     };
     if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(convert);
     else if (mesh.material) mesh.material = convert(mesh.material);
   });
+  return created;
 }
 
 function normalizeForStage(scene: THREE.Object3D, asset?: SketchfabAsset) {
@@ -67,27 +77,23 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
   const { scene } = useGLTF(asset.glbPath);
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
-    relightUnlit(clone);
-    return normalizeForStage(clone, asset);
+    const created = relightUnlit(clone);
+    normalizeForStage(clone, asset);
+    return { clone, created };
   }, [scene, asset]);
   useEffect(() => () => {
-    prepared.traverse(o => {
+    // Dispose only clone-owned resources: geometry follows the LODModel
+    // precedent (dispose is safe — three re-uploads on reuse), but materials
+    // are disposed ONLY if relightUnlit created them for this clone. Shared
+    // cache materials/textures (also referenced by the biome view behind
+    // this overlay) must survive immersive unmount untouched.
+    prepared.clone.traverse(o => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      mats.forEach(m => {
-        const std = m as THREE.MeshStandardMaterial;
-        std.map?.dispose();
-        std.bumpMap?.dispose();
-        std.normalMap?.dispose();
-        std.roughnessMap?.dispose();
-        std.metalnessMap?.dispose();
-        m.dispose();
-      });
+      if (mesh.isMesh) mesh.geometry.dispose();
     });
+    prepared.created.forEach(m => m.dispose());
   }, [prepared]);
-  return <primitive object={prepared} />;
+  return <primitive object={prepared.clone} />;
 }
 
 class SubjectBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
