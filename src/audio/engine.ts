@@ -25,6 +25,7 @@ class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ambientGain: GainNode | null = null;
+  private shipGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
@@ -45,6 +46,11 @@ class AudioEngine {
   environment: Soundscape = 'space';
   /** Independent ambient level (0..1); default ~18% so beds sit under music. */
   ambientVolume = 0.18;
+  /** Independent ship-sound level (0..1) for the ship hum/whoosh bus. The pad
+      previously reached the master scaled by ambientVolume (default 0.18), so
+      0.18 keeps the same perceived level now that it has its own bus. */
+  shipOn = true;
+  shipVolume = 0.18;
   private deckEls: HTMLAudioElement[] = [];
   private deckGains: GainNode[] = [];
   private activeDeck = 0;
@@ -75,6 +81,8 @@ class AudioEngine {
       this.musicOn = bool('musicOn', this.musicOn);
       this.ambientVolume = num('ambientVolume', this.ambientVolume);
       this.ambientOn = bool('ambientOn', this.ambientOn);
+      this.shipVolume = num('shipVolume', this.shipVolume);
+      this.shipOn = bool('shipOn', this.shipOn);
       this.sfxOn = bool('sfxOn', this.sfxOn);
       if (d.repeatMode === 'off' || d.repeatMode === 'all' || d.repeatMode === 'one') this.repeatMode = d.repeatMode;
       if (typeof d.currentTrackId === 'string' && trackById(d.currentTrackId)) this.currentTrackId = d.currentTrackId;
@@ -84,7 +92,8 @@ class AudioEngine {
     try {
       localStorage.setItem(AUDIO_STORE_KEY, JSON.stringify({
         volume: this.volume, muted: this.muted, musicVolume: this.musicVolume, musicOn: this.musicOn,
-        ambientVolume: this.ambientVolume, ambientOn: this.ambientOn, sfxOn: this.sfxOn,
+        ambientVolume: this.ambientVolume, ambientOn: this.ambientOn,
+        shipVolume: this.shipVolume, shipOn: this.shipOn, sfxOn: this.sfxOn,
         currentTrackId: this.currentTrackId, repeatMode: this.repeatMode,
       }));
     } catch { /* ignore */ }
@@ -97,6 +106,8 @@ class AudioEngine {
   getMusicOn() { return this.musicOn; }
   getAmbientVolume() { return this.ambientVolume; }
   getAmbientOn() { return this.ambientOn; }
+  getShipVolume() { return this.shipVolume; }
+  getShipOn() { return this.shipOn; }
   getSfxOn() { return this.sfxOn; }
   getEnvironment() { return this.environment; }
   subscribeMusic(fn: () => void): () => void {
@@ -124,6 +135,7 @@ class AudioEngine {
     this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
     this.master.connect(ctx.destination);
     this.ambientGain = ctx.createGain(); this.ambientGain.gain.value = this.ambientOn ? this.ambientVolume : 0; this.ambientGain.connect(this.master);
+    this.shipGain = ctx.createGain(); this.shipGain.gain.value = this.shipOn ? this.shipVolume : 0; this.shipGain.connect(this.master);
     this.sfxGain = ctx.createGain(); this.sfxGain.gain.value = this.sfxOn ? 1 : 0; this.sfxGain.connect(this.master);
     /* Independent cinematic music bus — separate gain + lowpass so music
        fades/volume never disturb ambience or SFX, and vice versa. */
@@ -152,6 +164,14 @@ class AudioEngine {
     this.savePersisted();
   }
   setSfxOn(on: boolean) { this.sfxOn = on; if (this.sfxGain && this.ctx) this.sfxGain.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); this.savePersisted(); }
+  /* Ship bus: muting only zeroes the gain — shipVolume is retained, so
+     unmuting instantly restores the previous level. */
+  setShipOn(on: boolean) { this.shipOn = on; if (this.shipGain && this.ctx) this.shipGain.gain.setTargetAtTime(on ? this.shipVolume : 0, this.ctx.currentTime, 0.12); this.savePersisted(); }
+  setShipVolume(v: number) {
+    this.shipVolume = Math.max(0, Math.min(1, v));
+    if (this.shipGain && this.ctx) this.shipGain.gain.setTargetAtTime(this.shipOn ? this.shipVolume : 0, this.ctx.currentTime, 0.12);
+    this.savePersisted();
+  }
   setMusicVolume(v: number) {
     this.musicVolume = Math.max(0, Math.min(1, v));
     if (this.musicGain && this.ctx && this.musicOn && !this.muted) this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.6, this.ctx.currentTime, 0.4);
@@ -254,12 +274,14 @@ class AudioEngine {
     this.musicTimer = window.setInterval(tick, 8000);
   }
 
-  /* ---- ambient pad: slow evolving chord (Am9 – Fmaj7 – Cmaj9 – G6) ---- */
+  /* ---- ship pad: slow evolving chord (Am9 – Fmaj7 – Cmaj9 – G6). This is the
+     ship's continuous ambient hum; it now feeds the independent ship bus
+     instead of ambientGain so the Ship slider/mute controls it alone. ---- */
   private startPad() {
     const ctx = this.ctx!;
     const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 420; filter.Q.value = 0.4;
     const g = ctx.createGain(); g.gain.value = 0.045;
-    filter.connect(g); g.connect(this.ambientGain!);
+    filter.connect(g); g.connect(this.shipGain!);
     const chords = [
       [110, 164.81, 220, 329.63],      // Am9
       [87.31, 130.81, 174.61, 261.63], // Fmaj7
@@ -338,7 +360,7 @@ class AudioEngine {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
     }
-    // 'space' = pad only (already running)
+    // 'space' = no environment noise layers (ship pad keeps running on its own bus)
   }
 
   /* ---- one-shot SFX (all subtle) ---- */
@@ -356,8 +378,8 @@ class AudioEngine {
     o.start(t); o.stop(t + dur + 0.05);
   }
   select() { this.tone(740, 1180, 0.35, 0.05); }
-  zoom() {
-    if (!this.ctx || !this.sfxOn || this.muted) return;
+  zoom(out?: GainNode) {
+    if (!this.ctx || this.muted || (!out && !this.sfxOn)) return;
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer();
     const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
@@ -368,12 +390,12 @@ class AudioEngine {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.05, t + 0.18);
     g.gain.exponentialRampToValueAtTime(0.001, t + 1.15);
-    src.connect(f); f.connect(g); g.connect(this.sfxGain!);
+    src.connect(f); f.connect(g); g.connect(out ?? this.sfxGain!);
     src.start(t); src.stop(t + 1.2);
   }
   discovery() { this.tone(880, 880, 0.5, 0.045); this.tone(1318, 1318, 0.7, 0.04, 'sine', 0.14); }
   monument() { [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, f, 0.9, 0.03, 'sine', i * 0.09)); }
-  shipWhoosh() { this.zoom(); }
+  shipWhoosh() { this.zoom(this.shipGain ?? undefined); }
 
   /* ---- soundtrack MP3 player: TWO decks (elements) alternating through
      per-deck GainNodes into the shared mp3 bus gain -> master. Crossfades
