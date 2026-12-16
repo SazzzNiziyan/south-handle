@@ -204,7 +204,7 @@ export default function AudioControls({ view }: { view?: string } = {}) {
                   className={`px-2.5 py-1 rounded-full text-[11px] capitalize border ${env === e ? 'border-amber-300 bg-amber-300/15 text-amber-100' : 'border-white/10 text-slate-400 hover:bg-white/10'}`}>{e}</button>
               ))}
             </div>
-            <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Soundtrack MP3s play locally with 3-second crossfades (supplied files, unreleased for distribution); ambience and effects are synthesized live.</p>
+            <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Soundtrack MP3s play locally with 3-second crossfades (supplied files, unreleased for distribution); ambience loops are supplied recordings with synthesized fallback, and effects are synthesized live.</p>
           </motion.div>
         )}
       </AnimatePresence>

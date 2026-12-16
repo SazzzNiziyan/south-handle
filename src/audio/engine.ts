@@ -1,10 +1,14 @@
 /* SOLARIS audio engine.
-   Ambience + SFX are synthesized live with WebAudio. The music player plays
+   Ambience loops are user-supplied recordings (registry:
+   src/data/ambienceLoops.ts) played as looped decks on the ambient bus; the
+   synthesized noise layers remain only as a load-failure fallback. SFX are
+   synthesized live with WebAudio. The music player plays
    user-supplied soundtrack MP3s (registry: src/data/musicTracks.ts) through a
    single HTMLAudioElement on its own gain bus; the legacy synth film score
    yields the music bus whenever a soundtrack track is active.
    Nothing plays until start() is called from an explicit user gesture. */
 import { DEFAULT_TRACK_ID, MUSIC_TRACKS, nextTrackId, trackById } from '../data/musicTracks';
+import { ambienceLoopFor } from '../data/ambienceLoops';
 
 export type Soundscape = 'space' | 'sahara' | 'amazon' | 'city';
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -53,6 +57,10 @@ class AudioEngine {
   shipVolume = 0.18;
   private deckEls: HTMLAudioElement[] = [];
   private deckGains: GainNode[] = [];
+  private ambEls: HTMLAudioElement[] = [];
+  private ambGains: GainNode[] = [];
+  private ambActive = 0;
+  private ambGen = 0;
   private activeDeck = 0;
   private mp3Gain: GainNode | null = null;
   private mp3Active = false;
@@ -144,6 +152,7 @@ class AudioEngine {
     this.musicFilter.connect(this.musicGain); this.musicGain.connect(this.master);
     this.started = true;
     this.startPad();
+    this.ensureAmbience();
     this.applyEnvironment(this.environment);
     // Opening music: soundtrack MP3 playback owns the music bus from the
     // first gesture (default Soft Piano, or the persisted last track). The
@@ -310,14 +319,75 @@ class AudioEngine {
     if (!this.ctx || !this.started) return;
     this.applyEnvironment(env);
   }
-  private applyEnvironment(env: Soundscape) {
-    const ctx = this.ctx!, out = this.ambientGain!;
-    // fade out + stop all existing env layers
+  private stopSynthEnvironment() {
+    if (!this.ctx || !this.ambientGain) return;
+    const ctx = this.ctx;
+    // fade out + stop all existing synthesized env layers
     for (const [k, v] of this.envNodes) {
       try { v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.4); const stop = v.stop; setTimeout(stop, 1600); } catch {}
       this.envNodes.delete(k);
     }
     if (this.birdTimer) { clearInterval(this.birdTimer); this.birdTimer = null; }
+  }
+
+  /* Supplied ambience loops: TWO looping decks alternating through per-deck
+     gains into the shared ambientGain bus (so the Ambient slider/mute keeps
+     working). Environment switches crossfade over 1.2 s; a generation counter
+     makes superseded switches inert. */
+  private ensureAmbience() {
+    if (this.ambEls.length || !this.ctx || !this.ambientGain) return;
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.loop = true;
+      const src = this.ctx.createMediaElementSource(el);
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      src.connect(g); g.connect(this.ambientGain);
+      this.ambEls.push(el); this.ambGains.push(g);
+      el.addEventListener('error', () => {
+        if (i === this.ambActive) this.applySynthEnvironment(this.environment);
+      });
+    }
+  }
+
+  private applyEnvironment(env: Soundscape) {
+    this.stopSynthEnvironment();
+    const loop = ambienceLoopFor(env);
+    this.ensureAmbience();
+    if (!this.ctx || !this.ambEls.length) { this.applySynthEnvironment(env); return; }
+    const gen = ++this.ambGen;
+    const from = this.ambActive, to = 1 - from;
+    const fromEl = this.ambEls[from], toEl = this.ambEls[to];
+    const fromGain = this.ambGains[from], toGain = this.ambGains[to];
+    const t = this.ctx.currentTime;
+    fromGain.gain.cancelScheduledValues(t);
+    fromGain.gain.setValueAtTime(fromGain.gain.value, t);
+    fromGain.gain.linearRampToValueAtTime(0, t + 1.2);
+    toEl.src = loop.src;
+    toEl.loop = true;
+    toEl.load();
+    toGain.gain.cancelScheduledValues(t);
+    toGain.gain.setValueAtTime(0, t);
+    toGain.gain.linearRampToValueAtTime(1, t + 1.2);
+    this.ambActive = to;
+    toEl.play().catch(() => { if (gen === this.ambGen) this.applySynthEnvironment(env); });
+    window.setTimeout(() => {
+      if (gen !== this.ambGen) return;
+      fromEl.pause();
+      fromEl.removeAttribute('src');
+      fromEl.load();
+      const now = this.ctx!.currentTime;
+      fromGain.gain.cancelScheduledValues(now); fromGain.gain.setValueAtTime(0, now);
+    }, 1400);
+  }
+
+  /* Synthesized environment layers — fallback only. Used if a supplied
+     ambience loop fails to load or play, so an environment never drops to
+     unexpected silence. Supplied recordings (ambienceLoops.ts) are primary. */
+  private applySynthEnvironment(env: Soundscape) {
+    this.stopSynthEnvironment();
+    if (!this.ctx || !this.ambientGain) return;
+    const ctx = this.ctx, out = this.ambientGain;
     const mkNoise = (type: BiquadFilterType, freq: number, q: number, gainVal: number, key: string, lfoRate?: number, lfoDepth?: number) => {
       const src = ctx.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
       const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -360,7 +430,7 @@ class AudioEngine {
       mkNoise('bandpass', 900, 0.5, 0.016, 'citywash', 0.11, 0.006); // distant city wash
       mkNoise('lowpass', 240, 0.4, 0.02, 'citylow');                  // traffic rumble bed
     }
-    // 'space' = no environment noise layers (ship pad keeps running on its own bus)
+    // 'space' = no synthesized noise layers in fallback either (ship pad only)
   }
 
   /* ---- one-shot SFX (all subtle) ---- */
