@@ -8,7 +8,7 @@ import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
 import { sketchfabAsset, sketchfabAssetForPlant, sketchfabAssetForSpecies } from '../data/sketchfabAssets'
-import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff, Loader2, AlertTriangle, RefreshCw, Leaf, Trees } from 'lucide-react'
+import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff, Loader2, AlertTriangle, RefreshCw, Leaf, Trees, Navigation, MousePointer2 } from 'lucide-react'
 import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } from '../data/desertHeight'
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
@@ -259,337 +259,9 @@ function LoadingScreen({ label, icon, progress, error, onRetry }: LoadingScreenP
   );
 }
 
-/* Amazon rainforest loading screen with rotating tree and Lion Dash mini-game */
+/* Amazon rainforest loading screen with rotating tree (no mini-game) */
 function AmazonLoadingScreen({ label, progress, error, onRetry, isLoading = true }: { label: string; progress?: number; error?: string | null; onRetry?: () => void; isLoading: boolean }) {
-  const [gameState, setGameState] = useState<{
-    lionY: number;
-    velocity: number;
-    obstacles: Array<{ x: number; type: 'rock' | 'branch' }>;
-    fireflies: Array<{ x: number; y: number }>;
-    score: number;
-    isJumping: boolean;
-    gameOver: boolean;
-    animationId: number;
-  }>({
-    lionY: 0,
-    velocity: 0,
-    obstacles: [],
-    fireflies: [],
-    score: 0,
-    isJumping: false,
-    gameOver: false,
-    animationId: 0,
-  });
-
-  const gameRef = useRef<HTMLCanvasElement>(null);
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-
-  // Use a dummy timestamp to trigger re-renders for animation
-  const [timestamp, setTimestamp] = useState(0);
-  useEffect(() => {
-    if (!isLoading || error || reducedMotion) return;
-    const interval = setInterval(() => setTimestamp(t => t + 1), 16);
-    return () => clearInterval(interval);
-  }, [isLoading, error, reducedMotion]);
-
-  // Game loop
-  useEffect(() => {
-    if (!isLoading || error || reducedMotion) return;
-    
-    const canvas = gameRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const resize = () => {
-      canvas.width = canvas.offsetWidth * window.devicePixelRatio;
-      canvas.height = canvas.offsetHeight * window.devicePixelRatio;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    let lastTime = 0;
-    const gameSpeed = 200; // pixels per second
-    const gravity = 1200;
-    const jumpForce = -500;
-    const obstacleSpawnRate = 1.5;
-    const fireflySpawnRate = 2;
-    let lastObstacleSpawn = 0;
-    let lastFireflySpawn = 0;
-
-    const resetGame = () => {
-      setGameState({
-        lionY: 0,
-        velocity: 0,
-        obstacles: [],
-        fireflies: [],
-        score: 0,
-        isJumping: false,
-        gameOver: false,
-        animationId: 0,
-      });
-    };
-
-    const jump = () => {
-      setGameState(prev => {
-        if (prev.gameOver || prev.isJumping) return prev;
-        return { ...prev, velocity: jumpForce, isJumping: true };
-      });
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp') {
-        e.preventDefault();
-        jump();
-      }
-    };
-
-    const handleTouch = (e: TouchEvent) => {
-      e.preventDefault();
-      jump();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    canvas.addEventListener('touchstart', handleTouch, { passive: false });
-
-    const gameLoop = (timestamp: number) => {
-      if (!isLoading || error) return;
-      
-      const dt = (timestamp - lastTime) / 1000;
-      lastTime = timestamp;
-
-      setGameState(prev => {
-        if (prev.gameOver) return prev;
-
-        // Physics
-        let newVelocity = prev.velocity + gravity * dt;
-        let newLionY = prev.lionY + newVelocity * dt;
-        let newIsJumping = true;
-
-        // Ground collision
-        if (newLionY >= 0) {
-          newLionY = 0;
-          newVelocity = 0;
-          newIsJumping = false;
-        }
-
-        // Spawn obstacles
-        const newObstacles = [...prev.obstacles];
-        lastObstacleSpawn += dt;
-        if (lastObstacleSpawn >= obstacleSpawnRate) {
-          lastObstacleSpawn = 0;
-          newObstacles.push({
-            x: canvas.width / window.devicePixelRatio + 50,
-            type: Math.random() > 0.5 ? 'rock' : 'branch',
-          });
-        }
-
-        // Move obstacles
-        for (let i = newObstacles.length - 1; i >= 0; i--) {
-          newObstacles[i].x -= gameSpeed * dt;
-          // Check collision with lion (lion at x=80)
-          const lionX = 80;
-          const lionWidth = 60;
-          const lionHeight = 40;
-          const obstacle = newObstacles[i];
-          const obsWidth = 30;
-          const obsHeight = obstacle.type === 'rock' ? 30 : 20;
-          const obsY = obstacle.type === 'rock' ? 0 : -20;
-          
-          if (lionX + lionWidth > obstacle.x && lionX < obstacle.x + obsWidth &&
-              -lionY + lionHeight > obsY && -lionY < obsY + obsHeight) {
-            return { ...prev, gameOver: true };
-          }
-          
-          // Remove off-screen obstacles
-          if (obstacle.x < -obsWidth) {
-            newObstacles.splice(i, 1);
-            // Increase score when passing obstacle
-            if (obstacle.x + obsWidth < lionX) {
-              // Score handled separately
-            }
-          }
-        }
-
-        // Spawn fireflies
-        const newFireflies = [...prev.fireflies];
-        lastFireflySpawn += dt;
-        if (lastFireflySpawn >= fireflySpawnRate) {
-          lastFireflySpawn = 0;
-          newFireflies.push({
-            x: canvas.width / window.devicePixelRatio + 50,
-            y: -Math.random() * 100 - 50,
-          });
-        }
-
-        // Move fireflies
-        for (let i = newFireflies.length - 1; i >= 0; i--) {
-          newFireflies[i].x -= gameSpeed * dt;
-          
-          // Check collection
-          const lionX = 80;
-          const fly = newFireflies[i];
-          if (Math.abs(fly.x - lionX) < 30 && Math.abs(fly.y - (-newLionY)) < 30) {
-            newFireflies.splice(i, 1);
-            return { ...prev, score: prev.score + 10, fireflies: newFireflies, obstacles: newObstacles, lionY: newLionY, velocity: newVelocity, isJumping: newIsJumping };
-          }
-          
-          if (fly.x < -20) newFireflies.splice(i, 1);
-        }
-
-        return { ...prev, lionY: newLionY, velocity: newVelocity, isJumping: newIsJumping, obstacles: newObstacles, fireflies: newFireflies };
-      });
-
-      // Render
-      const state = gameState;
-      const width = canvas.width;
-      const height = canvas.height;
-      const dpr = window.devicePixelRatio;
-      
-      ctx.clearRect(0, 0, width, height);
-      
-      // Draw background gradient
-      const grad = ctx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, '#1a3a2a');
-      grad.addColorStop(1, '#0d1f15');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Draw ground
-      ctx.fillStyle = '#2d4a20';
-      ctx.fillRect(0, height - 20 * dpr, width, 20 * dpr);
-
-      // Draw lion (simple 2D sprite)
-      const lionX = 80 * dpr;
-      const lionY = (height - 20 * dpr) + state.lionY * dpr;
-      const lionW = 60 * dpr;
-      const lionH = 40 * dpr;
-      
-      // Lion body
-      ctx.fillStyle = '#e8b86d';
-      ctx.beginPath();
-      ctx.ellipse(lionX + lionW/2, lionY + lionH/2, lionW/2, lionH/2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      
-      // Lion head
-      ctx.fillStyle = '#e8b86d';
-      ctx.beginPath();
-      ctx.ellipse(lionX + lionW * 0.85, lionY + lionH * 0.3, lionW * 0.35, lionH * 0.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      
-      // Mane
-      ctx.fillStyle = '#c48b2e';
-      ctx.beginPath();
-      ctx.ellipse(lionX + lionW * 0.7, lionY + lionH * 0.35, lionW * 0.45, lionH * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      
-      // Legs (running animation)
-      const legOffset = Math.sin(timestamp / 100) * 5 * dpr;
-      ctx.fillStyle = '#d4a04a';
-      // Front legs
-      ctx.fillRect(lionX + 15 * dpr, lionY + lionH - 5 * dpr + legOffset, 8 * dpr, 15 * dpr);
-      ctx.fillRect(lionX + 35 * dpr, lionY + lionH - 5 * dpr - legOffset, 8 * dpr, 15 * dpr);
-      // Back legs
-      ctx.fillRect(lionX + 45 * dpr, lionY + lionH - 5 * dpr - legOffset, 8 * dpr, 15 * dpr);
-      ctx.fillRect(lionX + 55 * dpr, lionY + lionH - 5 * dpr + legOffset, 8 * dpr, 15 * dpr);
-
-      // Tail
-      ctx.strokeStyle = '#e8b86d';
-      ctx.lineWidth = 3 * dpr;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(lionX + lionW * 0.1, lionY + lionH * 0.6);
-      ctx.quadraticCurveTo(
-        lionX + 5 * dpr * Math.sin(timestamp / 200),
-        lionY + lionH * 0.8,
-        lionX - 10 * dpr,
-        lionY + lionH * 1.1
-      );
-      ctx.stroke();
-
-      // Draw obstacles
-      state.obstacles.forEach(obs => {
-        const x = obs.x * dpr;
-        const y = height - 20 * dpr;
-        if (obs.type === 'rock') {
-          ctx.fillStyle = '#4a4a4a';
-          ctx.beginPath();
-          ctx.ellipse(x, y, 15 * dpr, 15 * dpr, 0, 0, Math.PI * 2);
-          ctx.fill();
-          // Highlight
-          ctx.fillStyle = '#6a6a6a';
-          ctx.beginPath();
-          ctx.ellipse(x - 5 * dpr, y - 5 * dpr, 5 * dpr, 5 * dpr, 0, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = '#5d3a1a';
-          ctx.fillRect(x - 15 * dpr, y - 20 * dpr, 30 * dpr, 20 * dpr);
-          // Branches
-          ctx.strokeStyle = '#4a2a10';
-          ctx.lineWidth = 2 * dpr;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(x, y - 20 * dpr);
-          ctx.lineTo(x - 15 * dpr, y - 35 * dpr);
-          ctx.moveTo(x, y - 20 * dpr);
-          ctx.lineTo(x + 15 * dpr, y - 35 * dpr);
-          ctx.stroke();
-        }
-      });
-
-      // Draw fireflies
-      state.fireflies.forEach(fly => {
-        const x = fly.x * dpr;
-        const y = (height - 20 * dpr) + fly.y * dpr;
-        const pulse = (Math.sin(timestamp / 200) + 1) * 0.5;
-        ctx.fillStyle = `rgba(255, 220, 100, ${0.5 + pulse * 0.5})`;
-        ctx.beginPath();
-        ctx.arc(x, y, 4 * dpr * (0.5 + pulse * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-        // Glow
-        ctx.shadowColor = '#ffdc64';
-        ctx.shadowBlur = 10 * dpr;
-        ctx.beginPath();
-        ctx.arc(x, y, 3 * dpr, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      });
-
-      // Draw score
-      ctx.fillStyle = '#f5e3b8';
-      ctx.font = `bold ${18 * dpr}px Space Grotesk, sans-serif`;
-      ctx.textAlign = 'left';
-      ctx.fillText(`Score: ${state.score}`, 20 * dpr, 30 * dpr);
-
-      // Game over overlay
-      if (state.gameOver) {
-        ctx.fillStyle = 'rgba(10, 18, 38, 0.85)';
-        ctx.fillRect(0, 0, width, height);
-        ctx.fillStyle = '#ff6b6b';
-        ctx.font = `bold ${28 * dpr}px Space Grotesk, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('Game Over!', width / 2, height / 2 - 20 * dpr);
-        ctx.fillStyle = '#f5e3b8';
-        ctx.font = `${18 * dpr}px Space Grotesk, sans-serif`;
-        ctx.fillText(`Final Score: ${state.score}`, width / 2, height / 2 + 20 * dpr);
-        ctx.fillStyle = '#a0d8a0';
-        ctx.font = `${16 * dpr}px Space Grotesk, sans-serif`;
-        ctx.fillText('Loading will continue...', width / 2, height / 2 + 60 * dpr);
-      }
-
-      requestAnimationFrame(gameLoop);
-    };
-
-    const animationId = requestAnimationFrame(gameLoop);
-    setGameState(prev => ({ ...prev, animationId }));
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      canvas.removeEventListener('touchstart', handleTouch);
-      window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animationId);
-    };
-  }, [isLoading, error, reducedMotion, timestamp]);
 
   return (
     <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
@@ -597,39 +269,54 @@ function AmazonLoadingScreen({ label, progress, error, onRetry, isLoading = true
       <div className="relative w-32 h-48 pointer-events-none flex-shrink-0">
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-20 bg-gradient-to-t from-[#2d4a20] to-[#1a3a2a] rounded-t-full" />
         {/* Tree canopy layers */}
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 transform-gpu"
-          style={{ transformOrigin: 'center 100%' }}
-        >
-          {/* Bottom canopy layer */}
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-16 bg-gradient-to-br from-[#1a5c2e] to-[#0d3d1a] rounded-full opacity-90 blur-sm" />
-          {/* Middle canopy layer */}
-          <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-20 h-14 bg-gradient-to-br from-[#228b3e] to-[#155d2a] rounded-full opacity-85" />
-          {/* Top canopy layer */}
-          <div className="absolute bottom-22 left-1/2 -translate-x-1/2 w-16 h-12 bg-gradient-to-br from-[#2eb85e] to-[#1a7a3a] rounded-full opacity-80" />
-          {/* Emergent layer */}
-          <div className="absolute bottom-30 left-1/2 -translate-x-1/2 w-8 h-10 bg-gradient-to-t from-[#3ecf6e] to-[#259a4a] rounded-full opacity-75" />
-          {/* Vines hanging */}
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-30 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-60" />
-          <div className="absolute bottom-0 left-1/2 translate-x-[8px] w-0.5 h-24 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-40" />
-          <div className="absolute bottom-0 left-1/2 -translate-x-[8px] w-0.5 h-20 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-30" />
-        </motion.div>
+        {!reducedMotion && (
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
+            className="absolute bottom-20 left-1/2 -translate-x-1/2 transform-gpu"
+            style={{ transformOrigin: 'center 100%' }}
+          >
+            {/* Bottom canopy layer */}
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-16 bg-gradient-to-br from-[#1a5c2e] to-[#0d3d1a] rounded-full opacity-90 blur-sm" />
+            {/* Middle canopy layer */}
+            <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-20 h-14 bg-gradient-to-br from-[#228b3e] to-[#155d2a] rounded-full opacity-85" />
+            {/* Top canopy layer */}
+            <div className="absolute bottom-22 left-1/2 -translate-x-1/2 w-16 h-12 bg-gradient-to-br from-[#2eb85e] to-[#1a7a3a] rounded-full opacity-80" />
+            {/* Emergent layer */}
+            <div className="absolute bottom-30 left-1/2 -translate-x-1/2 w-8 h-10 bg-gradient-to-t from-[#3ecf6e] to-[#259a4a] rounded-full opacity-75" />
+            {/* Vines hanging */}
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-30 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-60" />
+            <div className="absolute bottom-0 left-1/2 translate-x-[8px] w-0.5 h-24 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-40" />
+            <div className="absolute bottom-0 left-1/2 -translate-x-[8px] w-0.5 h-20 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-30" />
+          </motion.div>
+        )}
+        {reducedMotion && (
+          <div className="absolute bottom-20 left-1/2 -translate-x-1/2 transform-gpu" style={{ transformOrigin: 'center 100%' }}>
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-24 h-16 bg-gradient-to-br from-[#1a5c2e] to-[#0d3d1a] rounded-full opacity-90 blur-sm" />
+            <div className="absolute bottom-12 left-1/2 -translate-x-1/2 w-20 h-14 bg-gradient-to-br from-[#228b3e] to-[#155d2a] rounded-full opacity-85" />
+            <div className="absolute bottom-22 left-1/2 -translate-x-1/2 w-16 h-12 bg-gradient-to-br from-[#2eb85e] to-[#1a7a3a] rounded-full opacity-80" />
+            <div className="absolute bottom-30 left-1/2 -translate-x-1/2 w-8 h-10 bg-gradient-to-t from-[#3ecf6e] to-[#259a4a] rounded-full opacity-75" />
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0.5 h-30 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-60" />
+            <div className="absolute bottom-0 left-1/2 translate-x-[8px] w-0.5 h-24 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-40" />
+            <div className="absolute bottom-0 left-1/2 -translate-x-[8px] w-0.5 h-20 bg-gradient-to-b from-transparent via-[#2eb85e] to-[#155d2a] opacity-30" />
+          </div>
+        )}
         
         {/* Floating particles */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          {[1, 2, 3, 4, 5].map(i => (
-            <motion.div
-              key={i}
-              initial={{ y: 48, opacity: 0, scale: 0.5 }}
-              animate={{ y: [-48, 48], opacity: [0, 0.6, 0], scale: [0.5, 1, 0.5] }}
-              transition={{ duration: 4 + i * 0.8, repeat: Infinity, delay: i * 0.8, ease: 'easeInOut' }}
-              className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#3ecf6e]/60 blur-sm"
-              style={{ left: `calc(50% + ${(i - 3) * 12}px)` }}
-            />
-          ))}
-        </div>
+        {!reducedMotion && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
+            {[1, 2, 3, 4, 5].map(i => (
+              <motion.div
+                key={i}
+                initial={{ y: 48, opacity: 0, scale: 0.5 }}
+                animate={{ y: [-48, 48], opacity: [0, 0.6, 0], scale: [0.5, 1, 0.5] }}
+                transition={{ duration: 4 + i * 0.8, repeat: Infinity, delay: i * 0.8, ease: 'easeInOut' }}
+                className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#3ecf6e]/60 blur-sm"
+                style={{ left: `calc(50% + ${(i - 3) * 12}px)` }}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <p className="eyebrow text-emerald-200">{label}</p>
@@ -651,28 +338,6 @@ function AmazonLoadingScreen({ label, progress, error, onRetry, isLoading = true
           />
         )}
       </div>
-
-      {/* Score display */}
-      {!error && !reducedMotion && (
-        <div className="text-xs text-emerald-200/70 font-mono">
-          Lion Dash Score: {gameState.score}
-        </div>
-      )}
-
-      {/* Lion Dash Mini-Game */}
-      {!error && !reducedMotion && isLoading && (
-        <div className="relative w-full max-w-xs h-24 pointer-events-auto">
-          <canvas
-            ref={gameRef}
-            className="w-full h-full block bg-transparent"
-            style={{ touchAction: 'none' }}
-            aria-label="Lion Dash mini-game - press Space or tap to jump"
-          />
-          <div className="absolute bottom-2 left-2 right-2 text-center text-[10px] text-emerald-200/50">
-            Press Space or Tap to Jump
-          </div>
-        </div>
-      )}
 
       {/* Error state */}
       {error && (
@@ -1149,27 +814,12 @@ function Palm({ pos, s = 1, onClick, assetKey }: { pos: [number, number, number]
     </group>
   )
 }
-function Acacia({ pos, s = 1, onClick, assetKey }: { pos: [number, number, number]; s?: number; onClick?: () => void; assetKey?: string }) {
-  const acaciaAsset = assetKey ? sketchfabAssetForPlant(assetKey) : undefined;
-  const bark = useMemo(() => barkTexture(2), []);
-  const leaf = useMemo(() => leafAlphaTexture(), []);
+function Acacia({ pos, s = 1, onClick }: { pos: [number, number, number]; s?: number; onClick?: () => void }) {
+  const acaciaAsset = sketchfabAssetForPlant('umbrella-acacia');
   return (
     <group position={pos} scale={s} onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}>
       <LODModel asset={acaciaAsset}>
-      <mesh position={[0, 1.05, 0]} castShadow><cylinderGeometry args={[0.1, 0.22, 2.1, 8]} /><meshStandardMaterial map={bark} bumpMap={bark} bumpScale={0.4} color="#7a5c3e" roughness={1} /></mesh>
-      {/* branching limbs reaching the umbrella canopy */}
-      {[0.45, 1.3, 2.15, 3.0, 3.9, 4.8].map((a, i) => (
-        <mesh key={i} position={[Math.cos(a) * 0.55, 1.95, Math.sin(a) * 0.55]} rotation={[Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75]} castShadow>
-          <cylinderGeometry args={[0.035, 0.06, 1.25, 6]} /><meshStandardMaterial map={bark} color="#7a5c3e" roughness={1} />
-        </mesh>
-      ))}
-      {/* flat-topped umbrella canopy: layered alpha-leaf cards, not spheres */}
-      {[0, 1, 2].map(layer => (
-        <mesh key={layer} position={[layer * 0.22 - 0.2, 2.42 + layer * 0.1, (layer % 2) * 0.24 - 0.1]} rotation={[-Math.PI / 2 + 0.12 * layer, 0, layer * 0.5]} castShadow>
-          <planeGeometry args={[2.5 - layer * 0.35, 2.5 - layer * 0.35]} />
-          <meshStandardMaterial map={leaf} alphaTest={0.35} side={THREE.DoubleSide} color="#8aa868" roughness={0.95} />
-        </mesh>
-      ))}
+        <mesh><sphereGeometry args={[1, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
       </LODModel>
       <mesh><sphereGeometry args={[1, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
     </group>
@@ -1451,7 +1101,7 @@ export function SaharaExplorer() {
         <Palm pos={[12.5, 0.2, 4]} s={1.15} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [12.5, 2, 4], 9)} />
         <Palm pos={[8.2, 0.2, 8.4]} s={0.95} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [8.2, 2, 8.4], 9)} />
         <Palm pos={[10.5, 0.2, 3.2]} s={0.8} assetKey="datepalm" onClick={() => pickPlant(SAHARA_PLANTS[0], [10.5, 1.6, 3.2], 9)} />
-        <Acacia pos={[-4, groundY(-4, 12), 12]} s={1.2} assetKey="acacia" onClick={() => pickPlant(SAHARA_PLANTS[1], [-4, groundY(-4, 12) + 1.8, 12], 10)} />
+        <Acacia pos={[-4, groundY(-4, 12), 12]} s={1.2} onClick={() => pickPlant(SAHARA_PLANTS[1], [-4, groundY(-4, 12) + 1.8, 12], 10)} />
         <Acacia pos={[-12, groundY(-12, 2), 2]} s={0.9} onClick={() => pickPlant(SAHARA_PLANTS[1], [-12, groundY(-12, 2) + 1.8, 2], 10)} />
         <Tamarisk pos={[7.5, 0.25, 5]} assetKey="tamarisk" onClick={() => pickPlant(SAHARA_PLANTS[2], [7.5, 1.4, 5], 7)} />
         <Tamarisk pos={[12.8, 0.25, 8.6]} assetKey="tamarisk" onClick={() => pickPlant(SAHARA_PLANTS[2], [12.8, 1.4, 8.6], 7)} />
@@ -1504,7 +1154,7 @@ export function SaharaExplorer() {
       </div>}
       <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'sahara'))} />}
-      {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, p.id === 'datepalm' ? <Palm pos={[0, 0, 0]} s={1.15} assetKey="datepalm" /> : p.id === 'acacia' ? <Acacia pos={[0, 0, 0]} s={1.2} assetKey="acacia" /> : p.id === 'tamarisk' ? <Tamarisk pos={[0, 0, 0]} assetKey="tamarisk" /> : <GrassMarker />, 'sahara'))} />}
+      {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, p.id === 'datepalm' ? <Palm pos={[0, 0, 0]} s={1.15} assetKey="datepalm" /> : p.id === 'acacia' ? <Acacia pos={[0, 0, 0]} s={1.2} /> : p.id === 'tamarisk' ? <Tamarisk pos={[0, 0, 0]} assetKey="tamarisk" /> : <GrassMarker />, 'sahara'))} />}
       <AnimatePresence mode="popLayout">
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
       </AnimatePresence>
@@ -1633,6 +1283,194 @@ function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (
     </group>
   );
 }
+
+/* First-person exploration controls for Amazon */
+function FirstPersonControls({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
+  const { camera, gl, scene, pointer } = useThree();
+  const [isLocked, setIsLocked] = useState(false);
+  const velocity = useRef(new THREE.Vector3());
+  const direction = useRef(new THREE.Vector3());
+  const moveState = useRef({ forward: false, backward: false, left: false, right: false, jump: false, sprint: false });
+  const yawObject = useRef(new THREE.Object3D());
+  const pitchObject = useRef(new THREE.Object3D());
+  const canJump = useRef(false);
+  const prevTime = useRef(performance.now());
+
+  // Initialize camera hierarchy for first-person
+  useEffect(() => {
+    if (!enabled) return;
+    
+    yawObject.current.rotation.y = camera.rotation.y;
+    pitchObject.current.rotation.x = camera.rotation.x;
+    
+    yawObject.current.add(pitchObject.current);
+    pitchObject.current.add(camera);
+    scene.add(yawObject.current);
+    
+    // Position at home position
+    yawObject.current.position.set(18, 13, 22);
+    
+    return () => {
+      pitchObject.current.remove(camera);
+      yawObject.current.remove(pitchObject.current);
+      scene.remove(yawObject.current);
+    };
+  }, [enabled, camera, scene]);
+
+  // Pointer lock handling
+  useEffect(() => {
+    if (!enabled) return;
+    
+    const canvas = gl.domElement;
+    
+    const onClick = async () => {
+      if (!isLocked) {
+        try {
+          await canvas.requestPointerLock();
+        } catch (e) {
+          console.warn('Pointer lock failed:', e);
+        }
+      }
+    };
+    
+    const onPointerLockChange = () => {
+      setIsLocked(document.pointerLockElement === canvas);
+    };
+    
+    canvas.addEventListener('click', onClick);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
+    
+    return () => {
+      canvas.removeEventListener('click', onClick);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
+      if (isLocked) document.exitPointerLock();
+    };
+  }, [enabled, gl, isLocked]);
+
+  // Keyboard input
+  useEffect(() => {
+    if (!enabled) return;
+    
+    const onKeyDown = (e: KeyboardEvent) => {
+      switch (e.code) {
+        case 'KeyW': moveState.current.forward = true; break;
+        case 'KeyS': moveState.current.backward = true; break;
+        case 'KeyA': moveState.current.left = true; break;
+        case 'KeyD': moveState.current.right = true; break;
+        case 'ShiftLeft': case 'ShiftRight': moveState.current.sprint = true; break;
+        case 'Space': if (canJump.current) moveState.current.jump = true; break;
+        case 'KeyE': onToggle(); break; // Toggle back to orbit
+      }
+    };
+    
+    const onKeyUp = (e: KeyboardEvent) => {
+      switch (e.code) {
+        case 'KeyW': moveState.current.forward = false; break;
+        case 'KeyS': moveState.current.backward = false; break;
+        case 'KeyA': moveState.current.left = false; break;
+        case 'KeyD': moveState.current.right = false; break;
+        case 'ShiftLeft': case 'ShiftRight': moveState.current.sprint = false; break;
+      }
+    };
+    
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [enabled, onToggle]);
+
+  // Pointer movement (mouse look)
+  useEffect(() => {
+    if (!enabled) return;
+    
+    const onPointerMove = (e: MouseEvent) => {
+      if (!isLocked) return;
+      
+      const sensitivity = 0.002;
+      yawObject.current.rotation.y -= e.movementX * sensitivity;
+      pitchObject.current.rotation.x -= e.movementY * sensitivity;
+      pitchObject.current.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitchObject.current.rotation.x));
+    };
+    
+    document.addEventListener('mousemove', onPointerMove);
+    return () => document.removeEventListener('mousemove', onPointerMove);
+  }, [enabled, isLocked]);
+
+  // Game loop - movement and physics
+  useFrame((_, dt) => {
+    if (!enabled) return;
+    
+    const speed = moveState.current.sprint ? 15 : 7;
+    const jumpForce = 12;
+    const gravity = 30;
+    
+    // Reset velocity
+    velocity.current.x -= velocity.current.x * 10 * dt;
+    velocity.current.z -= velocity.current.z * 10 * dt;
+    velocity.current.y -= gravity * dt;
+    
+    // Calculate movement direction
+    direction.current.z = Number(moveState.current.forward) - Number(moveState.current.backward);
+    direction.current.x = Number(moveState.current.right) - Number(moveState.current.left);
+    direction.current.normalize();
+    
+    // Apply movement in camera space
+    if (moveState.current.forward || moveState.current.backward || moveState.current.left || moveState.current.right) {
+      const moveX = direction.current.x * speed * dt;
+      const moveZ = direction.current.z * speed * dt;
+      
+      // Rotate movement by yaw
+      const sin = Math.sin(yawObject.current.rotation.y);
+      const cos = Math.cos(yawObject.current.rotation.y);
+      velocity.current.x += moveX * cos - moveZ * sin;
+      velocity.current.z += moveX * sin + moveZ * cos;
+    }
+    
+    // Jump
+    if (moveState.current.jump && canJump.current) {
+      velocity.current.y = jumpForce;
+      canJump.current = false;
+      moveState.current.jump = false;
+    }
+    
+    // Apply velocity
+    yawObject.current.position.x += velocity.current.x * dt;
+    yawObject.current.position.y += velocity.current.y * dt;
+    yawObject.current.position.z += velocity.current.z * dt;
+    
+    // Simple ground collision (raycast down)
+    const raycaster = new THREE.Raycaster(
+      new THREE.Vector3(yawObject.current.position.x, yawObject.current.position.y + 1, yawObject.current.position.z),
+      new THREE.Vector3(0, -1, 0),
+      0,
+      2
+    );
+    
+    // We'd need the terrain mesh for proper collision - simplified for now
+    if (yawObject.current.position.y < 2) {
+      yawObject.current.position.y = 2;
+      velocity.current.y = 0;
+      canJump.current = true;
+    }
+    
+    // Keep within bounds
+    const bounds = 80;
+    yawObject.current.position.x = Math.max(-bounds, Math.min(bounds, yawObject.current.position.x));
+    yawObject.current.position.z = Math.max(-bounds, Math.min(bounds, yawObject.current.position.z));
+  });
+  
+  // Toggle hint
+  useEffect(() => {
+    if (enabled && isLocked) {
+      console.log('Exploration mode active. Press E to exit, WASD to move, Space to jump, Shift to sprint.');
+    }
+  }, [enabled, isLocked]);
+
+  return null;
+}
 export function AmazonExplorer() {
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
@@ -1664,6 +1502,7 @@ export function AmazonExplorer() {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
+  const [exploreMode, setExploreMode] = useState(false);
   const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
   const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
   const goHome = useCallback(() => {
@@ -1783,8 +1622,14 @@ export function AmazonExplorer() {
             </group>
           );
         })}
-        <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
-        <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
+        {exploreMode ? (
+          <FirstPersonControls enabled={exploreMode} onToggle={() => setExploreMode(false)} />
+        ) : (
+          <>
+            <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
+            <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
+          </>
+        )}
         <FilmPass/>
       </Canvas>
       {!isLoaded && (
@@ -1801,6 +1646,22 @@ export function AmazonExplorer() {
         <h2 className="font-display text-3xl mt-1 text-glow">Amazon Explorer</h2>
         <p className="text-xs text-slate-200/90 mt-1 max-w-xs leading-relaxed hidden md:block">The world&apos;s largest rainforest and river. Follow the water from várzea forest to terra firme — click wildlife and plants to explore.</p>
       </div>
+      {/* Exploration mode toggle */}
+      <button
+        onClick={() => setExploreMode(e => !e)}
+        className={`absolute top-4 right-4 z-20 glass-soft rounded-full px-4 py-2 text-xs flex items-center gap-2 text-emerald-100 hover:border-emerald-300/50 transition ${exploreMode ? 'bg-emerald-500/20 border-emerald-300/50' : ''}`}
+        title={exploreMode ? 'Exit free exploration (E)' : 'Enter free exploration (WASD + mouse)'}
+      >
+        {exploreMode ? (
+          <>
+            <MousePointer2 size={14} /> Free Explore
+          </>
+        ) : (
+          <>
+            <Navigation size={14} /> Orbit View
+          </>
+        )}
+      </button>
       {showOptions && <Picker animals={ALL_AMAZON_ANIMALS} plants={AMAZON_PLANTS} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="amazon" />}
       {showOptions && <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
         {[...ALL_AMAZON_ANIMALS.map(a => a.common), ...AMAZON_PLANTS.map(p => p.common)].map(label => {
