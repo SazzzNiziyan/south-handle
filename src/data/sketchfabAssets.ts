@@ -674,7 +674,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'sahara',
     glbPath: '/models/sketchfab/vegetation/umbrella-acacia-v1-lod1.glb',
-    sha256: 'PENDING_VERIFICATION',
+    sha256: '9c6516e53563004a7e65607f1af79414f89db362d6b199217d75c74080de4127',
     sizeBytes: 1172912,
     faceCount: 0,
     targetHeight: 6,

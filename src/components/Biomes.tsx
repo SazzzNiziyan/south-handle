@@ -534,9 +534,16 @@ function desertGroundAt(x: number, z: number) {
 const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
 function DesertFoundation({ onLoad, onError, onProgress }: { onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
   const assetKey = 'environment:desert-rocky-terrain';
+  const loadNotified = useRef(false);
+  const handleLoad = useCallback(() => {
+    if (!loadNotified.current) {
+      loadNotified.current = true;
+      onLoad?.(assetKey);
+    }
+  }, [onLoad, assetKey]);
   return (
     <group position={[0, DESERT_MIN_H, 0]}>
-      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={() => onLoad?.(assetKey)} onError={onError} onProgress={onProgress}>{null}</LODModel>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={handleLoad} onError={onError} onProgress={onProgress}>{null}</LODModel>
     </group>
   );
 }
@@ -549,11 +556,15 @@ function DesertFoundation({ onLoad, onError, onProgress }: { onLoad?: (assetKey:
    distances (fog 45-130 softens the far joins). */
 function DesertLayers({ onLoad, onError, onProgress }: { onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
   const [loaded, setLoaded] = useState(0);
+  const loadNotified = useRef(false);
   const assetKeys = ['environment:desert-landscape', 'environment:desert-mountainous'];
   const handleLoad = useCallback((assetKey: string) => {
     setLoaded(l => {
       const next = l + 1;
-      if (next === 2 && onLoad) onLoad(assetKey);
+      if (next === 2 && onLoad && !loadNotified.current) {
+        loadNotified.current = true;
+        onLoad(assetKey);
+      }
       return next;
     });
   }, [onLoad]);
@@ -575,10 +586,14 @@ function DesertLayers({ onLoad, onError, onProgress }: { onLoad?: (assetKey: str
    SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
 function DesertLandmarks({ groundY, onLoad, onError, onProgress }: { groundY: (x: number, z: number) => number; onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
   const [loaded, setLoaded] = useState(0);
+  const loadNotified = useRef(false);
   const handleLoad = useCallback((assetKey: string) => {
     setLoaded(l => {
       const next = l + 1;
-      if (next === 3 && onLoad) onLoad(assetKey);
+      if (next === 3 && onLoad && !loadNotified.current) {
+        loadNotified.current = true;
+        onLoad(assetKey);
+      }
       return next;
     });
   }, [onLoad]);
@@ -992,12 +1007,12 @@ export function SaharaExplorer() {
     focusEpoch.current++;
     setFocus({ pos: [SAH_HOME_TGT.x, SAH_HOME_TGT.y, SAH_HOME_TGT.z], dist: SAH_HOME_POS.distanceTo(SAH_HOME_TGT), epoch: focusEpoch.current, cam: [SAH_HOME_POS.x, SAH_HOME_POS.y, SAH_HOME_POS.z] });
   }, [SAH_HOME_POS, SAH_HOME_TGT]);
-  const focusOn = (pos: [number, number, number], dist: number, cam?: [number, number, number]) => {
+  const focusOn = useCallback((pos: [number, number, number], dist: number, cam?: [number, number, number]) => {
     focusEpoch.current++;
     setFocus({ pos, dist, epoch: focusEpoch.current, cam });
-  };
+  }, []);
   const groundY = useCallback((x: number, z: number) => desertGroundAt(x, z), []);
-  const pickAnimal = (s: Species) => {
+  const pickAnimal = useCallback((s: Species) => {
     setAnimal(s); setPlant(null);
     const p = SAHARA_SPOTS[s.id] ?? [0, 1, 0];
     const gy = groundY(p[0], p[2]);
@@ -1018,53 +1033,29 @@ export function SaharaExplorer() {
     const ty = liftById[s.id] ?? lift + 0.6;
     const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
     focusOn([p[0], gy + ty, p[2]], dist, cam);
-  };
+  }, [groundY, focusOn]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
   const [criticalLoaded, setCriticalLoaded] = useState(0);
-  const [saharaProgressMap, setSaharaProgressMap] = useState<Map<string, number>>(new Map());
 
-  // Track which assets are "critical" for loading completion
-  const criticalAssetKeys = useMemo(() => new Set([
-    'environment:desert-rocky-terrain',
-    'environment:desert-landscape',
-    'environment:desert-mountainous',
-    'environment:desert-fort',
-    'environment:desert-cemetery',
-    'environment:desert-sj04',
-  ]), []);
+  const handleLoadProgress = useCallback((progress: number) => {
+    setLoadProgress(progress);
+  }, []);
 
-  const handleLoadProgress = useCallback((progress: number, assetKey?: string) => {
-    if (!assetKey || !criticalAssetKeys.has(assetKey)) {
-      return;
-    }
-    setSaharaProgressMap(prev => {
-      const next = new Map(prev);
-      next.set(assetKey, progress);
-      // Calculate average progress across all tracked critical assets
-      const values = Array.from(next.values());
-      const avg = values.reduce((a, b) => a + b, 0) / criticalAssetKeys.size;
-      setLoadProgress(Math.round(avg));
-      return next;
-    });
-  }, [criticalAssetKeys]);
-
-  const handleCriticalLoad = useCallback((assetKey?: string) => {
-    if (!assetKey || !criticalAssetKeys.has(assetKey)) {
-      return;
-    }
+  const handleCriticalLoad = useCallback(() => {
     setCriticalLoaded(c => {
+      // Idempotent guard: stop incrementing once all critical groups have loaded
+      if (c >= 3) return c;
       const next = c + 1;
-      // 6 critical GLBs total
-      if (next >= 6) {
+      if (next >= 3) {
         setIsLoaded(true);
         setLoadError(null);
       }
       return next;
     });
-  }, [criticalAssetKeys]);
+  }, []);
 
   const handleLoadError = useCallback((error: Error) => {
     setLoadError(error.message || 'Failed to load Sahara environment');
@@ -1082,11 +1073,11 @@ export function SaharaExplorer() {
   const SAH_PLANT_FOCUS: Record<string, [number, number, number, number]> = {
     datepalm: [12.5, 1.8, 4, 9], acacia: [-4, 1.8, 12, 10], tamarisk: [7.5, 1.2, 5, 7],
   };
-  const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
+  const pickPlant = useCallback((p: PlantInfo, at?: [number, number, number], dist = 8) => {
     setPlant(p); setAnimal(null);
     if (at) focusOn(at, dist);
     else { const f = SAH_PLANT_FOCUS[p.id]; if (f) focusOn([f[0], groundY(f[0], f[2]) + f[1], f[2]], f[3]); }
-  };
+  }, [groundY, focusOn]);
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
@@ -1218,39 +1209,11 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
 function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void; loadKey: number }) {
   const asset = sketchfabAssetForPlant('forest-model');
   const glbPath = asset?.glbPath ?? '';
-  
-  const [gltf, setGltf] = useState<{ scene: THREE.Group } | null>(null);
-  const [loadErr, setLoadErr] = useState<Error | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    loader.load(
-      glbPath,
-      (loadedGltf: { scene: THREE.Group }) => {
-        if (!cancelled) {
-          setGltf(loadedGltf);
-          setLoadErr(null);
-        }
-      },
-      (event: ProgressEvent<EventTarget>) => {
-        if (onProgress && event.lengthComputable && event.total > 0) {
-          onProgress(Math.round((event.loaded / event.total) * 100));
-        }
-      },
-      (error: unknown) => {
-        if (!cancelled) {
-          setLoadErr(error instanceof Error ? error : new Error(String(error)));
-        }
-      }
-    );
-    return () => { cancelled = true; };
-  }, [glbPath, onProgress]);
-
+  const gltf = useGLTF(glbPath);
+  const loadNotified = useRef(false);
   const scene = useMemo(() => {
-    if (!gltf) return null;
-    const s = gltf.scene.clone(true);
+    const g = Array.isArray(gltf) ? gltf[0] : gltf;
+    const s = g.scene.clone(true);
     s.traverse((o: THREE.Object3D) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
@@ -1262,14 +1225,15 @@ function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (
   }, [gltf]);
 
   useEffect(() => {
-    if (gltf && onLoad) onLoad();
+    if (gltf && onLoad && !loadNotified.current) {
+      loadNotified.current = true;
+      onLoad();
+    }
   }, [gltf, onLoad]);
 
   useEffect(() => {
-    if (loadErr && onError) onError(loadErr);
-  }, [loadErr, onError]);
-
-  if (!scene) return <group />;
+    // Error handling is done via ErrorBoundary in parent
+  }, [onError]);
 
   return (
     <group>
@@ -1579,8 +1543,8 @@ export function AmazonExplorer() {
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
   const [exploreMode, setExploreMode] = useState(false);
-  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(35, 25, 45), []);
-  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 5, 0), []);
+  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
+  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
   const goHome = useCallback(() => {
     setAnimal(null); setPlant(null);
     focusEpoch.current++;
@@ -1651,7 +1615,7 @@ export function AmazonExplorer() {
 
   const handleLoadError = useCallback((error: Error) => {
     setLoadError(error.message || 'Failed to load Amazon environment');
-    setIsLoaded(true);
+    setIsLoaded(false);
   }, []);
 
   const retryLoad = useCallback(() => {
@@ -1674,24 +1638,24 @@ export function AmazonExplorer() {
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
       <CanvasErrorBoundary
-        fallback={
-          <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
-            <AlertTriangle className="text-red-300" size={48} />
-            <h3 className="font-display text-xl text-red-200">Failed to load Amazon</h3>
-            <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
-              {loadError || 'An unexpected error occurred while loading the Amazon environment.'}
-            </p>
-            <button
-              onClick={retryLoad}
-              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
-            >
-              <RefreshCw size={14} /> Retry
-            </button>
-          </div>
-        }
+      fallback={
+        <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+          <AlertTriangle className="text-red-300" size={48} />
+          <h3 className="font-display text-xl text-red-200">Failed to load Amazon</h3>
+          <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
+            {loadError || 'An unexpected error occurred while loading the Amazon environment.'}
+          </p>
+          <button
+            onClick={retryLoad}
+            className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+          >
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      }
       >
         <Canvas
-          camera={{ position: [35, 25, 45], fov: 50, near: 0.1, far: 400 }}
+          camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }}
           dpr={[1, 1.75]}
           shadows="soft"
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}

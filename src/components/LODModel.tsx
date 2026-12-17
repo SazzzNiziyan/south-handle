@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -100,8 +100,12 @@ function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAss
     onSize(box.getSize(new THREE.Vector3()));
   }, [prepared, onSize]);
   // Notify when the GLB has been processed and is ready to render
+  const loadNotified = useRef(false);
   useEffect(() => {
-    if (onLoad) onLoad(asset.key);
+    if (onLoad && !loadNotified.current) {
+      loadNotified.current = true;
+      onLoad(asset.key);
+    }
   }, [prepared, onLoad, asset]);
   /* Ownership contract: scene.clone(true) SHARES geometry, materials and
      textures with the useGLTF cache. Disposing them here (as this cleanup
@@ -141,12 +145,16 @@ export default function LODModel({ asset, children, onSize, onLoad, onError, onP
 
   if (!asset) return <>{children}</>;
 
-  // One model at every distance: GLB always; nothing while it loads;
-  // procedural children only if loading actually errors.
+  // Stable callback references prevent GLBContent's useEffect from
+  // re-firing on every parent re-render (which would re-trigger
+  // onLoad notifications and cause an infinite update loop).
+  const onLoadCallback = useCallback(() => onLoad?.(asset.key), [onLoad, asset]);
+  const onProgressCallback = useCallback((p: number) => onProgress?.(p, asset.key), [onProgress, asset]);
+
   return (
     <GLBErrorBoundary fallback={<>{children}</>} onError={onError}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad ? () => onLoad(asset.key) : undefined} onProgress={onProgress ? (p) => onProgress(p, asset.key) : undefined} />
+        <GLBContent asset={asset} onSize={onSize} onLoad={onLoadCallback} onProgress={onProgressCallback} />
       </Suspense>
     </GLBErrorBoundary>
   );
