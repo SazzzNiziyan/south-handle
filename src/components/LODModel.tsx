@@ -73,7 +73,7 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
-function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onProgress?: (progress: number, assetKey: string) => void }) {
+function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: (assetKey: string) => void; onProgress?: (progress: number, assetKey: string) => void }) {
   const gltf = useLoader(
     GLTFLoader,
     asset.glbPath,
@@ -101,8 +101,8 @@ function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAss
   }, [prepared, onSize]);
   // Notify when the GLB has been processed and is ready to render
   useEffect(() => {
-    if (onLoad) onLoad();
-  }, [prepared, onLoad]);
+    if (onLoad) onLoad(asset.key);
+  }, [prepared, onLoad, asset]);
   /* Ownership contract: scene.clone(true) SHARES geometry, materials and
      textures with the useGLTF cache. Disposing them here (as this cleanup
      previously did) destroys cache GPU buffers that sibling instances and
@@ -134,13 +134,9 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children, onSize, onLoad, onError, onProgress }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number, assetKey: string) => void }) {
+export default function LODModel({ asset, children, onSize, onLoad, onError, onProgress }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number, assetKey: string) => void }) {
   useEffect(() => {
-    if (asset) {
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(MeshoptDecoder);
-      loader.load(asset.glbPath, () => {});
-    }
+    if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
 
   if (!asset) return <>{children}</>;
@@ -150,7 +146,7 @@ export default function LODModel({ asset, children, onSize, onLoad, onError, onP
   return (
     <GLBErrorBoundary fallback={<>{children}</>} onError={onError}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad} onProgress={onProgress ? (p) => onProgress(p, asset.key) : undefined} />
+        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad ? () => onLoad(asset.key) : undefined} onProgress={onProgress ? (p) => onProgress(p, asset.key) : undefined} />
       </Suspense>
     </GLBErrorBoundary>
   );

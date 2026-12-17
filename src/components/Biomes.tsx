@@ -532,10 +532,11 @@ function desertGroundAt(x: number, z: number) {
   return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
 }
 const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
-function DesertFoundation({ onLoad, onError, onProgress }: { onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
+function DesertFoundation({ onLoad, onError, onProgress }: { onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
+  const assetKey = 'environment:desert-rocky-terrain';
   return (
     <group position={[0, DESERT_MIN_H, 0]}>
-      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={onLoad} onError={onError} onProgress={onProgress}>{null}</LODModel>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={() => onLoad?.(assetKey)} onError={onError} onProgress={onProgress}>{null}</LODModel>
     </group>
   );
 }
@@ -546,12 +547,13 @@ function DesertFoundation({ onLoad, onError, onProgress }: { onLoad?: () => void
    range behind the hamada ring. Heights are absolute group offsets tuned
    so each layer tucks under the next without visible seams at playfield
    distances (fog 45-130 softens the far joins). */
-function DesertLayers({ onLoad, onError, onProgress }: { onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
+function DesertLayers({ onLoad, onError, onProgress }: { onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
   const [loaded, setLoaded] = useState(0);
-  const handleLoad = useCallback(() => {
+  const assetKeys = ['environment:desert-landscape', 'environment:desert-mountainous'];
+  const handleLoad = useCallback((assetKey: string) => {
     setLoaded(l => {
       const next = l + 1;
-      if (next === 2 && onLoad) onLoad();
+      if (next === 2 && onLoad) onLoad(assetKey);
       return next;
     });
   }, [onLoad]);
@@ -571,12 +573,12 @@ function DesertLayers({ onLoad, onError, onProgress }: { onLoad?: () => void; on
    1.465 authored units above its bbox bottom, i.e. ~6.7 scene units at
    width-fit 17 — lowered so that plane meets the pad), and the Desert
    SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
-function DesertLandmarks({ groundY, onLoad, onError, onProgress }: { groundY: (x: number, z: number) => number; onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
+function DesertLandmarks({ groundY, onLoad, onError, onProgress }: { groundY: (x: number, z: number) => number; onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number) => void }) {
   const [loaded, setLoaded] = useState(0);
-  const handleLoad = useCallback(() => {
+  const handleLoad = useCallback((assetKey: string) => {
     setLoaded(l => {
       const next = l + 1;
-      if (next === 3 && onLoad) onLoad();
+      if (next === 3 && onLoad) onLoad(assetKey);
       return next;
     });
   }, [onLoad]);
@@ -1024,33 +1026,45 @@ export function SaharaExplorer() {
   const [criticalLoaded, setCriticalLoaded] = useState(0);
   const [saharaProgressMap, setSaharaProgressMap] = useState<Map<string, number>>(new Map());
 
+  // Track which assets are "critical" for loading completion
+  const criticalAssetKeys = useMemo(() => new Set([
+    'environment:desert-rocky-terrain',
+    'environment:desert-landscape',
+    'environment:desert-mountainous',
+    'environment:desert-fort',
+    'environment:desert-cemetery',
+    'environment:desert-sj04',
+  ]), []);
+
   const handleLoadProgress = useCallback((progress: number, assetKey?: string) => {
-    if (!assetKey) {
-      setLoadProgress(progress);
+    if (!assetKey || !criticalAssetKeys.has(assetKey)) {
       return;
     }
     setSaharaProgressMap(prev => {
       const next = new Map(prev);
       next.set(assetKey, progress);
-      // Calculate average progress across all tracked assets
+      // Calculate average progress across all tracked critical assets
       const values = Array.from(next.values());
-      const avg = values.reduce((a, b) => a + b, 0) / values.length;
+      const avg = values.reduce((a, b) => a + b, 0) / criticalAssetKeys.size;
       setLoadProgress(Math.round(avg));
       return next;
     });
-  }, []);
+  }, [criticalAssetKeys]);
 
   const handleCriticalLoad = useCallback((assetKey?: string) => {
+    if (!assetKey || !criticalAssetKeys.has(assetKey)) {
+      return;
+    }
     setCriticalLoaded(c => {
       const next = c + 1;
-      // 6 critical GLBs: DesertFoundation (1) + DesertLayers (2) + DesertLandmarks (3)
+      // 6 critical GLBs total
       if (next >= 6) {
         setIsLoaded(true);
         setLoadError(null);
       }
       return next;
     });
-  }, []);
+  }, [criticalAssetKeys]);
 
   const handleLoadError = useCallback((error: Error) => {
     setLoadError(error.message || 'Failed to load Sahara environment');
