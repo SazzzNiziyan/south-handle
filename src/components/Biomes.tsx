@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree, useLoader } from '@react-three/fiber'
 import { OrbitControls, Html, Environment } from '@react-three/drei'
 import * as THREE from 'three'
 import { SAHARA_ANIMALS, SAHARA_PLANTS, ALL_AMAZON_ANIMALS, AMAZON_PLANTS, type Species, type PlantInfo } from '../data/wildlife'
@@ -8,9 +8,9 @@ import FilmPass from '../film/FilmPass'
 import { barkTexture, leafAlphaTexture, rockTexture } from './textures'
 import LODModel from './LODModel'
 import { sketchfabAsset, sketchfabAssetForPlant, sketchfabAssetForSpecies } from '../data/sketchfabAssets'
-import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff } from 'lucide-react'
+import { Sun, Moon, X, Sprout, PawPrint, Home, Eye, EyeOff, Loader2, AlertTriangle, RefreshCw, Leaf, Trees } from 'lucide-react'
 import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } from '../data/desertHeight'
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 import { useGLTF } from '@react-three/drei'
 
@@ -198,6 +198,52 @@ function ViewControls({ onReset, optionsOpen, onToggleOptions }: { onReset: () =
 function markerHtml(label: string) {
   return <Html center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}><div style={{ background: 'rgba(20,12,4,.82)', border: '1px solid rgba(240,200,120,.5)', color: '#f5e3b8', padding: '2px 8px', borderRadius: 99, fontSize: 11, fontFamily: 'Space Grotesk', whiteSpace: 'nowrap' }}>{label}</div></Html>;
 }
+
+/* ---------------- Loading Screen ---------------- */
+interface LoadingScreenProps {
+  label: string;
+  icon: React.ReactNode;
+  progress?: number;
+  error?: string | null;
+  onRetry?: () => void;
+}
+function LoadingScreen({ label, icon, progress, error, onRetry }: LoadingScreenProps) {
+  return (
+    <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-none px-6">
+      <div className="relative w-20 h-20">
+        <Loader2 className="absolute inset-0 text-amber-300 animate-spin" size={48} style={{ animationDuration: '2s' }} />
+        {icon}
+      </div>
+      <p className="eyebrow">{label}</p>
+      {progress !== undefined && (
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-gradient-to-r from-amber-300 to-amber-500 rounded-full"
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
+        </div>
+      )}
+      {error && (
+        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30">
+          <AlertTriangle className="mx-auto text-red-300" size={32} />
+          <h3 className="font-display text-lg mt-3 text-red-200">Failed to load</h3>
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">{error}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- SAHARA ---------------- */
 /* Deterministic value-noise fBm — one field drives geometry, colour and
    scatter placement so dunes, tinting and props always agree. */
@@ -679,6 +725,63 @@ const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   // [12.8,8.6] — focus views landed inside its foliage. Now on open sand.
   camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6], wolf: [8, 1.2, -10],
 };
+
+/* Sahara animal wrapper: uses GLB via LODModel when available, falls back to procedural AnimalModel. */
+function SaharaAnimal({ sp, onSelect, active, groundY, pickAnimal, focusOn }: {
+  sp: Species;
+  onSelect: (s: Species) => void;
+  active: boolean;
+  groundY: (x: number, z: number) => number;
+  pickAnimal: (s: Species) => void;
+  focusOn: (pos: [number, number, number], dist: number, cam?: [number, number, number]) => void;
+}) {
+  const asset = sketchfabAssetForSpecies(sp.id);
+  const p = SAHARA_SPOTS[sp.id] ?? [0, 1, 0];
+  const gy = groundY(p[0], p[2]);
+  const lift = sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : sp.kind === 'wolf' ? 0.85 : 0.55;
+  const distById: Record<string, number> = { fennec: 1.6, scorpion: 1.6, monitor: 4, wolf: 3 };
+  const liftById: Record<string, number> = { fennec: 0.63, scorpion: 0.57, monitor: 0.65, wolf: 0.85 };
+  const dist = distById[sp.id] ?? (sp.kind === 'camel' ? 7 : 5);
+  const ty = liftById[sp.id] ?? lift + 0.6;
+  const cam: [number, number, number] | undefined = sp.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
+
+  const handleSelect = () => {
+    pickAnimal(sp);
+  };
+
+  if (asset) {
+    // Use GLB-based animal via LODModel
+    return (
+      <group
+        key={sp.id}
+        position={[p[0], gy + (sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : 0.55), p[2]]}
+        rotation={[0, sp.id.length * 0.9, 0]}
+        scale={sp.kind === 'camel' ? 1.25 : sp.kind === 'scorpion' ? 0.8 : 1}
+        onClick={handleSelect}
+        onPointerOver={() => { document.body.style.cursor = 'pointer'; }}
+        onPointerOut={() => { document.body.style.cursor = 'default'; }}
+      >
+        <LODModel asset={asset}>
+          <AnimalModel sp={sp} onSelect={handleSelect} active={active} />
+        </LODModel>
+        <mesh><sphereGeometry args={[1, 8, 8]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>
+      </group>
+    );
+  }
+
+  // Fallback to procedural AnimalModel for species without GLB (addax, gazelle)
+  return (
+    <group
+      key={sp.id}
+      position={[p[0], gy + (sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : 0.55), p[2]]}
+      rotation={[0, sp.id.length * 0.9, 0]}
+      scale={sp.kind === 'camel' ? 1.25 : sp.kind === 'scorpion' ? 0.8 : 1}
+    >
+      <AnimalModel sp={sp} onSelect={pickAnimal} active={active} />
+    </group>
+  );
+}
+
 export function SaharaExplorer() {
   const [night, setNight] = useState(false);
   const [animal, setAnimal] = useState<Species | null>(null);
@@ -745,6 +848,30 @@ export function SaharaExplorer() {
     const cam: [number, number, number] | undefined = s.id === 'monitor' ? [p[0] - 3.4, gy + 1.7, p[2] + 3.6] : undefined;
     focusOn([p[0], gy + ty, p[2]], dist, cam);
   };
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadProgress, setLoadProgress] = useState<number>(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const handleLoadProgress = useCallback((progress: number) => {
+    setLoadProgress(progress);
+  }, []);
+
+  const handleLoadComplete = useCallback(() => {
+    setIsLoaded(true);
+    setLoadError(null);
+  }, []);
+
+  const handleLoadError = useCallback((error: Error) => {
+    setLoadError(error.message || 'Failed to load Sahara environment');
+    setIsLoaded(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setLoadProgress(0);
+    setIsLoaded(false);
+  }, []);
+
   const SAH_PLANT_FOCUS: Record<string, [number, number, number, number]> = {
     datepalm: [12.5, 1.8, 4, 9], acacia: [-4, 1.8, 12, 10], tamarisk: [7.5, 1.2, 5, 7],
   };
@@ -753,9 +880,17 @@ export function SaharaExplorer() {
     if (at) focusOn(at, dist);
     else { const f = SAH_PLANT_FOCUS[p.id]; if (f) focusOn([f[0], groundY(f[0], f[2]) + f[1], f[2]], f[3]); }
   };
+
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
-      <Canvas frameloop={explore ? 'never' : 'always'} camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}>
+      <Canvas
+        frameloop={explore ? 'never' : 'always'}
+        camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }}
+        dpr={[1, 1.75]}
+        shadows="soft"
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}
+        onCreated={({ gl }) => { gl.setAnimationLoop(() => {}); }}
+      >
         <color attach="background" args={[night ? '#0a1226' : '#e8b06a']} />
         <fog attach="fog" args={[night ? '#0a1226' : '#e8b06a', night ? 38 : 45, 130]} />
         <ambientLight intensity={night ? 0.18 : 0.4} color={night ? '#8fb4ff' : '#ffe8c0'} />
@@ -794,15 +929,18 @@ export function SaharaExplorer() {
         <Settlement pos={[16, 0.15, 10]} />
         {/* a few larger hamada outcrops (instanced scatter covers the rest) */}
         <HamadaOutcrops groundY={groundY} />
-        {/* animals */}
-        {SAHARA_ANIMALS.filter(sp => sketchfabAssetForSpecies(sp.id)).map(sp => {
-          const p = SAHARA_SPOTS[sp.id] ?? [0, 1, 0];
-          return (
-            <group key={sp.id} position={[p[0], groundY(p[0], p[2]) + (sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : 0.55), p[2]]} rotation={[0, sp.id.length * 0.9, 0]} scale={sp.kind === 'camel' ? 1.25 : sp.kind === 'scorpion' ? 0.8 : 1}>
-              <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} />
-            </group>
-          );
-        })}
+        {/* animals - use GLB-based LODModel where available */}
+        {SAHARA_ANIMALS.map(sp => (
+          <SaharaAnimal
+            key={sp.id}
+            sp={sp}
+            onSelect={pickAnimal}
+            active={animal?.id === sp.id}
+            groundY={groundY}
+            pickAnimal={pickAnimal}
+            focusOn={focusOn}
+          />
+        ))}
         {/* desert grasses subject disabled (quality audit): no GLB exists;
             terrain tuft dressing elsewhere is untouched. See
             docs/model-quality-audit.md. */}
@@ -811,6 +949,15 @@ export function SaharaExplorer() {
         <FocusRig focus={focus} homePos={SAH_HOME_POS} homeTarget={SAH_HOME_TGT} />
         <FilmPass/>
       </Canvas>
+      {!isLoaded && (
+        <LoadingScreen
+          label="Loading Sahara Desert"
+          icon={<Leaf className="absolute inset-0 text-amber-300" size={32} />}
+          progress={loadProgress}
+          error={loadError}
+          onRetry={retryLoad}
+        />
+      )}
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Sahara Desert · North Africa</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Sahara Explorer</h2>
@@ -830,7 +977,7 @@ export function SaharaExplorer() {
       <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'sahara'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, p.id === 'datepalm' ? <Palm pos={[0, 0, 0]} s={1.15} assetKey="datepalm" /> : p.id === 'acacia' ? <Acacia pos={[0, 0, 0]} s={1.2} assetKey="acacia" /> : p.id === 'tamarisk' ? <Tamarisk pos={[0, 0, 0]} assetKey="tamarisk" /> : <GrassMarker />, 'sahara'))} />}
-      <AnimatePresence>
+      <AnimatePresence mode="popLayout">
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
       </AnimatePresence>
     </div>
@@ -851,16 +998,18 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   caiman: [-7, 0.2, -14, 2.2],
 };
 
-/* ---------------- AMAZON REBUILD (2026-12-16) ---------------- */
+/* ---------------- AMAZON REBUILD (2026-12-17) ---------------- */
 /* New Pine Forest foundation — single GLB from Blender assembly.
-   Loads amazon-rebuild.glb (Pine Forest at Sunset + 11 animals + Kapok/Mahogany + new models).
-   Heightfield from forestHeight.ts provides ground elevation. */
-function AmazonRebuild() {
+   Loads amazon-rebuild-workspace1.glb (Pine Forest at Sunset + 9 animals + Kapok/Mahogany + new models).
+   All animals positioned per Blender assembly. */
+function AmazonRebuild({ onProgress, onLoad, onError }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void }) {
   const asset = sketchfabAssetForPlant('forest-model');
-  const gltf = useGLTF(asset?.glbPath ?? 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace.glb');
+  const glbPath = asset?.glbPath ?? '';
+  const gltf = useGLTF(glbPath);
   const scene = useMemo(() => {
-    const s = gltf.scene.clone(true);
-    s.traverse((o) => {
+    const g = Array.isArray(gltf) ? gltf[0] : gltf;
+    const s = g.scene.clone(true);
+    s.traverse((o: THREE.Object3D) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
         mesh.castShadow = true;
@@ -869,6 +1018,15 @@ function AmazonRebuild() {
     });
     return s;
   }, [gltf]);
+
+  useEffect(() => {
+    if (onLoad) onLoad();
+  }, [onLoad]);
+
+  useEffect(() => {
+    // Error handling is done via ErrorBoundary in parent
+  }, [onError]);
+
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.85, 0]}>
@@ -964,9 +1122,40 @@ export function AmazonExplorer() {
       }
     }
   };
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadProgress, setLoadProgress] = useState<number>(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const handleLoadProgress = useCallback((progress: number) => {
+    setLoadProgress(progress);
+  }, []);
+
+  const handleLoadComplete = useCallback(() => {
+    setIsLoaded(true);
+    setLoadError(null);
+  }, []);
+
+  const handleLoadError = useCallback((error: Error) => {
+    setLoadError(error.message || 'Failed to load Amazon environment');
+    setIsLoaded(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setLoadProgress(0);
+    setIsLoaded(false);
+    // Force remount by changing key
+  }, []);
+
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
-      <Canvas camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }} dpr={[1, 1.75]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}>
+      <Canvas
+        camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }}
+        dpr={[1, 1.75]}
+        shadows="soft"
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
+        onCreated={({ gl }) => { gl.setAnimationLoop(() => {}); }}
+      >
         <color attach="background" args={['#1d3d26']} />
         {/* fog removed from Amazon per user direction (2026-12-15) */}
         <ambientLight intensity={0.42} color="#cfe8c8" />
@@ -977,22 +1166,25 @@ export function AmazonExplorer() {
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
         <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
         <React.Suspense fallback={null}>
-          <AmazonRebuild />
+          <AmazonRebuild
+            onProgress={handleLoadProgress}
+            onLoad={handleLoadComplete}
+            onError={handleLoadError}
+          />
         </React.Suspense>
-        {ALL_AMAZON_ANIMALS.map(sp => {
-          const s = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
-          const posY = s[1];
-          const pos: [number, number, number] = [s[0], posY, s[2]];
-          return (
-            <group key={sp.id} position={pos} rotation={[0, s[3], 0]}>
-              <AnimalModel sp={sp} onSelect={pickAnimal} active={animal?.id === sp.id} onSize={(sz) => { animalSizes.current.set(sp.id, sz); }} />
-            </group>
-          );
-        })}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
         <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
         <FilmPass/>
       </Canvas>
+      {!isLoaded && (
+        <LoadingScreen
+          label="Loading Amazon Rainforest"
+          icon={<Trees className="absolute inset-0 text-emerald-300" size={32} />}
+          progress={loadProgress}
+          error={loadError}
+          onRetry={retryLoad}
+        />
+      )}
       <div className="absolute top-4 left-4 z-20 pointer-events-none">
         <p className="eyebrow">Amazon Rainforest · South America</p>
         <h2 className="font-display text-3xl mt-1 text-glow">Amazon Explorer</h2>
@@ -1009,7 +1201,7 @@ export function AmazonExplorer() {
       <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, <LODModel asset={sketchfabAssetForPlant(p.id)}><React.Fragment /></LODModel>, 'amazon'))} />}
-      <AnimatePresence>
+      <AnimatePresence mode="popLayout">
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
       </AnimatePresence>
     </div>

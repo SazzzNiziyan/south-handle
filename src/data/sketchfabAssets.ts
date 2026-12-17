@@ -455,7 +455,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
-    // SOLE FOREST FOUNDATION (2026-12-16): user-assembled Amazon environment
+    // SOLE FOREST FOUNDATION (2026-12-17): user-assembled Amazon environment
     // exported from Blender as a single GLB. Contains the pine forest
     // foundation, all 9 remaining Amazon animals (positioned), Kapok +
     // Mahogany hero trees, and new supplied models (Mushroom, Wood Pile,
@@ -471,12 +471,12 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
-    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace.glb',
+    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace1.glb',
     sha256: 'PLACEHOLDER_PENDING_VERIFICATION',
     sizeBytes: 449000000,
     faceCount: 2434396,
     targetHeight: 10,
-    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. NOT re-optimized: original file preserved byte-for-byte.',
+    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. NOT re-optimized: original file preserved byte-for-byte. Updated 2026-12-17 to amazon-rebuild-workspace1.glb (latest version).',
   },
   {
     // SAHARA FOUNDATION (2026-12-16): sole desert land — replaces the
