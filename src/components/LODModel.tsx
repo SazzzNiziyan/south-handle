@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
@@ -76,7 +77,9 @@ function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAss
   const gltf = useLoader(
     GLTFLoader,
     asset.glbPath,
-    undefined,
+    (loader: GLTFLoader) => {
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    },
     (event: ProgressEvent<EventTarget>) => {
       if (onProgress && event.lengthComputable && event.total > 0) {
         onProgress(Math.round((event.loaded / event.total) * 100), asset.key);
@@ -133,7 +136,11 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
 
 export default function LODModel({ asset, children, onSize, onLoad, onError, onProgress }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number, assetKey: string) => void }) {
   useEffect(() => {
-    if (asset) useGLTF.preload(asset.glbPath);
+    if (asset) {
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      loader.load(asset.glbPath, () => {});
+    }
   }, [asset]);
 
   if (!asset) return <>{children}</>;
