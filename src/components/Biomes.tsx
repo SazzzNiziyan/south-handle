@@ -1313,6 +1313,7 @@ function OrbitKeyboardControls() {
   const { camera } = useThree();
   const moveSpeed = useRef(8);
   const keys = useRef({ w: false, a: false, s: false, d: false, q: false, e: false });
+  const [speedLevel, setSpeedLevel] = useState(2); // 1=slow, 2=normal, 4=fast
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1343,7 +1344,7 @@ function OrbitKeyboardControls() {
   }, []);
 
   // Apply movement in useFrame
-  useFrame(() => {
+  useFrame((_, dt) => {
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
     forward.y = 0;
@@ -1353,7 +1354,9 @@ function OrbitKeyboardControls() {
     right.crossVectors(forward, new THREE.Vector3(0, 1, 0));
     right.normalize();
 
-    const delta = moveSpeed.current * (1 / 60); // approximate frame time
+    // Use delta time for frame-rate independent movement
+    const speedMultiplier = speedLevel === 1 ? 0.5 : speedLevel === 2 ? 1 : 2; // 1x, 2x, 4x
+    const delta = moveSpeed.current * speedMultiplier * dt;
 
     if (keys.current.w) camera.position.addScaledVector(forward, delta);
     if (keys.current.s) camera.position.addScaledVector(forward, -delta);
@@ -1363,7 +1366,22 @@ function OrbitKeyboardControls() {
     if (keys.current.e) camera.position.y += delta;
   });
 
-  return null;
+  // Speed toggle UI
+  return (
+    <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2">
+      <span className="text-xs text-slate-300">Speed:</span>
+      <select
+        value={speedLevel}
+        onChange={(e) => setSpeedLevel(Number(e.target.value))}
+        className="glass-soft rounded-full px-3 py-1.5 text-xs text-slate-100 bg-black/40 border border-white/10 focus:outline-none focus:border-amber-300/50"
+        aria-label="Movement speed"
+      >
+        <option value={1}>1x (Slow)</option>
+        <option value={2}>2x (Normal)</option>
+        <option value={4}>4x (Fast)</option>
+      </select>
+    </div>
+  );
 }
 
 /* First-person exploration controls for Amazon */
@@ -1585,8 +1603,8 @@ export function AmazonExplorer() {
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
   const [exploreMode, setExploreMode] = useState(false);
-  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
-  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
+  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(35, 25, 45), []);
+  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 5, 0), []);
   const goHome = useCallback(() => {
     setAnimal(null); setPlant(null);
     focusEpoch.current++;
@@ -1670,7 +1688,7 @@ export function AmazonExplorer() {
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
       <Canvas
-        camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }}
+        camera={{ position: [35, 25, 45], fov: 50, near: 0.1, far: 400 }}
         dpr={[1, 1.75]}
         shadows="soft"
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
