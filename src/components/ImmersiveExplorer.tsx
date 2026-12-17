@@ -2,7 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { X, Pause, Play, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
@@ -208,6 +208,36 @@ function HoloPlatform({ accent }: { accent: string }) {
   );
 }
 
+/** Inner Canvas component - isolated to avoid Framer Motion unmount conflicts */
+function ImmersiveCanvas({ subject, paused, onLoad, onError }: { subject: ExplorationSubject; paused: boolean; onLoad?: () => void; onError?: (error: Error) => void }) {
+  return (
+    <Canvas
+      shadows="soft"
+      dpr={[1, 2]}
+      camera={{ position: [2.9, 1.75, 3.5], fov: 42, near: 0.1, far: 80 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+    >
+      <color attach="background" args={['#04070f']} />
+      <fogExp2 attach="fog" args={['#04070f', 0.018]} />
+      <ambientLight intensity={0.35} color="#dfe9ff" />
+      <hemisphereLight args={['#cfe0ff', '#1c140c', 0.5]} />
+      <directionalLight
+        position={[5, 8, 4]} intensity={2.1} color="#fff1d6" castShadow
+        shadow-mapSize={[2048, 2048]} shadow-camera-left={-5} shadow-camera-right={5}
+        shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
+      />
+      <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
+      <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
+      <RotatingSubject subject={subject} paused={paused} onLoad={onLoad} onError={onError} />
+      <OrbitControls
+        makeDefault enableDamping dampingFactor={0.08}
+        minDistance={1.6} maxDistance={11} maxPolarAngle={Math.PI / 1.72}
+        target={[0, 0.95, 0]} autoRotate={false}
+      />
+    </Canvas>
+  );
+}
+
 function RotatingSubject({ subject, paused, onLoad, onError }: { subject: ExplorationSubject; paused: boolean; onLoad?: () => void; onError?: (error: Error) => void }) {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (ref.current && !paused) ref.current.rotation.y += dt * 0.18; });
@@ -328,36 +358,14 @@ export default function ImmersiveExplorer({ subject, onClose }: Props) {
 
         <main className="flex-1 min-w-0 min-h-[46vh] lg:min-h-0 relative order-1 lg:order-2">
           <div className="relative w-full h-full">
-            <Canvas
-              shadows="soft"
-              dpr={[1, 2]}
-              camera={{ position: [2.9, 1.75, 3.5], fov: 42, near: 0.1, far: 80 }}
-              gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
-            >
-              <color attach="background" args={['#04070f']} />
-              <fogExp2 attach="fog" args={['#04070f', 0.018]} />
-              <ambientLight intensity={0.35} color="#dfe9ff" />
-              <hemisphereLight args={['#cfe0ff', '#1c140c', 0.5]} />
-              <directionalLight
-                position={[5, 8, 4]} intensity={2.1} color="#fff1d6" castShadow
-                shadow-mapSize={[2048, 2048]} shadow-camera-left={-5} shadow-camera-right={5}
-                shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
-              />
-              <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
-              <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
-              <RotatingSubject
-                key={loadKey}
-                subject={subject}
-                paused={paused}
-                onLoad={handleLoadComplete}
-                onError={handleLoadError}
-              />
-              <OrbitControls
-                makeDefault enableDamping dampingFactor={0.08}
-                minDistance={1.6} maxDistance={11} maxPolarAngle={Math.PI / 1.72}
-                target={[0, 0.95, 0]} autoRotate={false}
-              />
-            </Canvas>
+            {/* Canvas isolated in its own component to prevent unmount conflicts with Framer Motion */}
+            <ImmersiveCanvas
+              key={loadKey}
+              subject={subject}
+              paused={paused}
+              onLoad={handleLoadComplete}
+              onError={handleLoadError}
+            />
             <div className="pointer-events-none absolute bottom-3 inset-x-0 flex justify-center">
               <span className="text-[11px] text-slate-300 glass-soft rounded-full px-3 py-1.5">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</span>
             </div>
