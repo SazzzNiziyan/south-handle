@@ -692,11 +692,30 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'sahara',
     glbPath: '/models/sketchfab/animals/addax.glb',
-    sha256: 'PENDING_VERIFICATION',
+    sha256: 'ec8dc83dced74cc416f97a17b7e3ee601482bbfed5d617db79062076ae1e2d45',
     sizeBytes: 352596,
     faceCount: 1784,
     targetHeight: 1.2,
     modifications: 'Downloaded via official Sketchfab Download API. 6 skinned meshes, 6 materials (vertex colours, no textures). Rigged with 383 bones (JOINTS_0, WEIGHTS_0). CC BY license by Ailusoive. Scale ~1.0 in scene.',
+  },
+  {
+    // SAHARA ANIMAL: Dorcas Gazelle (Gazella dorcas) — desert antelope
+    // Tripo-generated model with single mesh, PBR material, 3 textures (base color, metallic/roughness, normal).
+    key: 'animal:gazelle',
+    uid: 'local-dorcas-gazelle-v1',
+    title: 'Dorcas Gazelle',
+    creator: 'Community',
+    sourceUrl: 'https://sketchfab.com/',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/dorcas-gazelle.glb',
+    sha256: 'f11ab9f5fffabcf186c713ae13e600650bdb7db2f3c53a1b03aff679d681d838',
+    sizeBytes: 19522228,
+    faceCount: 0,
+    targetHeight: 0.8,
+    fitMode: 'length',
+    modifications: 'Local asset (public/models/sketchfab/animals/dorcas-gazelle.glb). Single mesh, 1 material, 3 textures (base color, metallic/roughness, normal). Tripo-generated. Scale ~1.0 in scene, fit by body length.',
   },
 ];
 
