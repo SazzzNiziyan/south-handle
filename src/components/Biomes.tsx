@@ -13,6 +13,7 @@ import { DESERT_HEIGHTS, DESERT_GRID_MIN, DESERT_GRID_STEP, DESERT_GRID_SIZE } f
 import { AnimatePresence, motion } from 'framer-motion'
 import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 import { useGLTF } from '@react-three/drei'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 /* ---------------- shared chrome ---------------- */
 function Panel({ children }: { children: React.ReactNode }) {
@@ -244,6 +245,52 @@ function LoadingScreen({ label, icon, progress, error, onRetry }: LoadingScreenP
   );
 }
 
+/* Sahara leaf loading screen — restored animated leaf design */
+function SaharaLoadingScreen({ label, progress, error, onRetry }: { label: string; progress?: number; error?: string | null; onRetry?: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+      <div className="relative w-24 h-24 pointer-events-none">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
+          className="absolute inset-0"
+        >
+          <Leaf className="text-amber-300" size={48} />
+        </motion.div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border-2 border-amber-300/30 animate-pulse" />
+        </div>
+      </div>
+      <p className="eyebrow">{label}</p>
+      {progress !== undefined && (
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden pointer-events-none">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-gradient-to-r from-amber-300 to-amber-500 rounded-full"
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
+        </div>
+      )}
+      {error && (
+        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30">
+          <AlertTriangle className="mx-auto text-red-300" size={32} />
+          <h3 className="font-display text-lg mt-3 text-red-200">Failed to load</h3>
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">{error}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- SAHARA ---------------- */
 /* Deterministic value-noise fBm — one field drives geometry, colour and
    scatter placement so dunes, tinting and props always agree. */
@@ -362,10 +409,10 @@ function desertGroundAt(x: number, z: number) {
   return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
 }
 const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
-function DesertFoundation() {
+function DesertFoundation({ onLoad }: { onLoad?: () => void }) {
   return (
     <group position={[0, DESERT_MIN_H, 0]}>
-      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')}>{null}</LODModel>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={onLoad}>{null}</LODModel>
     </group>
   );
 }
@@ -376,14 +423,22 @@ function DesertFoundation() {
    range behind the hamada ring. Heights are absolute group offsets tuned
    so each layer tucks under the next without visible seams at playfield
    distances (fog 45-130 softens the far joins). */
-function DesertLayers() {
+function DesertLayers({ onLoad }: { onLoad?: () => void }) {
+  const [loaded, setLoaded] = useState(0);
+  const handleLoad = useCallback(() => {
+    setLoaded(l => {
+      const next = l + 1;
+      if (next === 2 && onLoad) onLoad();
+      return next;
+    });
+  }, [onLoad]);
   return (
     <>
       <group position={[0, -11.6, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-landscape')}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-landscape')} onLoad={handleLoad}>{null}</LODModel>
       </group>
       <group position={[0, -6.2, -85]}>
-        <LODModel asset={sketchfabAsset('environment:desert-mountainous')}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-mountainous')} onLoad={handleLoad}>{null}</LODModel>
       </group>
     </>
   );
@@ -393,17 +448,25 @@ function DesertLayers() {
    1.465 authored units above its bbox bottom, i.e. ~6.7 scene units at
    width-fit 17 — lowered so that plane meets the pad), and the Desert
    SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
-function DesertLandmarks({ groundY }: { groundY: (x: number, z: number) => number }) {
+function DesertLandmarks({ groundY, onLoad }: { groundY: (x: number, z: number) => number; onLoad?: () => void }) {
+  const [loaded, setLoaded] = useState(0);
+  const handleLoad = useCallback(() => {
+    setLoaded(l => {
+      const next = l + 1;
+      if (next === 3 && onLoad) onLoad();
+      return next;
+    });
+  }, [onLoad]);
   return (
     <>
       <group position={[-19, groundY(-19, -13) - 0.3, -13]} rotation={[0, 0.5, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-fort')}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-fort')} onLoad={handleLoad}>{null}</LODModel>
       </group>
       <group position={[20, groundY(20, -4) - 6.45, -4]} rotation={[0, -0.4, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-cemetery')}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-cemetery')} onLoad={handleLoad}>{null}</LODModel>
       </group>
       <group position={[-52, groundY(-52, -34) - 7.5, -34]} rotation={[0, 0.8, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-sj04')}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-sj04')} onLoad={handleLoad}>{null}</LODModel>
       </group>
     </>
   );
@@ -852,14 +915,22 @@ export function SaharaExplorer() {
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadKey, setLoadKey] = useState(0);
+  const [criticalLoaded, setCriticalLoaded] = useState(0);
 
   const handleLoadProgress = useCallback((progress: number) => {
     setLoadProgress(progress);
   }, []);
 
-  const handleLoadComplete = useCallback(() => {
-    setIsLoaded(true);
-    setLoadError(null);
+  const handleCriticalLoad = useCallback(() => {
+    setCriticalLoaded(c => {
+      const next = c + 1;
+      // 6 critical GLBs: DesertFoundation (1) + DesertLayers (2) + DesertLandmarks (3)
+      if (next >= 6) {
+        setIsLoaded(true);
+        setLoadError(null);
+      }
+      return next;
+    });
   }, []);
 
   const handleLoadError = useCallback((error: Error) => {
@@ -871,6 +942,7 @@ export function SaharaExplorer() {
     setLoadError(null);
     setLoadProgress(0);
     setIsLoaded(false);
+    setCriticalLoaded(0);
     setLoadKey(k => k + 1);
   }, []);
 
@@ -910,9 +982,9 @@ export function SaharaExplorer() {
             lighting is now fixed lights + film pass only: identical on first
             load, after immersive cycles, and after view-switch remounts, and
             immersive mode cannot modify it. Amazon keeps its Environment. */}
-        <DesertLayers />
-        <DesertFoundation />
-        <DesertLandmarks groundY={groundY} />
+        <DesertLayers onLoad={handleCriticalLoad} />
+        <DesertFoundation onLoad={handleCriticalLoad} />
+        <DesertLandmarks groundY={groundY} onLoad={handleCriticalLoad} />
         <CactusScatter groundY={groundY} />
         <HamadaBackdrop />
         <RockScatter groundY={groundY} />
@@ -951,9 +1023,8 @@ export function SaharaExplorer() {
         <FilmPass/>
       </Canvas>
       {!isLoaded && (
-        <LoadingScreen
+        <SaharaLoadingScreen
           label="Loading Sahara Desert"
-          icon={<Leaf className="absolute inset-0 text-amber-300" size={32} />}
           progress={loadProgress}
           error={loadError}
           onRetry={retryLoad}
@@ -1044,11 +1115,37 @@ function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (
   const asset = sketchfabAssetForPlant('forest-model');
   const glbPath = asset?.glbPath ?? '';
   
-  const gltf = useGLTF(glbPath);
+  const [gltf, setGltf] = useState<{ scene: THREE.Group } | null>(null);
+  const [loadErr, setLoadErr] = useState<Error | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loader = new GLTFLoader();
+    loader.load(
+      glbPath,
+      (loadedGltf: { scene: THREE.Group }) => {
+        if (!cancelled) {
+          setGltf(loadedGltf);
+          setLoadErr(null);
+        }
+      },
+      (event: ProgressEvent<EventTarget>) => {
+        if (onProgress && event.lengthComputable && event.total > 0) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+      (error: unknown) => {
+        if (!cancelled) {
+          setLoadErr(error instanceof Error ? error : new Error(String(error)));
+        }
+      }
+    );
+    return () => { cancelled = true; };
+  }, [glbPath, onProgress]);
 
   const scene = useMemo(() => {
-    const g = Array.isArray(gltf) ? gltf[0] : gltf;
-    const s = g.scene.clone(true);
+    if (!gltf) return null;
+    const s = gltf.scene.clone(true);
     s.traverse((o: THREE.Object3D) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) {
@@ -1060,12 +1157,14 @@ function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (
   }, [gltf]);
 
   useEffect(() => {
-    if (onLoad) onLoad();
-  }, [onLoad]);
+    if (gltf && onLoad) onLoad();
+  }, [gltf, onLoad]);
 
   useEffect(() => {
-    // Error handling via ErrorBoundary
-  }, [onError]);
+    if (loadErr && onError) onError(loadErr);
+  }, [loadErr, onError]);
+
+  if (!scene) return <group />;
 
   return (
     <group>

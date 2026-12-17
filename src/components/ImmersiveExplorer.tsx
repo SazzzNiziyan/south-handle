@@ -1,9 +1,9 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { motion } from 'framer-motion';
-import { X, Pause, Play } from 'lucide-react';
+import { X, Pause, Play, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
 export interface ExplorationInfo {
@@ -22,6 +22,48 @@ export interface ExplorationSubject {
   info: ExplorationInfo;
   accent: string;
   environmentPreset?: 'sunset' | 'forest' | 'city';
+}
+
+interface LoadingScreenProps {
+  label: string;
+  progress?: number;
+  error?: string | null;
+  onRetry?: () => void;
+}
+function LoadingScreen({ label, progress, error, onRetry }: LoadingScreenProps) {
+  return (
+    <div className="absolute inset-0 z-30 bg-[#04070f] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+      <div className="relative w-20 h-20 pointer-events-none">
+        <Loader2 className="absolute inset-0 text-amber-300 animate-spin" size={48} style={{ animationDuration: '2s' }} />
+      </div>
+      <p className="eyebrow">{label}</p>
+      {progress !== undefined && (
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden pointer-events-none">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-gradient-to-r from-amber-300 to-amber-500 rounded-full"
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
+        </div>
+      )}
+      {error && (
+        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30">
+          <AlertTriangle className="mx-auto text-red-300" size={32} />
+          <h3 className="font-display text-lg mt-3 text-red-200">Failed to load model</h3>
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">{error}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function relightUnlit(scene: THREE.Object3D) {
@@ -66,18 +108,34 @@ function normalizeForStage(scene: THREE.Object3D, asset?: SketchfabAsset) {
   return scene;
 }
 
-function GLBSubject({ asset }: { asset: SketchfabAsset }) {
+interface GLBSubjectProps {
+  asset: SketchfabAsset;
+  onProgress?: (progress: number) => void;
+  onLoad?: () => void;
+  onError?: (error: Error) => void;
+}
+
+function GLBSubject({ asset, onProgress, onLoad, onError }: GLBSubjectProps) {
   const { scene } = useGLTF(asset.glbPath);
+
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
     relightUnlit(clone);
     normalizeForStage(clone, asset);
     return clone;
   }, [scene, asset]);
+
+  useEffect(() => {
+    if (onLoad) onLoad();
+  }, [onLoad]);
+
+  useEffect(() => {
+    // Error handling is done via ErrorBoundary in parent
+  }, [onError]);
+
+  /* Ownership contract: the clone shares geometry/materials/textures with the useGLTF cache.
+     Dispose ONLY the PBR materials this clone created in relightUnlit, never cache geometries or texture maps. */
   useEffect(() => () => {
-    /* Ownership contract (see LODModel): the clone shares geometry/materials/
-       textures with the useGLTF cache — dispose ONLY the PBR materials this
-       clone created in relightUnlit, never cache geometries or texture maps. */
     const owned = new Set<THREE.Material>();
     prepared.traverse(o => {
       const mesh = o as THREE.Mesh;
@@ -88,6 +146,7 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
     });
     owned.forEach(m => m.dispose());
   }, [prepared]);
+
   return <primitive object={prepared} />;
 }
 
@@ -146,19 +205,59 @@ function HoloPlatform({ accent }: { accent: string }) {
 
 function RotatingSubject({ subject, paused }: { subject: ExplorationSubject; paused: boolean }) {
   const ref = useRef<THREE.Group>(null!);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
+
+  const handleLoadComplete = useCallback(() => {
+    setIsLoaded(true);
+    setLoadError(null);
+  }, []);
+
+  const handleLoadError = useCallback((error: Error) => {
+    setLoadError(error.message || 'Failed to load model');
+    setIsLoaded(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setIsLoaded(false);
+    setLoadKey(k => k + 1);
+  }, []);
+
   useFrame((_, dt) => { if (ref.current && !paused) ref.current.rotation.y += dt * 0.18; });
+
   return (
     <group ref={ref}>
       <group position={[0, 0.08, 0]}>
         {subject.asset ? (
           <SubjectBoundary fallback={<>{subject.fallback}</>}>
             <Suspense fallback={<>{subject.fallback}</>}>
-              <GLBSubject asset={subject.asset} />
+              <GLBSubject
+                key={loadKey}
+                asset={subject.asset}
+                onLoad={handleLoadComplete}
+                onError={handleLoadError}
+              />
             </Suspense>
           </SubjectBoundary>
         ) : subject.fallback}
       </group>
       <HoloPlatform accent={subject.accent} />
+      {!isLoaded && !loadError && (
+        <LoadingScreen
+          label={`Loading ${subject.info.name}…`}
+          error={null}
+          onRetry={retryLoad}
+        />
+      )}
+      {loadError && (
+        <LoadingScreen
+          label={`Failed to load ${subject.info.name}`}
+          error={loadError}
+          onRetry={retryLoad}
+        />
+      )}
     </group>
   );
 }

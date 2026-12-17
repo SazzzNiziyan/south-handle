@@ -70,7 +70,7 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
-function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void }) {
+function GLBContent({ asset, onSize, onLoad }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void }) {
   const { scene } = useGLTF(asset.glbPath);
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
@@ -85,6 +85,10 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
     const box = new THREE.Box3().setFromObject(prepared);
     onSize(box.getSize(new THREE.Vector3()));
   }, [prepared, onSize]);
+  // Notify when the GLB has been processed and is ready to render
+  useEffect(() => {
+    if (onLoad) onLoad();
+  }, [prepared, onLoad]);
   /* Ownership contract: scene.clone(true) SHARES geometry, materials and
      textures with the useGLTF cache. Disposing them here (as this cleanup
      previously did) destroys cache GPU buffers that sibling instances and
@@ -113,7 +117,7 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children, onSize }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void }) {
+export default function LODModel({ asset, children, onSize, onLoad }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void }) {
   useEffect(() => {
     if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
@@ -125,7 +129,7 @@ export default function LODModel({ asset, children, onSize }: { asset: Sketchfab
   return (
     <GLBErrorBoundary fallback={<>{children}</>}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} onSize={onSize} />
+        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad} />
       </Suspense>
     </GLBErrorBoundary>
   );
