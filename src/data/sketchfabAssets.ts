@@ -245,70 +245,6 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 23,334,876 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 16 textures preserved) to 8,387,532 bytes. Tamarix gallica, old/small-tree preset (genus Tamarix matches the Sahara tamarisk).',
   },
   {
-    // REPLACEMENT (2026-12-15 handover): previous nicmitham source was flat
-    // ribbon geometry (1.49 x 0.056 x 0.087, Blender+Three.js verified) and
-    // is withdrawn (backup in .sketchfab-staging/blender-work/). This
-    // evolveduk umbrella acacia is a proper textured 3D tree (world
-    // 12.80 x 6.91 x 10.39, Blender-verified); only 8,123 tris, so the
-    // procedural tier still shows at distance and a higher-detail explorer
-    // asset remains desirable (SAH-VEG-03).
-    key: 'plant:acacia',
-    uid: 'bb14c2bb679b4d0bb1c578a27e2ddabf',
-    title: 'Acacia tree',
-    creator: 'evolveduk',
-    sourceUrl: 'https://sketchfab.com/3d-models/acacia-tree-bb14c2bb679b4d0bb1c578a27e2ddabf',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'sahara',
-    glbPath: '/models/sketchfab/plants/acacia.glb',
-    sha256: '54ef4f8b86e274942b650718d23b467b2c95773f07add839c9eb3ef454f1a96a',
-    sizeBytes: 7583416,
-    faceCount: 8123,
-    targetHeight: 2.6,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 7,870,508 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 7,583,416 bytes. Blender-verified proper 3D umbrella acacia (bark + branch meshes, image textures, UVs).',
-  },
-  {
-    key: 'plant:kapok',
-    uid: '9142b8f06e384f1c9554c9b10da79d2a',
-    title: 'Ceiba Pentandra Tree',
-    creator: 'Valery.Li',
-    sourceUrl: 'https://sketchfab.com/3d-models/ceiba-pentandra-tree-9142b8f06e384f1c9554c9b10da79d2a',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/kapok.glb',
-    // MATERIAL FIX (2026-12-15 quality improvement): source materials use
-    // KHR_materials_pbrSpecularGlossiness, which three.js GLTFLoader does
-    // not implement ("Unknown extension" warning) → all 9 diffuse textures
-    // were dropped and the tree rendered washed-white. Converted in place
-    // (@gltf-transform): diffuse→baseColor(+texture), roughness =
-    // 1−glossiness, metallic 0; triangles preserved. Pre-conversion backup:
-    // .sketchfab-staging/blender-work/kapok-pre-conversion-backup.glb.
-    sha256: 'd7c098bd57c0661ebce386bf2b469b2ee88fe44e27a284e1206eed01688cfa49',
-    sizeBytes: 33023812,
-    faceCount: 1622318,
-    targetHeight: 9.0,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 177,720,808 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; 1,622,318 triangles and 9 textures preserved) to 29,792,032 bytes. SpecGloss→metallic-roughness conversion 2026-12-15 (see sha comment) → 33,023,812 bytes. Large hero asset (1.62M tris); texture recompression (WebP/KTX2) remains a follow-up.',
-  },
-  {
-    // NEW (2026-12-15 handover): candidate-inspected+integrated mahogany
-    // (AMZ-TREE-07). Blender-verified textured multi-part tree.
-    key: 'plant:mahogany',
-    uid: '49c224f1a46f46b48462b5c0c13022df',
-    title: 'Mahogany tree model',
-    creator: 'Maskable',
-    sourceUrl: 'https://sketchfab.com/3d-models/mahogany-tree-model-49c224f1a46f46b48462b5c0c13022df',
-    license: 'CC Attribution',
-    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
-    environment: 'amazon',
-    glbPath: '/models/sketchfab/plants/mahogany.glb',
-    sha256: 'b478fba48f8ea16c2448be6b17eb3b8aff83fcd4f74ae099a2661b94a21fb161',
-    sizeBytes: 6162648,
-    faceCount: 356736,
-    targetHeight: 6.0,
-    modifications: 'Downloaded via official Sketchfab Download API (GLB 28,474,472 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles preserved) to 6,162,648 bytes. Blender-verified: 9 textured meshes (bark/leaf/stem materials, UVs), world 0.67 x 0.83 x 0.68.',
-  },
-  {
     // NEW (2026-12-15): toucan candidate (AMZ-ANI-07 substitute verified by
     // download + Blender dims/textures; visual check in browser pending —
     // note the rainbow-cartoon s8819296 toucan was rejected at thumbnail).
@@ -519,14 +455,14 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
-    // SOLE FOREST FOUNDATION (2026-12-16 pine replacement): the whole
-    // user-assembled Amazon environment, exported from Blender as a single
-    // GLB. Contains the pine forest foundation, all 11 animals (positioned),
-    // Kapok & Mahogany hero trees, and all new supplied models (Mushroom,
-    // Wood Pile, Mud Grassland, Hulunbeir River, Forest Warrior, Forest,
-    // Landscape Mountains, Mononoke Spirit). Replaces the Dirt Road
-    // foundation and all extracted-instance forest layers (superseded).
-    // One GLB at every distance; no LOD switching.
+    // SOLE FOREST FOUNDATION (2026-12-16): user-assembled Amazon environment
+    // exported from Blender as a single GLB. Contains the pine forest
+    // foundation, all 9 remaining Amazon animals (positioned), Kapok +
+    // Mahogany hero trees, and new supplied models (Mushroom, Wood Pile,
+    // Mud Grassland, Hulunbeir River, Forest Warrior, Forest, Landscape
+    // Mountains, Mononoke Spirit). Replaces Dirt Road foundation and all
+    // extracted-instance forest layers (superseded). One GLB at every
+    // distance; no LOD switching.
     key: 'plant:forest-model',
     uid: 'bef89be6b189456095db79107045d726',
     title: 'Pine Forest at Sunset (integrated Amazon foundation)',
@@ -535,12 +471,12 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
-    glbPath: '/models/sketchfab/amazon-rebuild.glb',
-    sha256: '89f400c64752d28e503cf3fee32078ca2261ad22ec1fbf3c709a9f47d187babe',
-    sizeBytes: 131293080,
+    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace.glb',
+    sha256: 'PLACEHOLDER_PENDING_VERIFICATION',
+    sizeBytes: 449000000,
     faceCount: 2434396,
     targetHeight: 10,
-    modifications: 'User-assembled Amazon environment exported from Blender as single GLB. Source: Jagobo "Pine Forest at Sunset" (CC-BY) + 11 user-supplied models (CC-BY/Free Standard for local inspection only). Blender: joined by material (622→7 meshes), decimated 2,515,725→596,006 tris, scaled 0.72, centre-levelled, river channels carved, heightfield baked to src/data/forestHeight.ts. All 11 Amazon animals positioned + Kapok/Mahogany + new supplied models. @gltf-transform prune/dedup/flatten/quantize/Meshopt (ratio 0.3) → 2,434,396 tris, 131,293,080 bytes.',
+    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. NOT re-optimized: original file preserved byte-for-byte.',
   },
   {
     // SAHARA FOUNDATION (2026-12-16): sole desert land — replaces the
