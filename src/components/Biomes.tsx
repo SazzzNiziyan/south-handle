@@ -1699,6 +1699,16 @@ export function AmazonExplorer() {
     setLoadKey(k => k + 1);
   }, []);
 
+  /* Error boundary for AmazonLoader to catch GLTFLoader errors */
+  class AmazonLoaderErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean; error: Error | null }> {
+    state = { err: false, error: null };
+    static getDerivedStateFromError(error: Error) { return { err: true, error }; }
+    componentDidCatch(error: Error) {
+      console.error('[SOLARIS] AmazonLoader failed:', error);
+    }
+    render() { return this.state.err ? this.props.fallback : this.props.children; }
+  }
+
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
       <Canvas
@@ -1716,15 +1726,33 @@ export function AmazonExplorer() {
           shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
         <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
-        <React.Suspense fallback={null}>
-          <AmazonLoader
-            key={loadKey}
-            onProgress={handleLoadProgress}
-            onLoad={handleLoadComplete}
-            onError={handleLoadError}
-            loadKey={loadKey}
-          />
-        </React.Suspense>
+        <AmazonLoaderErrorBoundary
+          fallback={
+            <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+              <AlertTriangle className="text-red-300" size={48} />
+              <h3 className="font-display text-xl text-red-200">Failed to load Amazon</h3>
+              <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
+                {loadError || 'An unexpected error occurred while loading the Amazon environment.'}
+              </p>
+              <button
+                onClick={retryLoad}
+                className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+              >
+                <RefreshCw size={14} /> Retry
+              </button>
+            </div>
+          }
+        >
+          <React.Suspense fallback={null}>
+            <AmazonLoader
+              key={loadKey}
+              onProgress={handleLoadProgress}
+              onLoad={handleLoadComplete}
+              onError={handleLoadError}
+              loadKey={loadKey}
+            />
+          </React.Suspense>
+        </AmazonLoaderErrorBoundary>
         {/* Amazon animal hit boxes for interaction (animals embedded in GLB) */}
         {ALL_AMAZON_ANIMALS.map(sp => {
           const spot = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
