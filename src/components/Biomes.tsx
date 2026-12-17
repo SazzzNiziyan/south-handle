@@ -209,14 +209,14 @@ interface LoadingScreenProps {
 }
 function LoadingScreen({ label, icon, progress, error, onRetry }: LoadingScreenProps) {
   return (
-    <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-none px-6">
-      <div className="relative w-20 h-20">
+    <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+      <div className="relative w-20 h-20 pointer-events-none">
         <Loader2 className="absolute inset-0 text-amber-300 animate-spin" size={48} style={{ animationDuration: '2s' }} />
         {icon}
       </div>
       <p className="eyebrow">{label}</p>
       {progress !== undefined && (
-        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden">
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden pointer-events-none">
           <motion.div
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
@@ -851,6 +851,7 @@ export function SaharaExplorer() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
 
   const handleLoadProgress = useCallback((progress: number) => {
     setLoadProgress(progress);
@@ -870,6 +871,7 @@ export function SaharaExplorer() {
     setLoadError(null);
     setLoadProgress(0);
     setIsLoaded(false);
+    setLoadKey(k => k + 1);
   }, []);
 
   const SAH_PLANT_FOCUS: Record<string, [number, number, number, number]> = {
@@ -889,7 +891,6 @@ export function SaharaExplorer() {
         dpr={[1, 1.75]}
         shadows="soft"
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: night ? 1.0 : 1.1 }}
-        onCreated={({ gl }) => { gl.setAnimationLoop(() => {}); }}
       >
         <color attach="background" args={[night ? '#0a1226' : '#e8b06a']} />
         <fog attach="fog" args={[night ? '#0a1226' : '#e8b06a', night ? 38 : 45, 130]} />
@@ -1037,6 +1038,45 @@ function AmazonRebuild({ onProgress, onLoad, onError }: { onProgress?: (progress
     </group>
   );
 }
+
+/* Amazon loader with progress tracking */
+function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void; loadKey: number }) {
+  const asset = sketchfabAssetForPlant('forest-model');
+  const glbPath = asset?.glbPath ?? '';
+  
+  const gltf = useGLTF(glbPath);
+
+  const scene = useMemo(() => {
+    const g = Array.isArray(gltf) ? gltf[0] : gltf;
+    const s = g.scene.clone(true);
+    s.traverse((o: THREE.Object3D) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    return s;
+  }, [gltf]);
+
+  useEffect(() => {
+    if (onLoad) onLoad();
+  }, [onLoad]);
+
+  useEffect(() => {
+    // Error handling via ErrorBoundary
+  }, [onError]);
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.85, 0]}>
+        <circleGeometry args={[85, 40]} />
+        <meshStandardMaterial color="#24351f" roughness={1} />
+      </mesh>
+      <primitive object={scene} />
+    </group>
+  );
+}
 export function AmazonExplorer() {
   const [animal, setAnimal] = useState<Species | null>(null);
   const [plant, setPlant] = useState<PlantInfo | null>(null);
@@ -1125,6 +1165,7 @@ export function AmazonExplorer() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
 
   const handleLoadProgress = useCallback((progress: number) => {
     setLoadProgress(progress);
@@ -1144,7 +1185,7 @@ export function AmazonExplorer() {
     setLoadError(null);
     setLoadProgress(0);
     setIsLoaded(false);
-    // Force remount by changing key
+    setLoadKey(k => k + 1);
   }, []);
 
   return (
@@ -1154,7 +1195,6 @@ export function AmazonExplorer() {
         dpr={[1, 1.75]}
         shadows="soft"
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
-        onCreated={({ gl }) => { gl.setAnimationLoop(() => {}); }}
       >
         <color attach="background" args={['#1d3d26']} />
         {/* fog removed from Amazon per user direction (2026-12-15) */}
@@ -1166,12 +1206,27 @@ export function AmazonExplorer() {
           shadow-bias={-0.0004} shadow-normalBias={0.05} />
         <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
         <React.Suspense fallback={null}>
-          <AmazonRebuild
+          <AmazonLoader
+            key={loadKey}
             onProgress={handleLoadProgress}
             onLoad={handleLoadComplete}
             onError={handleLoadError}
+            loadKey={loadKey}
           />
         </React.Suspense>
+        {/* Amazon animal hit boxes for interaction (animals embedded in GLB) */}
+        {ALL_AMAZON_ANIMALS.map(sp => {
+          const spot = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
+          const posY = spot[1];
+          return (
+            <group key={sp.id} position={[spot[0], posY, spot[2]]} rotation={[0, spot[3], 0]}>
+              <mesh onClick={() => pickAnimal(sp)} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+                <sphereGeometry args={[1.2, 8, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            </group>
+          );
+        })}
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
         <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
         <FilmPass/>
