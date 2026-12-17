@@ -1,5 +1,7 @@
 import React, { Suspense, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
+import { useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
@@ -70,14 +72,23 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
-function GLBContent({ asset, onSize, onLoad }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void }) {
-  const { scene } = useGLTF(asset.glbPath);
+function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onProgress?: (progress: number, assetKey: string) => void }) {
+  const gltf = useLoader(
+    GLTFLoader,
+    asset.glbPath,
+    undefined,
+    (event: ProgressEvent<EventTarget>) => {
+      if (onProgress && event.lengthComputable && event.total > 0) {
+        onProgress(Math.round((event.loaded / event.total) * 100), asset.key);
+      }
+    }
+  );
   const prepared = useMemo(() => {
-    const clone = scene.clone(true);
+    const clone = gltf.scene.clone(true);
     relightUnlit(clone);
     normalizeScene(clone, asset);
     return clone;
-  }, [scene, asset]);
+  }, [gltf, asset]);
   // Report the normalized (fitted) bounding-box size so callers can frame
   // cameras from the model's actual dimensions (60% occupancy fitting).
   useEffect(() => {
@@ -98,7 +109,7 @@ function GLBContent({ asset, onSize, onLoad }: { asset: SketchfabAsset; onSize?:
   useEffect(() => {
     return () => {
       const owned = new Set<THREE.Material>();
-      prepared.traverse(o => {
+      prepared.traverse((o: THREE.Object3D) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
@@ -120,7 +131,7 @@ class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fall
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children, onSize, onLoad, onError }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onError?: (error: Error) => void }) {
+export default function LODModel({ asset, children, onSize, onLoad, onError, onProgress }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onError?: (error: Error) => void; onProgress?: (progress: number, assetKey: string) => void }) {
   useEffect(() => {
     if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
@@ -132,7 +143,7 @@ export default function LODModel({ asset, children, onSize, onLoad, onError }: {
   return (
     <GLBErrorBoundary fallback={<>{children}</>} onError={onError}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad} />
+        <GLBContent asset={asset} onSize={onSize} onLoad={onLoad} onProgress={onProgress ? (p) => onProgress(p, asset.key) : undefined} />
       </Suspense>
     </GLBErrorBoundary>
   );

@@ -57,7 +57,24 @@ export const AMAZON_ANIMALS_2: Species[] = [
   { id: 'caiman', common: 'Spectacled Caiman', latin: 'Caiman crocodilus', habitat: 'Riverbanks, oxbow lakes and wetlands', diet: 'Carnivore — fish, snails, frogs, birds', behaviour: 'Nocturnal hunter; basking groups line muddy banks by day.', adaptations: 'Bony spectacle ridge between eyes; gripping teeth suited to fish.', status: 'Least Concern', kind: 'caiman', colors: { body: '#6a7a48', belly: '#8a9a68', accent: '#48542f' } },
 ];
 export const ALL_AMAZON_ANIMALS = [...AMAZON_ANIMALS, ...AMAZON_ANIMALS_2];
-export const AMAZON_PLANTS: PlantInfo[] = [];
+export const AMAZON_PLANTS: PlantInfo[] = [
+  {
+    id: 'kapok',
+    common: 'Kapok Tree',
+    latin: 'Ceiba pentandra',
+    role: 'Emergent canopy giant — towers above rainforest, provides nectar, fibre and seed oil.',
+    survival: 'Massive buttress roots anchor in thin rainforest soil; rapid growth bursts through canopy; deciduous in dry season.',
+    structure: 'Massive straight trunk with massive buttress roots at base; umbrella-shaped crown of horizontal branches; palmate leaves; large pods with silky kapok fibre around seeds.',
+  },
+  {
+    id: 'mahogany',
+    common: 'Mahogany Tree',
+    latin: 'Swietenia macrophylla',
+    role: 'Canopy dominant — high-value timber, shade, and ecosystem keystone.',
+    survival: 'Deep taproot with extensive lateral roots; wind-dispersed winged seeds; dense wood resists decay and termites.',
+    structure: 'Straight cylindrical trunk with gray-brown flaking bark; pinnate compound leaves with even leaflets; woody capsules containing winged seeds.',
+  },
+];
 
 // NOTE (2026-12-15 Amazon cleanup): the Amazon runtime environment is
 // unmounted; AMAZON_ANIMALS / AMAZON_ANIMALS_2 / ALL_AMAZON_ANIMALS /
