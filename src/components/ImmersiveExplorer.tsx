@@ -1,9 +1,9 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { motion } from 'framer-motion';
-import { X, Pause, Play } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Pause, Play, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
 export interface ExplorationInfo {
@@ -22,6 +22,50 @@ export interface ExplorationSubject {
   info: ExplorationInfo;
   accent: string;
   environmentPreset?: 'sunset' | 'forest' | 'city';
+}
+
+interface LoadingScreenProps {
+  label: string;
+  progress?: number;
+  error?: string | null;
+  onRetry?: () => void;
+  isVisible?: boolean;
+}
+function LoadingScreen({ label, progress, error, onRetry, isVisible = true }: LoadingScreenProps) {
+  if (!isVisible) return null;
+  return (
+    <div className="absolute inset-0 z-30 bg-[#04070f] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+      <div className="relative w-20 h-20 pointer-events-none">
+        <Loader2 className="absolute inset-0 text-amber-300 animate-spin" size={48} style={{ animationDuration: '2s' }} />
+      </div>
+      <p className="eyebrow">{label}</p>
+      {progress !== undefined && (
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden pointer-events-none">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-gradient-to-r from-amber-300 to-amber-500 rounded-full"
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
+        </div>
+      )}
+      {error && (
+        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30">
+          <AlertTriangle className="mx-auto text-red-300" size={32} />
+          <h3 className="font-display text-lg mt-3 text-red-200">Failed to load model</h3>
+          <p className="text-sm text-slate-300 mt-2 leading-relaxed">{error}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function relightUnlit(scene: THREE.Object3D) {
@@ -66,18 +110,34 @@ function normalizeForStage(scene: THREE.Object3D, asset?: SketchfabAsset) {
   return scene;
 }
 
-function GLBSubject({ asset }: { asset: SketchfabAsset }) {
+interface GLBSubjectProps {
+  asset: SketchfabAsset;
+  onProgress?: (progress: number) => void;
+  onLoad?: () => void;
+  onError?: (error: Error) => void;
+}
+
+function GLBSubject({ asset, onProgress, onLoad, onError }: GLBSubjectProps) {
   const { scene } = useGLTF(asset.glbPath);
+
   const prepared = useMemo(() => {
     const clone = scene.clone(true);
     relightUnlit(clone);
     normalizeForStage(clone, asset);
     return clone;
   }, [scene, asset]);
+
+  useEffect(() => {
+    if (onLoad) onLoad();
+  }, [onLoad]);
+
+  useEffect(() => {
+    // Error handling is done via ErrorBoundary in parent
+  }, [onError]);
+
+  /* Ownership contract: the clone shares geometry/materials/textures with the useGLTF cache.
+     Dispose ONLY the PBR materials this clone created in relightUnlit, never cache geometries or texture maps. */
   useEffect(() => () => {
-    /* Ownership contract (see LODModel): the clone shares geometry/materials/
-       textures with the useGLTF cache — dispose ONLY the PBR materials this
-       clone created in relightUnlit, never cache geometries or texture maps. */
     const owned = new Set<THREE.Material>();
     prepared.traverse(o => {
       const mesh = o as THREE.Mesh;
@@ -88,12 +148,16 @@ function GLBSubject({ asset }: { asset: SketchfabAsset }) {
     });
     owned.forEach(m => m.dispose());
   }, [prepared]);
+
   return <primitive object={prepared} />;
 }
 
-class SubjectBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
-  state = { err: false };
-  static getDerivedStateFromError() { return { err: true }; }
+class SubjectBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode; onError?: (error: Error) => void }, { err: boolean; error: Error | null }> {
+  state = { err: false, error: null };
+  static getDerivedStateFromError(error: Error) { return { err: true, error }; }
+  componentDidCatch(error: Error) {
+    if (this.props.onError) this.props.onError(error);
+  }
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
@@ -144,16 +208,47 @@ function HoloPlatform({ accent }: { accent: string }) {
   );
 }
 
-function RotatingSubject({ subject, paused }: { subject: ExplorationSubject; paused: boolean }) {
+/** Inner Canvas component - isolated to avoid Framer Motion unmount conflicts */
+function ImmersiveCanvas({ subject, paused, onLoad, onError }: { subject: ExplorationSubject; paused: boolean; onLoad?: () => void; onError?: (error: Error) => void }) {
+  return (
+    <Canvas
+      shadows="soft"
+      dpr={[1, 2]}
+      camera={{ position: [2.9, 1.75, 3.5], fov: 42, near: 0.1, far: 80 }}
+      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+    >
+      <color attach="background" args={['#04070f']} />
+      <fogExp2 attach="fog" args={['#04070f', 0.018]} />
+      <ambientLight intensity={0.35} color="#dfe9ff" />
+      <hemisphereLight args={['#cfe0ff', '#1c140c', 0.5]} />
+      <directionalLight
+        position={[5, 8, 4]} intensity={2.1} color="#fff1d6" castShadow
+        shadow-mapSize={[2048, 2048]} shadow-camera-left={-5} shadow-camera-right={5}
+        shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
+      />
+      <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
+      <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
+      <RotatingSubject subject={subject} paused={paused} onLoad={onLoad} onError={onError} />
+      <OrbitControls
+        makeDefault enableDamping dampingFactor={0.08}
+        minDistance={1.6} maxDistance={11} maxPolarAngle={Math.PI / 1.72}
+        target={[0, 0.95, 0]} autoRotate={false}
+      />
+    </Canvas>
+  );
+}
+
+function RotatingSubject({ subject, paused, onLoad, onError }: { subject: ExplorationSubject; paused: boolean; onLoad?: () => void; onError?: (error: Error) => void }) {
   const ref = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (ref.current && !paused) ref.current.rotation.y += dt * 0.18; });
+
   return (
     <group ref={ref}>
       <group position={[0, 0.08, 0]}>
         {subject.asset ? (
-          <SubjectBoundary fallback={<>{subject.fallback}</>}>
+          <SubjectBoundary fallback={<>{subject.fallback}</>} onError={onError}>
             <Suspense fallback={<>{subject.fallback}</>}>
-              <GLBSubject asset={subject.asset} />
+              <GLBSubject asset={subject.asset} onLoad={onLoad} onError={onError} />
             </Suspense>
           </SubjectBoundary>
         ) : subject.fallback}
@@ -170,6 +265,26 @@ interface Props {
 
 export default function ImmersiveExplorer({ subject, onClose }: Props) {
   const [paused, setPaused] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [loadKey, setLoadKey] = useState(0);
+
+  const handleLoadComplete = useCallback(() => {
+    setIsLoaded(true);
+    setLoadError(null);
+  }, []);
+
+  const handleLoadError = useCallback((error: Error) => {
+    setLoadError(error.message || 'Failed to load model');
+    setIsLoaded(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setIsLoaded(false);
+    setLoadKey(k => k + 1);
+  }, []);
+
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -242,30 +357,41 @@ export default function ImmersiveExplorer({ subject, onClose }: Props) {
         </aside>
 
         <main className="flex-1 min-w-0 min-h-[46vh] lg:min-h-0 relative order-1 lg:order-2">
-          <Canvas
-            shadows="soft"
-            dpr={[1, 2]}
-            camera={{ position: [2.9, 1.75, 3.5], fov: 42, near: 0.1, far: 80 }}
-            gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
-          >
-            <color attach="background" args={['#04070f']} />
-            <fogExp2 attach="fog" args={['#04070f', 0.018]} />
-            <ambientLight intensity={0.35} color="#dfe9ff" />
-            <hemisphereLight args={['#cfe0ff', '#1c140c', 0.5]} />
-            <directionalLight
-              position={[5, 8, 4]} intensity={2.1} color="#fff1d6" castShadow
-              shadow-mapSize={[2048, 2048]} shadow-camera-left={-5} shadow-camera-right={5}
-              shadow-camera-top={6} shadow-camera-bottom={-3} shadow-bias={-0.0004} shadow-normalBias={0.03}
+          <div className="relative w-full h-full">
+            {/* Canvas isolated in its own component to prevent unmount conflicts with Framer Motion */}
+            <ImmersiveCanvas
+              key={loadKey}
+              subject={subject}
+              paused={paused}
+              onLoad={handleLoadComplete}
+              onError={handleLoadError}
             />
-            <directionalLight position={[-5, 3, -4]} intensity={0.45} color={subject.accent} />
-            <Environment preset={subject.environmentPreset ?? 'city'} resolution={128} background={false} />
-            <RotatingSubject subject={subject} paused={paused} />
-            <OrbitControls
-              makeDefault enableDamping dampingFactor={0.08}
-              minDistance={1.6} maxDistance={11} maxPolarAngle={Math.PI / 1.72}
-              target={[0, 0.95, 0]} autoRotate={false}
-            />
-          </Canvas>
+            <div className="pointer-events-none absolute bottom-3 inset-x-0 flex justify-center">
+              <span className="text-[11px] text-slate-300 glass-soft rounded-full px-3 py-1.5">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</span>
+            </div>
+            {!asset && (
+              <div className="absolute top-3 inset-x-0 flex justify-center pointer-events-none px-3">
+                <span className="text-[11px] text-amber-200 glass rounded-full px-3 py-1.5 text-center">Authentic high-detail model missing — showing labelled reconstruction while a licensed model is sourced.</span>
+              </div>
+            )}
+            {/* Loading screen rendered in React DOM layer, not inside Canvas */}
+            {!isLoaded && !loadError && asset && (
+              <LoadingScreen
+                label={`Loading ${subject.info.name}…`}
+                error={null}
+                onRetry={retryLoad}
+                isVisible={!!asset}
+              />
+            )}
+            {loadError && (
+              <LoadingScreen
+                label={`Failed to load ${subject.info.name}`}
+                error={loadError}
+                onRetry={retryLoad}
+                isVisible={!!asset}
+              />
+            )}
+          </div>
           <div className="pointer-events-none absolute bottom-3 inset-x-0 flex justify-center">
             <span className="text-[11px] text-slate-300 glass-soft rounded-full px-3 py-1.5">Drag to rotate · Scroll or pinch to zoom · Right-drag to pan</span>
           </div>
@@ -288,5 +414,3 @@ export default function ImmersiveExplorer({ subject, onClose }: Props) {
     </motion.div>
   );
 }
-
-

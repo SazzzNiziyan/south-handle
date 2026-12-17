@@ -49,15 +49,26 @@ export const AMAZON_ANIMALS: Species[] = [
   { id: 'frog', common: 'Poison Dart Frog', latin: 'Dendrobatidae (e.g. Dendrobates)', habitat: 'Leaf-litter forest floor near streams', diet: 'Insectivore — ants, mites, tiny beetles', behaviour: 'Diurnal and fearless; aposematic colours warn predators of toxins.', adaptations: 'Alkaloid skin toxins from diet; males carry tadpoles to nursery pools.', status: 'Many species Vulnerable/Endangered', kind: 'frog', colors: { body: '#e84818', belly: '#f5a623', accent: '#2838c8' } },
   { id: 'caiman', common: 'Spectacled Caiman', latin: 'Caiman crocodilus', habitat: 'Riverbanks, oxbow lakes and wetlands', diet: 'Carnivore — fish, snails, frogs, birds', behaviour: 'Nocturnal hunter; basking groups line muddy banks by day.', adaptations: 'Bony spectacle ridge between eyes; gripping teeth suited to fish.', status: 'Least Concern', kind: 'caiman', colors: { body: '#6a7a48', belly: '#8a9a68', accent: '#48542f' } },
 ];
-export const AMAZON_ANIMALS_2: Species[] = [
-  { id: 'toucan', common: 'Toco Toucan', latin: 'Ramphastos toco', habitat: 'Forest canopy and edge', diet: 'Omnivore — fruit, eggs, insects', behaviour: 'Travels in pairs/small flocks; the huge bill is mostly hollow foam.', adaptations: 'Bill regulates body temperature by blood flow; feet grip branches securely.', status: 'Least Concern', kind: 'toucan', colors: { body: '#22201e', belly: '#f5f2e8', accent: '#f5a623' } },
-  { id: 'macaw', common: 'Scarlet Macaw', latin: 'Ara macao', habitat: 'Lowland forest and riverine woodland', diet: 'Frugivore — palm nuts, seeds, clay licks for minerals', behaviour: 'Loud flock flights at dawn; mates for life, returns to same nest tree.', adaptations: 'Powerful bill cracks palm nuts; detoxifies seeds at clay licks.', status: 'Least Concern', kind: 'macaw', colors: { body: '#c81e28', belly: '#e83838', accent: '#f5c81e' } },
-  { id: 'anaconda', common: 'Green Anaconda', latin: 'Eunectes murinus', habitat: 'Slow rivers, swamps and flooded forest', diet: 'Carnivore — fish, capybara, caiman, birds', behaviour: 'Ambush hunter lying submerged near banks; females exceed 5 m.', adaptations: 'Constrictor with heat-sensing pits; eyes/nostrils atop head while submerged.', status: 'Least Concern', kind: 'snake', colors: { body: '#4a6a30', belly: '#6a8a48', accent: '#2e4420' } },
-  { id: 'frog', common: 'Poison Dart Frog', latin: 'Dendrobatidae (e.g. Dendrobates)', habitat: 'Leaf-litter forest floor near streams', diet: 'Insectivore — ants, mites, tiny beetles', behaviour: 'Diurnal and fearless; aposematic colours warn predators of toxins.', adaptations: 'Alkaloid skin toxins from diet; males carry tadpoles to nursery pools.', status: 'Many species Vulnerable/Endangered', kind: 'frog', colors: { body: '#e84818', belly: '#f5a623', accent: '#2838c8' } },
-  { id: 'caiman', common: 'Spectacled Caiman', latin: 'Caiman crocodilus', habitat: 'Riverbanks, oxbow lakes and wetlands', diet: 'Carnivore — fish, snails, frogs, birds', behaviour: 'Nocturnal hunter; basking groups line muddy banks by day.', adaptations: 'Bony spectacle ridge between eyes; gripping teeth suited to fish.', status: 'Least Concern', kind: 'caiman', colors: { body: '#6a7a48', belly: '#8a9a68', accent: '#48542f' } },
+export const AMAZON_ANIMALS_2: Species[] = [];
+export const ALL_AMAZON_ANIMALS = [...AMAZON_ANIMALS];
+export const AMAZON_PLANTS: PlantInfo[] = [
+  {
+    id: 'kapok',
+    common: 'Kapok Tree',
+    latin: 'Ceiba pentandra',
+    role: 'Emergent canopy giant — towers above rainforest, provides nectar, fibre and seed oil.',
+    survival: 'Massive buttress roots anchor in thin rainforest soil; rapid growth bursts through canopy; deciduous in dry season.',
+    structure: 'Massive straight trunk with massive buttress roots at base; umbrella-shaped crown of horizontal branches; palmate leaves; large pods with silky kapok fibre around seeds.',
+  },
+  {
+    id: 'mahogany',
+    common: 'Mahogany Tree',
+    latin: 'Swietenia macrophylla',
+    role: 'Canopy dominant — high-value timber, shade, and ecosystem keystone.',
+    survival: 'Deep taproot with extensive lateral roots; wind-dispersed winged seeds; dense wood resists decay and termites.',
+    structure: 'Straight cylindrical trunk with gray-brown flaking bark; pinnate compound leaves with even leaflets; woody capsules containing winged seeds.',
+  },
 ];
-export const ALL_AMAZON_ANIMALS = [...AMAZON_ANIMALS, ...AMAZON_ANIMALS_2];
-export const AMAZON_PLANTS: PlantInfo[] = [];
 
 // NOTE (2026-12-15 Amazon cleanup): the Amazon runtime environment is
 // unmounted; AMAZON_ANIMALS / AMAZON_ANIMALS_2 / ALL_AMAZON_ANIMALS /

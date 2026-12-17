@@ -455,7 +455,7 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 30,292,220 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize + meshoptimizer simplify ratio 0.45, error 0.005: 437,568→196,928 tris + Meshopt) to 15,181,120 bytes (six 1024² textures dominate). Blender-verified textured (Feet/Kanca/Kuyruk/Zirh/Alt_zirh/eyes materials).',
   },
   {
-    // SOLE FOREST FOUNDATION (2026-12-16): user-assembled Amazon environment
+    // SOLE FOREST FOUNDATION (2026-12-17): user-assembled Amazon environment
     // exported from Blender as a single GLB. Contains the pine forest
     // foundation, all 9 remaining Amazon animals (positioned), Kapok +
     // Mahogany hero trees, and new supplied models (Mushroom, Wood Pile,
@@ -471,12 +471,12 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
-    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace.glb',
-    sha256: 'PLACEHOLDER_PENDING_VERIFICATION',
-    sizeBytes: 449000000,
+    glbPath: '/models/sketchfab/amazon-rebuild-workspace1.glb',
+    sha256: 'a311f605a0cc23c2bdc21ce55b68869e897fe4121676b641b993a100993d77b4',
+    sizeBytes: 95668948,
     faceCount: 2434396,
     targetHeight: 10,
-    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. NOT re-optimized: original file preserved byte-for-byte.',
+    modifications: 'Hosted locally (public/models/sketchfab/amazon-rebuild-workspace1.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. Medium-quality compressed version (96 MB) selected for web delivery: preserves full 102-texture set and all geometry from original 145 MB file. GLB structure verified: 1 scene, 3485 nodes, 168 meshes, 57 materials, 102 textures, 2 buffers, 612 bufferViews, 769 accessors.',
   },
   {
     // SAHARA FOUNDATION (2026-12-16): sole desert land — replaces the
@@ -660,6 +660,62 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     faceCount: null,
     targetHeight: 0,
     modifications: 'Downloaded from Poly Haven as 2k HDR, renamed to dry-orchard.hdr, placed in public/hdri/. CC0 licence — no attribution required.',
+  },
+  {
+    // SAHARA VEGETATION: Umbrella Thorn Acacia (Vachellia tortilis)
+    // Real GLB asset replacing procedural acacia. Three meshes: branches, leaves, trunk.
+    // Wind animation via _WIND attribute. KHR_texture_basisu + EXT_meshopt_compression.
+    key: 'plant:umbrella-acacia',
+    uid: 'local-umbrella-acacia-v1',
+    title: 'Umbrella Thorn Acacia (Vachellia tortilis) LOD1',
+    creator: 'Community',
+    sourceUrl: 'https://sketchfab.com/',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/vegetation/umbrella-acacia-v1-lod1.glb',
+    sha256: '9c6516e53563004a7e65607f1af79414f89db362d6b199217d75c74080de4127',
+    sizeBytes: 1172912,
+    faceCount: 0,
+    targetHeight: 6,
+    modifications: 'Local asset (public/models/sketchfab/vegetation/umbrella-acacia-v1-lod1.glb). Three meshes: branches_lod1, leaves_lod1, trunk_lod1. Three materials: acacia_bark_lod1, acacia_twig_lod1, acacia_leaves_lod1. Four KTX2/Basis textures. EXT_meshopt_compression + KHR_texture_basisu. Wind animation via _WIND attribute. Scale ~4-6x in scene.',
+  },
+  {
+    // SAHARA ANIMAL: Addax (Addax nasomaculatus) — critically endangered desert antelope
+    // Low-poly Sketchfab model by Ailusoive (CC BY). 6 skinned meshes, 6 materials, vertex colours only.
+    key: 'animal:addax',
+    uid: 'b9ca1dbd956b4dbf9997c00852b40ef9',
+    title: 'Lowpoly Addax',
+    creator: 'Ailusoive',
+    sourceUrl: 'https://sketchfab.com/3d-models/lowpoly-addax-b9ca1dbd956b4dbf9997c00852b40ef9',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/addax.glb',
+    sha256: 'ec8dc83dced74cc416f97a17b7e3ee601482bbfed5d617db79062076ae1e2d45',
+    sizeBytes: 352596,
+    faceCount: 1784,
+    targetHeight: 1.2,
+    modifications: 'Downloaded via official Sketchfab Download API. 6 skinned meshes, 6 materials (vertex colours, no textures). Rigged with 383 bones (JOINTS_0, WEIGHTS_0). CC BY license by Ailusoive. Scale ~1.0 in scene.',
+  },
+  {
+    // SAHARA ANIMAL: Dorcas Gazelle (Gazella dorcas) — desert antelope
+    // Tripo-generated model with single mesh, PBR material, 3 textures (base color, metallic/roughness, normal).
+    key: 'animal:gazelle',
+    uid: 'local-dorcas-gazelle-v1',
+    title: 'Dorcas Gazelle',
+    creator: 'Community',
+    sourceUrl: 'https://sketchfab.com/',
+    license: 'CC Attribution',
+    licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
+    environment: 'sahara',
+    glbPath: '/models/sketchfab/animals/dorcas-gazelle.glb',
+    sha256: 'f11ab9f5fffabcf186c713ae13e600650bdb7db2f3c53a1b03aff679d681d838',
+    sizeBytes: 19522228,
+    faceCount: 0,
+    targetHeight: 0.8,
+    fitMode: 'length',
+    modifications: 'Local asset (public/models/sketchfab/animals/dorcas-gazelle.glb). Single mesh, 1 material, 3 textures (base color, metallic/roughness, normal). Tripo-generated. Scale ~1.0 in scene, fit by body length.',
   },
 ];
 

@@ -1,5 +1,8 @@
-import React, { Suspense, useEffect, useMemo } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
+import { useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
 
@@ -70,14 +73,25 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
-function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void }) {
-  const { scene } = useGLTF(asset.glbPath);
+function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: (assetKey: string) => void; onProgress?: (progress: number, assetKey: string) => void }) {
+  const gltf = useLoader(
+    GLTFLoader,
+    asset.glbPath,
+    (loader: GLTFLoader) => {
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    },
+    (event: ProgressEvent<EventTarget>) => {
+      if (onProgress && event.lengthComputable && event.total > 0) {
+        onProgress(Math.round((event.loaded / event.total) * 100), asset.key);
+      }
+    }
+  );
   const prepared = useMemo(() => {
-    const clone = scene.clone(true);
+    const clone = gltf.scene.clone(true);
     relightUnlit(clone);
     normalizeScene(clone, asset);
     return clone;
-  }, [scene, asset]);
+  }, [gltf, asset]);
   // Report the normalized (fitted) bounding-box size so callers can frame
   // cameras from the model's actual dimensions (60% occupancy fitting).
   useEffect(() => {
@@ -85,6 +99,14 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
     const box = new THREE.Box3().setFromObject(prepared);
     onSize(box.getSize(new THREE.Vector3()));
   }, [prepared, onSize]);
+  // Notify when the GLB has been processed and is ready to render
+  const loadNotified = useRef(false);
+  useEffect(() => {
+    if (onLoad && !loadNotified.current) {
+      loadNotified.current = true;
+      onLoad(asset.key);
+    }
+  }, [prepared, onLoad, asset]);
   /* Ownership contract: scene.clone(true) SHARES geometry, materials and
      textures with the useGLTF cache. Disposing them here (as this cleanup
      previously did) destroys cache GPU buffers that sibling instances and
@@ -94,7 +116,7 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
   useEffect(() => {
     return () => {
       const owned = new Set<THREE.Material>();
-      prepared.traverse(o => {
+      prepared.traverse((o: THREE.Object3D) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
@@ -107,25 +129,32 @@ function GLBContent({ asset, onSize }: { asset: SketchfabAsset; onSize?: (size: 
   return <primitive object={prepared} />;
 }
 
-class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
-  state = { err: false };
-  static getDerivedStateFromError() { return { err: true }; }
+class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode; onError?: (error: Error) => void }, { err: boolean; error: Error | null }> {
+  state = { err: false, error: null };
+  static getDerivedStateFromError(error: Error) { return { err: true, error }; }
+  componentDidCatch(error: Error) {
+    if (this.props.onError) this.props.onError(error);
+  }
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children, onSize }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void }) {
+export default function LODModel({ asset, children, onSize, onLoad, onError, onProgress }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: (assetKey: string) => void; onError?: (error: Error) => void; onProgress?: (progress: number, assetKey: string) => void }) {
   useEffect(() => {
     if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
 
   if (!asset) return <>{children}</>;
 
-  // One model at every distance: GLB always; nothing while it loads;
-  // procedural children only if loading actually errors.
+  // Stable callback references prevent GLBContent's useEffect from
+  // re-firing on every parent re-render (which would re-trigger
+  // onLoad notifications and cause an infinite update loop).
+  const onLoadCallback = useCallback(() => onLoad?.(asset.key), [onLoad, asset]);
+  const onProgressCallback = useCallback((p: number) => onProgress?.(p, asset.key), [onProgress, asset]);
+
   return (
-    <GLBErrorBoundary fallback={<>{children}</>}>
+    <GLBErrorBoundary fallback={<>{children}</>} onError={onError}>
       <Suspense fallback={null}>
-        <GLBContent asset={asset} onSize={onSize} />
+        <GLBContent asset={asset} onSize={onSize} onLoad={onLoadCallback} onProgress={onProgressCallback} />
       </Suspense>
     </GLBErrorBoundary>
   );
