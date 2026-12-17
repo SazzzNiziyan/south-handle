@@ -409,10 +409,10 @@ function desertGroundAt(x: number, z: number) {
   return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
 }
 const DESERT_MIN_H = Math.min(...DESERT_HEIGHTS);
-function DesertFoundation({ onLoad }: { onLoad?: () => void }) {
+function DesertFoundation({ onLoad, onError }: { onLoad?: () => void; onError?: (error: Error) => void }) {
   return (
     <group position={[0, DESERT_MIN_H, 0]}>
-      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={onLoad}>{null}</LODModel>
+      <LODModel asset={sketchfabAsset('environment:desert-rocky-terrain')} onLoad={onLoad} onError={onError}>{null}</LODModel>
     </group>
   );
 }
@@ -423,7 +423,7 @@ function DesertFoundation({ onLoad }: { onLoad?: () => void }) {
    range behind the hamada ring. Heights are absolute group offsets tuned
    so each layer tucks under the next without visible seams at playfield
    distances (fog 45-130 softens the far joins). */
-function DesertLayers({ onLoad }: { onLoad?: () => void }) {
+function DesertLayers({ onLoad, onError }: { onLoad?: () => void; onError?: (error: Error) => void }) {
   const [loaded, setLoaded] = useState(0);
   const handleLoad = useCallback(() => {
     setLoaded(l => {
@@ -435,10 +435,10 @@ function DesertLayers({ onLoad }: { onLoad?: () => void }) {
   return (
     <>
       <group position={[0, -11.6, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-landscape')} onLoad={handleLoad}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-landscape')} onLoad={handleLoad} onError={onError}>{null}</LODModel>
       </group>
       <group position={[0, -6.2, -85]}>
-        <LODModel asset={sketchfabAsset('environment:desert-mountainous')} onLoad={handleLoad}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-mountainous')} onLoad={handleLoad} onError={onError}>{null}</LODModel>
       </group>
     </>
   );
@@ -448,7 +448,7 @@ function DesertLayers({ onLoad }: { onLoad?: () => void }) {
    1.465 authored units above its bbox bottom, i.e. ~6.7 scene units at
    width-fit 17 — lowered so that plane meets the pad), and the Desert
    SJ 04 skull-dune disc on the NW horizon (centre clear of all spots). */
-function DesertLandmarks({ groundY, onLoad }: { groundY: (x: number, z: number) => number; onLoad?: () => void }) {
+function DesertLandmarks({ groundY, onLoad, onError }: { groundY: (x: number, z: number) => number; onLoad?: () => void; onError?: (error: Error) => void }) {
   const [loaded, setLoaded] = useState(0);
   const handleLoad = useCallback(() => {
     setLoaded(l => {
@@ -460,13 +460,13 @@ function DesertLandmarks({ groundY, onLoad }: { groundY: (x: number, z: number) 
   return (
     <>
       <group position={[-19, groundY(-19, -13) - 0.3, -13]} rotation={[0, 0.5, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-fort')} onLoad={handleLoad}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-fort')} onLoad={handleLoad} onError={onError}>{null}</LODModel>
       </group>
       <group position={[20, groundY(20, -4) - 6.45, -4]} rotation={[0, -0.4, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-cemetery')} onLoad={handleLoad}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-cemetery')} onLoad={handleLoad} onError={onError}>{null}</LODModel>
       </group>
       <group position={[-52, groundY(-52, -34) - 7.5, -34]} rotation={[0, 0.8, 0]}>
-        <LODModel asset={sketchfabAsset('environment:desert-sj04')} onLoad={handleLoad}>{null}</LODModel>
+        <LODModel asset={sketchfabAsset('environment:desert-sj04')} onLoad={handleLoad} onError={onError}>{null}</LODModel>
       </group>
     </>
   );
@@ -924,8 +924,8 @@ export function SaharaExplorer() {
   const handleCriticalLoad = useCallback(() => {
     setCriticalLoaded(c => {
       const next = c + 1;
-      // 6 critical GLBs: DesertFoundation (1) + DesertLayers (2) + DesertLandmarks (3)
-      if (next >= 6) {
+      // 3 critical GLB groups: DesertFoundation (1) + DesertLayers (2 GLBs, 1 callback) + DesertLandmarks (3 GLBs, 1 callback)
+      if (next >= 3) {
         setIsLoaded(true);
         setLoadError(null);
       }
@@ -982,9 +982,9 @@ export function SaharaExplorer() {
             lighting is now fixed lights + film pass only: identical on first
             load, after immersive cycles, and after view-switch remounts, and
             immersive mode cannot modify it. Amazon keeps its Environment. */}
-        <DesertLayers onLoad={handleCriticalLoad} />
-        <DesertFoundation onLoad={handleCriticalLoad} />
-        <DesertLandmarks groundY={groundY} onLoad={handleCriticalLoad} />
+        <DesertLayers onLoad={handleCriticalLoad} onError={handleLoadError} />
+        <DesertFoundation onLoad={handleCriticalLoad} onError={handleLoadError} />
+        <DesertLandmarks groundY={groundY} onLoad={handleCriticalLoad} onError={handleLoadError} />
         <CactusScatter groundY={groundY} />
         <HamadaBackdrop />
         <RockScatter groundY={groundY} />

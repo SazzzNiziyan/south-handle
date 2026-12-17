@@ -471,12 +471,12 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     license: 'CC Attribution',
     licenseUrl: 'http://creativecommons.org/licenses/by/4.0/',
     environment: 'amazon',
-    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace1.glb',
-    sha256: 'PENDING_USER_VERIFICATION',
-    sizeBytes: 475000000,
+    glbPath: 'https://huggingface.co/datasets/SazzzNizyian/amazon-rebuild-workspace.glb/resolve/main/amazon-rebuild-workspace1-mediumqualiyty-compressed-medium.glb',
+    sha256: 'a311f605a0cc23c2bdc21ce55b68869e897fe4121676b641b993a100993d77b4',
+    sizeBytes: 95668948,
     faceCount: 2434396,
     targetHeight: 10,
-    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. NOT re-optimized: original file preserved byte-for-byte. Updated 2026-12-17 to amazon-rebuild-workspace1.glb (latest version). SHA256 pending user verification via scripts/prep-check.ps1.',
+    modifications: 'Hosted on Hugging Face Hub (datasets/SazzzNizyian/amazon-rebuild-workspace.glb). User-assembled Amazon environment exported from Blender as single GLB. Contains pine forest foundation, all 9 remaining Amazon animals (positioned), Kapok + Mahogany hero trees, and new supplied models. Medium-quality compressed version (96 MB) selected for web delivery: preserves full 102-texture set and all geometry from original 448 MB file. GLB structure verified: 1 scene, 3485 nodes, 168 meshes, 57 materials, 102 textures, 2 buffers, 612 bufferViews, 769 accessors.',
   },
   {
     // SAHARA FOUNDATION (2026-12-16): sole desert land — replaces the

@@ -111,13 +111,16 @@ function GLBContent({ asset, onSize, onLoad }: { asset: SketchfabAsset; onSize?:
   return <primitive object={prepared} />;
 }
 
-class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
-  state = { err: false };
-  static getDerivedStateFromError() { return { err: true }; }
+class GLBErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode; onError?: (error: Error) => void }, { err: boolean; error: Error | null }> {
+  state = { err: false, error: null };
+  static getDerivedStateFromError(error: Error) { return { err: true, error }; }
+  componentDidCatch(error: Error) {
+    if (this.props.onError) this.props.onError(error);
+  }
   render() { return this.state.err ? this.props.fallback : this.props.children; }
 }
 
-export default function LODModel({ asset, children, onSize, onLoad }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void }) {
+export default function LODModel({ asset, children, onSize, onLoad, onError }: { asset: SketchfabAsset | undefined; children: React.ReactNode; onSize?: (size: THREE.Vector3) => void; onLoad?: () => void; onError?: (error: Error) => void }) {
   useEffect(() => {
     if (asset) useGLTF.preload(asset.glbPath);
   }, [asset]);
@@ -127,7 +130,7 @@ export default function LODModel({ asset, children, onSize, onLoad }: { asset: S
   // One model at every distance: GLB always; nothing while it loads;
   // procedural children only if loading actually errors.
   return (
-    <GLBErrorBoundary fallback={<>{children}</>}>
+    <GLBErrorBoundary fallback={<>{children}</>} onError={onError}>
       <Suspense fallback={null}>
         <GLBContent asset={asset} onSize={onSize} onLoad={onLoad} />
       </Suspense>
