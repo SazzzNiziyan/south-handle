@@ -1214,46 +1214,6 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   caiman: [194.75, 4.10, -91.57, 2.2],
 };
 
-/* ---------------- AMAZON REBUILD (2026-12-17) ---------------- */
-/* New Pine Forest foundation — single GLB from Blender assembly.
-   Loads amazon-rebuild-workspace1.glb (Pine Forest at Sunset + 9 animals + Kapok/Mahogany + new models).
-   All animals positioned per Blender assembly. */
-function AmazonRebuild({ onProgress, onLoad, onError }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void }) {
-  const asset = sketchfabAssetForPlant('forest-model');
-  const glbPath = asset?.glbPath ?? '';
-  const gltf = useGLTF(glbPath);
-  const scene = useMemo(() => {
-    const g = Array.isArray(gltf) ? gltf[0] : gltf;
-    const s = g.scene.clone(true);
-    s.traverse((o: THREE.Object3D) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) {
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-      }
-    });
-    return s;
-  }, [gltf]);
-
-  useEffect(() => {
-    if (onLoad) onLoad();
-  }, [onLoad]);
-
-  useEffect(() => {
-    // Error handling is done via ErrorBoundary in parent
-  }, [onError]);
-
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.85, 0]}>
-        <circleGeometry args={[85, 40]} />
-        <meshStandardMaterial color="#24351f" roughness={1} />
-      </mesh>
-      <primitive object={scene} />
-    </group>
-  );
-}
-
 /* Amazon loader with progress tracking */
 function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void; loadKey: number }) {
   const asset = sketchfabAssetForPlant('forest-model');
@@ -1382,19 +1342,21 @@ function OrbitKeyboardControls() {
 
   // Speed toggle UI
   return (
-    <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2">
-      <span className="text-xs text-slate-300">Speed:</span>
-      <select
-        value={speedLevel}
-        onChange={(e) => setSpeedLevel(Number(e.target.value))}
-        className="glass-soft rounded-full px-3 py-1.5 text-xs text-slate-100 bg-black/40 border border-white/10 focus:outline-none focus:border-amber-300/50"
-        aria-label="Movement speed"
-      >
-        <option value={1}>1x (Slow)</option>
-        <option value={2}>2x (Normal)</option>
-        <option value={4}>4x (Fast)</option>
-      </select>
-    </div>
+    <Html transform style={{ position: 'fixed', bottom: '1rem', right: '1rem', zIndex: 30 }}>
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-slate-300">Speed:</span>
+        <select
+          value={speedLevel}
+          onChange={(e) => setSpeedLevel(Number(e.target.value))}
+          className="glass-soft rounded-full px-3 py-1.5 text-xs text-slate-100 bg-black/40 border border-white/10 focus:outline-none focus:border-amber-300/50"
+          aria-label="Movement speed"
+        >
+          <option value={1}>1x (Slow)</option>
+          <option value={2}>2x (Normal)</option>
+          <option value={4}>4x (Fast)</option>
+        </select>
+      </div>
+    </Html>
   );
 }
 
@@ -1689,7 +1651,7 @@ export function AmazonExplorer() {
 
   const handleLoadError = useCallback((error: Error) => {
     setLoadError(error.message || 'Failed to load Amazon environment');
-    setIsLoaded(false);
+    setIsLoaded(true);
   }, []);
 
   const retryLoad = useCallback(() => {
@@ -1699,50 +1661,52 @@ export function AmazonExplorer() {
     setLoadKey(k => k + 1);
   }, []);
 
-  /* Error boundary for AmazonLoader to catch GLTFLoader errors */
-  class AmazonLoaderErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean; error: Error | null }> {
-    state = { err: false, error: null };
-    static getDerivedStateFromError(error: Error) { return { err: true, error }; }
+  /* Error boundary for Canvas - catches synchronous render errors */
+  class CanvasErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
+    state = { err: false };
+    static getDerivedStateFromError() { return { err: true }; }
     componentDidCatch(error: Error) {
-      console.error('[SOLARIS] AmazonLoader failed:', error);
+      console.error('[SOLARIS] Amazon Canvas failed:', error);
     }
     render() { return this.state.err ? this.props.fallback : this.props.children; }
   }
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
-      <Canvas
-        camera={{ position: [35, 25, 45], fov: 50, near: 0.1, far: 400 }}
-        dpr={[1, 1.75]}
-        shadows="soft"
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
+      <CanvasErrorBoundary
+        fallback={
+          <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+            <AlertTriangle className="text-red-300" size={48} />
+            <h3 className="font-display text-xl text-red-200">Failed to load Amazon</h3>
+            <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
+              {loadError || 'An unexpected error occurred while loading the Amazon environment.'}
+            </p>
+            <button
+              onClick={retryLoad}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        }
       >
-        <color attach="background" args={['#1d3d26']} />
-        {/* fog removed from Amazon per user direction (2026-12-15) */}
-        <ambientLight intensity={0.42} color="#cfe8c8" />
-        <hemisphereLight args={['#cfe8b8', '#2e4420', 0.55]} />
-        <directionalLight position={[16, 26, 10]} intensity={1.7} color="#eef5c8" castShadow
-          shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
-          shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
-          shadow-bias={-0.0004} shadow-normalBias={0.05} />
-        <Environment files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
-        <AmazonLoaderErrorBoundary
-          fallback={
-            <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
-              <AlertTriangle className="text-red-300" size={48} />
-              <h3 className="font-display text-xl text-red-200">Failed to load Amazon</h3>
-              <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
-                {loadError || 'An unexpected error occurred while loading the Amazon environment.'}
-              </p>
-              <button
-                onClick={retryLoad}
-                className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
-              >
-                <RefreshCw size={14} /> Retry
-              </button>
-            </div>
-          }
+        <Canvas
+          camera={{ position: [35, 25, 45], fov: 50, near: 0.1, far: 400 }}
+          dpr={[1, 1.75]}
+          shadows="soft"
+          gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
         >
+          <color attach="background" args={['#1d3d26']} />
+          {/* fog removed from Amazon per user direction (2026-12-15) */}
+          <ambientLight intensity={0.42} color="#cfe8c8" />
+          <hemisphereLight args={['#cfe8b8', '#2e4420', 0.55]} />
+          <directionalLight position={[16, 26, 10]} intensity={1.7} color="#eef5c8" castShadow
+            shadow-mapSize={[2048, 2048]} shadow-camera-left={-36} shadow-camera-right={36}
+            shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={110}
+            shadow-bias={-0.0004} shadow-normalBias={0.05} />
+          <React.Suspense fallback={null}>
+            <Environment key={loadKey} files="/hdri/dry-orchard.hdr" resolution={256} background={false} environmentIntensity={1.05} />
+          </React.Suspense>
           <React.Suspense fallback={null}>
             <AmazonLoader
               key={loadKey}
@@ -1752,7 +1716,6 @@ export function AmazonExplorer() {
               loadKey={loadKey}
             />
           </React.Suspense>
-        </AmazonLoaderErrorBoundary>
         {/* Amazon animal hit boxes for interaction (animals embedded in GLB) */}
         {ALL_AMAZON_ANIMALS.map(sp => {
           const spot = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
@@ -1790,6 +1753,7 @@ export function AmazonExplorer() {
         )}
         <FilmPass/>
       </Canvas>
+      </CanvasErrorBoundary>
       {!isLoaded && (
         <AmazonLoadingScreen
           label="Preparing the Amazon Rainforest"
