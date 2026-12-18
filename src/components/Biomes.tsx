@@ -1122,14 +1122,14 @@ export function SaharaExplorer() {
    Blender Z-up → Three.js Y-up conversion: (x, y, z)_blender → (x, z, -y)_threejs.
    The GLB contains the full positioned environment including animals. */
 const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
-  // Jaguar (Yaguarete): Blender (23.77, -32.46, 2.64) → Three.js (23.77, 2.64, 32.46)
-  jaguar: [23.77, 2.64, 32.46, 0.3],
-  // Capybara (CAPYBAKEPart0): Blender (107.53, 1.26, 4.46) → Three.js (107.53, 4.46, -1.26)
-  capybara: [107.53, 4.46, -1.26, 1.2],
-  // Giant Anteater (GLTF_SceneRootNode.002): Blender (22.33, 63.81, 0.04) → Three.js (22.33, 0.04, -63.81)
-  anteater: [22.33, 0.04, -63.81, 2.0],
-  // South American Tapir (danta_fin_danta_fin_0): Blender (-140.96, 84.78, 3.35) → Three.js (-140.96, 3.35, -84.78)
-  tapir: [-140.96, 3.35, -84.78, 2.4],
+  // Jaguar (RootNode.55): Blender (19.16, -37.03, 9.76) → Three.js (19.16, 9.76, 37.03)
+  jaguar: [19.16, 9.76, 37.03, 0.3],
+  // Capybara (CAPYBAKEPart0): Blender (107.53, -5.50, 4.72) → Three.js (107.53, 4.72, 5.50)
+  capybara: [107.53, 4.72, 5.50, 1.2],
+  // Giant Anteater (GLTF_created_0): Blender (34.50, 50.26, 3.11) → Three.js (34.50, 3.11, -50.26)
+  anteater: [34.50, 3.11, -50.26, 2.0],
+  // South American Tapir (danta_fin_danta_fin_0): Blender (-140.96, 84.78, 4.78) → Three.js (-140.96, 4.78, -84.78)
+  tapir: [-140.96, 4.78, -84.78, 2.4],
   // Toco Toucan (TOUCBAKEPart0): Blender (-97.28, -73.35, 28.70) → Three.js (-97.28, 28.70, 73.35)
   toucan: [-97.28, 28.70, 73.35, 2.8],
   // Scarlet Macaw (Object_4.003): Blender (53.77, 100.56, 29.01) → Three.js (53.77, 29.01, -100.56)
@@ -1138,8 +1138,8 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   anaconda: [-150.66, 28.32, -243.40, 2.9],
   // Poison Dart Frog (Object_2.002): Blender (91.74, 62.05, 1.25) → Three.js (91.74, 1.25, -62.05)
   frog: [91.74, 1.25, -62.05, 0.9],
-  // Spectacled Caiman (CaimanPart0/3): Blender (194.75, 91.57, 4.10) → Three.js (194.75, 4.10, -91.57)
-  caiman: [194.75, 4.10, -91.57, 2.2],
+  // Spectacled Caiman (CaimanPart0): Blender (194.75, 91.56, 0.93) → Three.js (194.75, 0.93, -91.56)
+  caiman: [194.75, 0.93, -91.56, 2.2],
 };
 
 /* Amazon loader with progress tracking */
@@ -1533,9 +1533,9 @@ export function AmazonExplorer() {
   };
   const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number; cam?: [number, number, number] }> = {
     // Kapok (Ceiba pentandra): Blender (-6.12, -110.48, 29.69) → Three.js (-6.12, 29.69, 110.48)
-    kapok: { x: -6.12, z: 110.48, yOff: 25, dist: 50, cam: [-6.12, 35, 110.48] },
+    kapok: { x: -6.12, z: 110.48, yOff: 29.69, dist: 50, cam: [-6.12, 35, 110.48] },
     // Mahogany (Swietenia macrophylla): Blender (-26.52, 23.51, 20.24) → Three.js (-26.52, 20.24, -23.51)
-    mahogany: { x: -26.52, z: -23.51, yOff: 18, dist: 35, cam: [-26.52, 25, -23.51] },
+    mahogany: { x: -26.52, z: -23.51, yOff: 20.24, dist: 35, cam: [-26.52, 25, -23.51] },
   };
   const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
     setPlant(p); setAnimal(null);

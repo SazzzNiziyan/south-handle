@@ -245,6 +245,38 @@ export const SKETCHFAB_ASSETS: SketchfabAsset[] = [
     modifications: 'Downloaded via official Sketchfab Download API (GLB 23,334,876 bytes). Optimized with @gltf-transform (prune/dedup/flatten/join/quantize/Meshopt; triangles and 16 textures preserved) to 8,387,532 bytes. Tamarix gallica, old/small-tree preset (genus Tamarix matches the Sahara tamarisk).',
   },
   {
+    key: 'plant:kapok',
+    uid: 'local-kapok',
+    title: 'Kapok Tree (Ceiba pentandra)',
+    creator: 'Local',
+    sourceUrl: '',
+    license: 'CC0',
+    licenseUrl: 'http://creativecommons.org/publicdomain/zero/1.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/kapok.glb',
+    sha256: 'local-kapok',
+    sizeBytes: 0,
+    faceCount: 0,
+    targetHeight: 10,
+    modifications: 'Local GLB from public/models/sketchfab/plants/kapok.glb. Kapok tree (Ceiba pentandra) with buttress roots and umbrella crown.',
+  },
+  {
+    key: 'plant:mahogany',
+    uid: 'local-mahogany',
+    title: 'Mahogany Tree (Swietenia macrophylla)',
+    creator: 'Local',
+    sourceUrl: '',
+    license: 'CC0',
+    licenseUrl: 'http://creativecommons.org/publicdomain/zero/1.0/',
+    environment: 'amazon',
+    glbPath: '/models/sketchfab/plants/mahogany.glb',
+    sha256: 'local-mahogany',
+    sizeBytes: 0,
+    faceCount: 0,
+    targetHeight: 10,
+    modifications: 'Local GLB from public/models/sketchfab/plants/mahogany.glb. Mahogany tree (Swietenia macrophylla) with straight trunk and dense crown.',
+  },
+  {
     // NEW (2026-12-15): toucan candidate (AMZ-ANI-07 substitute verified by
     // download + Blender dims/textures; visual check in browser pending —
     // note the rainbow-cartoon s8819296 toucan was rejected at thumbnail).
