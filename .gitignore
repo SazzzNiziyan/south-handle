@@ -18,3 +18,5 @@ bf.out
 downloads/
 *.sketchfab.zip
 blender_mcp-v1.0.3
+assets location
+.playwright-mcp

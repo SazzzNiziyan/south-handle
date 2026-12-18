@@ -259,91 +259,35 @@ function LoadingScreen({ label, icon, progress, error, onRetry }: LoadingScreenP
   );
 }
 
-/* Amazon rainforest loading screen — semicircle with 2D tree graphic */
+/* Amazon rainforest loading screen — green tree matching Sahara design */
 function AmazonLoadingScreen({ label, progress, error, onRetry, isLoading = true }: { label: string; progress?: number; error?: string | null; onRetry?: () => void; isLoading: boolean }) {
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [treeAngle, setTreeAngle] = useState(0);
-
-  // Animate tree along semicircle based on progress or time
-  useEffect(() => {
-    if (!isLoading || error || reducedMotion) return;
-    let raf: number;
-    const animate = () => {
-      setTreeAngle(prev => (prev + 0.5) % 180); // 0 to 180 degrees
-      raf = requestAnimationFrame(animate);
-    };
-    raf = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(raf);
-  }, [isLoading, error, reducedMotion]);
-
-  // Calculate tree position on semicircle (radius = 60px)
-  const radius = 60;
-  const angleRad = (treeAngle * Math.PI) / 180;
-  const treeX = radius * Math.cos(angleRad);
-  const treeY = -radius * Math.sin(angleRad); // negative because CSS Y is down
-
   return (
     <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
-      {/* Semicircle loading animation with tree at endpoint */}
-      <div className="relative w-48 h-24 pointer-events-none flex-shrink-0">
-        {/* Semicircle track */}
-        <svg className="w-full h-full transform rotate-180" viewBox="0 0 120 60" style={{ transformOrigin: 'center center' }}>
-          <defs>
-            <linearGradient id="semicircleGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#1a5c2e" />
-              <stop offset="50%" stopColor="#2eb85e" />
-              <stop offset="100%" stopColor="#3ecf6e" />
-            </linearGradient>
-          </defs>
-          {/* Background track */}
-          <path
-            d="M 10 30 A 25 25 0 0 1 110 30"
-            stroke="#1a3a2a"
-            strokeWidth="4"
-            fill="none"
-            strokeLinecap="round"
-          />
-          {/* Animated progress arc */}
-          <motion.path
-            d="M 10 30 A 25 25 0 0 1 110 30"
-            stroke="url(#semicircleGradient)"
-            strokeWidth="4"
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray="157"
-            initial={{ strokeDashoffset: 157 }}
-            animate={{ strokeDashoffset: progress !== undefined ? 157 * (1 - progress / 100) : [157, 0, 157] }}
-            transition={{ duration: progress !== undefined ? 0.3 : 2, repeat: progress === undefined ? Infinity : 0, ease: 'easeOut' }}
-          />
-          {/* Tree at endpoint of semicircle */}
-          <g
-            transform={`translate(${10 + radius * Math.cos(Math.PI - angleRad)}, ${30 + radius * Math.sin(Math.PI - angleRad)}) rotate(${treeAngle - 90})`}
-            style={{ transformOrigin: 'center bottom' }}
-          >
-            {/* Tree trunk */}
-            <rect x="-1" y="-20" width="2" height="20" fill="#2d4a20" rx="1" />
-            {/* Tree canopy layers */}
-            <ellipse cx="0" cy="-18" rx="12" ry="8" fill="#1a5c2e" opacity="0.9" />
-            <ellipse cx="0" cy="-24" rx="10" ry="7" fill="#228b3e" opacity="0.85" />
-            <ellipse cx="0" cy="-28" rx="8" ry="6" fill="#2eb85e" opacity="0.8" />
-            <ellipse cx="0" cy="-32" rx="4" ry="5" fill="#3ecf6e" opacity="0.75" />
-            {/* Vines */}
-            <path d="M 0 -20 Q 8 -15 12 -5" stroke="#2eb85e" strokeWidth="0.5" fill="none" opacity="0.6" />
-            <path d="M 0 -20 Q -8 -15 -12 -5" stroke="#2eb85e" strokeWidth="0.5" fill="none" opacity="0.4" />
-          </g>
-        </svg>
-
-        {/* Progress percentage text */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 text-xs text-emerald-200/70 font-mono mt-2">
-          {progress !== undefined ? `${progress}%` : 'Loading...'}
+      <div className="relative w-24 h-24 pointer-events-none">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
+          className="absolute inset-0"
+        >
+          <Trees className="text-emerald-400" size={48} />
+        </motion.div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border-2 border-emerald-400/30 animate-pulse" />
         </div>
       </div>
-
       <p className="eyebrow text-emerald-200">{label}</p>
-
-      {/* Error state */}
+      {progress !== undefined && (
+        <div className="w-64 h-2 bg-white/10 rounded-full overflow-hidden pointer-events-none">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full"
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
+        </div>
+      )}
       {error && (
-        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30 w-full">
+        <div className="glass rounded-2xl p-6 max-w-md text-center border border-red-300/30">
           <AlertTriangle className="mx-auto text-red-300" size={32} />
           <h3 className="font-display text-lg mt-3 text-red-200">Failed to load</h3>
           <p className="text-sm text-slate-300 mt-2 leading-relaxed">{error}</p>
@@ -356,13 +300,6 @@ function AmazonLoadingScreen({ label, progress, error, onRetry, isLoading = true
             </button>
           )}
         </div>
-      )}
-
-      {/* Reduced motion notice */}
-      {reducedMotion && !error && (
-        <p className="text-xs text-slate-400 text-center max-w-xs">
-          Animation disabled (prefers-reduced-motion). Loading continues in background.
-        </p>
       )}
     </div>
   );
@@ -1209,7 +1146,18 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
 function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void; loadKey: number }) {
   const asset = sketchfabAssetForPlant('forest-model');
   const glbPath = asset?.glbPath ?? '';
-  const gltf = useGLTF(glbPath);
+  const gltf = useLoader(
+    GLTFLoader,
+    glbPath,
+    (loader: GLTFLoader) => {
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    },
+    (event: ProgressEvent<EventTarget>) => {
+      if (onProgress && event.lengthComputable && event.total > 0) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    }
+  );
   const loadNotified = useRef(false);
   const scene = useMemo(() => {
     const g = Array.isArray(gltf) ? gltf[0] : gltf;
