@@ -132,7 +132,7 @@ function plantSubject(pl: PlantInfo, fallback: React.ReactNode, env: 'sahara' | 
     },
   };
 }
-function Picker({ animals, plants, selA, selP, onA, onP, kind }: { animals: Species[]; plants: PlantInfo[]; selA: Species | null; selP: PlantInfo | null; onA: (s: Species) => void; onP: (p: PlantInfo) => void; kind: 'sahara' | 'amazon' }) {
+function Picker({ animals, plants, characters, selA, selP, selC, onA, onP, onC, kind }: { animals: Species[]; plants: PlantInfo[]; characters?: AmazonCharacter[]; selA: Species | null; selP: PlantInfo | null; selC?: AmazonCharacter | null; onA: (s: Species) => void; onP: (p: PlantInfo) => void; onC?: (c: AmazonCharacter) => void; kind: 'sahara' | 'amazon' }) {
   return (
     <div className="absolute left-4 top-4 z-20 glass-soft rounded-2xl p-3 max-w-[240px] max-h-[70vh] overflow-y-auto hidden md:block">
       <p className="eyebrow mb-2">{kind === 'sahara' ? 'Desert wildlife' : 'Rainforest wildlife'}</p>
@@ -147,6 +147,16 @@ function Picker({ animals, plants, selA, selP, onA, onP, kind }: { animals: Spec
           <button key={p.id} onClick={() => onP(p)} className={`px-2.5 py-1 rounded-full text-[11px] border ${selP?.id === p.id ? 'border-emerald-300 bg-emerald-300/20 text-emerald-100' : 'border-white/10 text-slate-200 hover:bg-white/10'}`}>{p.common}</button>
         ))}
       </div>
+      {characters && characters.length > 0 && onC && (
+        <>
+          <p className="eyebrow mt-3 mb-2">Forest Characters</p>
+          <div className="flex flex-wrap gap-1.5">
+            {characters.map(c => (
+              <button key={c.id} onClick={() => onC(c)} className={`px-2.5 py-1 rounded-full text-[11px] border ${selC?.id === c.id ? 'border-emerald-300 bg-emerald-300/20 text-emerald-100' : 'border-white/10 text-slate-200 hover:bg-white/10'}`}>{c.name}</button>
+            ))}
+          </div>
+        </>
+      )}
       <p className="text-[10px] text-slate-500 mt-3 leading-relaxed">Tip: click a 3D animal or plant marker in the scene too.</p>
     </div>
   )
@@ -156,6 +166,17 @@ function Picker({ animals, plants, selA, selP, onA, onP, kind }: { animals: Spec
    Subjects always render their one registered GLB (no distance tiers);
    `focus.cam`, when given, is an explicit viewpoint — used where the
    inherited camera direction would land inside foliage/trunks. ---- */
+/* Shared Error boundary for Biome Canvases — catches synchronous render & useLoader errors */
+class CanvasErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode; onError?: (error: Error) => void }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidCatch(error: Error) {
+    console.error('[SOLARIS] Biome Canvas failed:', error);
+    this.props.onError?.(error);
+  }
+  render() { return this.state.err ? this.props.fallback : this.props.children; }
+}
+
 export interface FocusTarget { pos: [number, number, number]; dist: number; epoch: number; cam?: [number, number, number] }
 function FocusRig({ focus, homePos, homeTarget }: { focus: FocusTarget | null; homePos: THREE.Vector3; homeTarget: THREE.Vector3 }) {
   const camera = useThree(s => s.camera);
@@ -937,10 +958,11 @@ export function SaharaExplorer() {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
+  const [character, setCharacter] = useState<AmazonCharacter | null>(null);
   const SAH_HOME_POS = useMemo(() => new THREE.Vector3(16, 12, 20), []);
   const SAH_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const goHome = useCallback(() => {
-    setAnimal(null); setPlant(null);
+    setAnimal(null); setPlant(null); setCharacter(null);
     focusEpoch.current++;
     setFocus({ pos: [SAH_HOME_TGT.x, SAH_HOME_TGT.y, SAH_HOME_TGT.z], dist: SAH_HOME_POS.distanceTo(SAH_HOME_TGT), epoch: focusEpoch.current, cam: [SAH_HOME_POS.x, SAH_HOME_POS.y, SAH_HOME_POS.z] });
   }, [SAH_HOME_POS, SAH_HOME_TGT]);
@@ -1018,6 +1040,24 @@ export function SaharaExplorer() {
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
+      <CanvasErrorBoundary
+        fallback={
+          <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+            <AlertTriangle className="text-red-300" size={48} />
+            <h3 className="font-display text-xl text-red-200">Failed to load Sahara</h3>
+            <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
+              {loadError || 'An unexpected error occurred while loading the Sahara environment.'}
+            </p>
+            <button
+              onClick={retryLoad}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        }
+        onError={handleLoadError}
+      >
       <Canvas
         frameloop={explore ? 'never' : 'always'}
         camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }}
@@ -1083,6 +1123,7 @@ export function SaharaExplorer() {
         <FocusRig focus={focus} homePos={SAH_HOME_POS} homeTarget={SAH_HOME_TGT} />
         <FilmPass/>
       </Canvas>
+      </CanvasErrorBoundary>
       {!isLoaded && (
         <SaharaLoadingScreen
           label="Loading Sahara Desert"
@@ -1140,7 +1181,125 @@ const AMAZON_SPOTS: Record<string, [number, number, number, number]> = {
   frog: [91.74, 1.25, -62.05, 0.9],
   // Spectacled Caiman (CaimanPart0): Blender (194.75, 91.56, 0.93) → Three.js (194.75, 0.93, -91.56)
   caiman: [194.75, 0.93, -91.56, 2.2],
+  // Forest Warrior (NEW_07_ForestWarrior_CC-BY): Blender (91.08, -113.54, 10.36) → Three.js (91.08, 10.36, 113.54)
+  'forest-warrior': [91.08, 10.36, 113.54, 0.4],
+  // Mononoke Forest Spirit (NEW_12_MononokeForestSpirit_FreeStandard): Blender (102.19, -86.10, 7.23) → Three.js (102.19, 7.23, 86.10)
+  'mononoke-forest-spirit': [102.19, 7.23, 86.10, 0.6],
 };
+
+interface AmazonCharacter {
+  id: 'forest-warrior' | 'mononoke-forest-spirit';
+  name: string;
+  subtitle: string;
+  description: string;
+  license: string;
+  licenseUrl: string;
+  attribution: string;
+  glbPath: string;
+  dist: number;
+  cam: [number, number, number];
+}
+
+const AMAZON_CHARACTERS: AmazonCharacter[] = [
+  {
+    id: 'forest-warrior',
+    name: 'Forest Warrior',
+    subtitle: 'Amazon Guardian · CC-BY 4.0',
+    description: 'Detailed forest warrior character model featuring braided hair, feathered ornaments, leather armor, and woven fabric wraps.',
+    license: 'CC Attribution (CC-BY 4.0)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    attribution: 'Sketchfab UID 19756bb009f14289921cacddf500fb47 (NEW_07_ForestWarrior_CC-BY)',
+    glbPath: '/models/sketchfab/characters/forest-warrior.glb',
+    dist: 18,
+    // Front-three-quarter view from -Z (face points -Z in Three.js)
+    cam: [91.08 - 7.5, 11.5, 113.54 - 16.5],
+  },
+  {
+    id: 'mononoke-forest-spirit',
+    name: 'Mononoke Forest Spirit',
+    subtitle: 'Mythic Woodland Deity · Free Standard',
+    description: 'Cervine forest spirit with branching antlers, layered fur, and expressive facial detailing, inspired by woodland folklore.',
+    license: 'Sketchfab Free Standard',
+    licenseUrl: 'https://sketchfab.com/licenses',
+    attribution: 'Sketchfab UID ffdb05ab46654d148d566a4870099b11 (NEW_12_MononokeForestSpirit_FreeStandard)',
+    glbPath: '/models/sketchfab/characters/mononoke-forest-spirit.glb',
+    dist: 16,
+    // Front-three-quarter view from +Z (face points +Z in Three.js)
+    cam: [102.19 + 8.5, 8.8, 86.10 + 13.0],
+  },
+];
+
+function AmazonCharacterModel({ glbPath }: { glbPath: string }) {
+  const gltf = useLoader(GLTFLoader, glbPath, (loader: GLTFLoader) => {
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  });
+  const scene = useMemo(() => {
+    const g = Array.isArray(gltf) ? gltf[0] : gltf;
+    const s = g.scene.clone(true);
+    s.traverse((o: THREE.Object3D) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    return s;
+  }, [gltf]);
+  return <primitive object={scene} />;
+}
+
+function characterSubject(ch: AmazonCharacter, model: React.ReactNode): ExplorationSubject {
+  return {
+    id: ch.id,
+    asset: sketchfabAsset(`character:${ch.id}`),
+    fallback: model,
+    accent: 'emerald',
+    environmentPreset: 'forest',
+    info: {
+      name: ch.name,
+      latin: ch.subtitle,
+      category: 'Amazon Character',
+      location: 'Amazon Rainforest · South America',
+      characteristics: [ch.license, ch.attribution],
+      sections: [
+        { title: 'Overview', body: ch.description },
+        { title: 'Asset & License', body: `${ch.license} — ${ch.attribution}` },
+      ],
+    },
+  };
+}
+
+function CharacterPanel({ ch, onClose, onExplore }: { ch: AmazonCharacter; onClose: () => void; onExplore: (ch: AmazonCharacter) => void }) {
+  return (
+    <Panel>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow flex items-center gap-1.5"><PawPrint size={12} /> Forest Characters</p>
+          <h3 className="font-display text-2xl mt-1">{ch.name}</h3>
+          <p className="text-sm text-slate-400 italic">{ch.subtitle}</p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            Detailed model: {ch.attribution} ({ch.license}) —{' '}
+            <a href={ch.licenseUrl} target="_blank" rel="noreferrer" className="underline hover:text-amber-200">license</a>.
+          </p>
+        </div>
+        <button onClick={onClose} className="text-slate-400 hover:text-white p-1" aria-label="Close"><X size={18} /></button>
+      </div>
+      <button onClick={() => onExplore(ch)} className="mt-3 w-full rounded-full bg-amber-300 text-black text-sm font-medium py-2 hover:bg-amber-200">Open immersive 3D exploration</button>
+      <dl className="grid gap-2.5 mt-4 text-sm">
+        {[
+          ['Overview', ch.description],
+          ['License', ch.license],
+          ['Attribution', ch.attribution],
+        ].map(([k, v]) => (
+          <div key={k} className="bg-white/[0.04] rounded-lg p-3">
+            <dt className="text-[10px] uppercase tracking-widest text-slate-400">{k}</dt>
+            <dd className="mt-1 leading-relaxed text-slate-200">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+}
 
 /* Amazon loader with progress tracking */
 function AmazonLoader({ onProgress, onLoad, onError, loadKey }: { onProgress?: (progress: number) => void; onLoad?: () => void; onError?: (error: Error) => void; loadKey: number }) {
@@ -1490,11 +1649,12 @@ export function AmazonExplorer() {
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const focusEpoch = useRef(0);
   const [showOptions, setShowOptions] = useState(false);
+  const [character, setCharacter] = useState<AmazonCharacter | null>(null);
   const [exploreMode, setExploreMode] = useState(false);
   const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
   const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
   const goHome = useCallback(() => {
-    setAnimal(null); setPlant(null);
+    setAnimal(null); setPlant(null); setCharacter(null);
     focusEpoch.current++;
     setFocus({ pos: [AMZ_HOME_TGT.x, AMZ_HOME_TGT.y, AMZ_HOME_TGT.z], dist: AMZ_HOME_POS.distanceTo(AMZ_HOME_TGT), epoch: focusEpoch.current, cam: [AMZ_HOME_POS.x, AMZ_HOME_POS.y, AMZ_HOME_POS.z] });
   }, [AMZ_HOME_POS, AMZ_HOME_TGT]);
@@ -1519,31 +1679,44 @@ export function AmazonExplorer() {
     ) * 1.18;
     return THREE.MathUtils.clamp(d, 0.16, 40);
   };
+  const AMZ_THREE_QUARTER_DIR = useMemo(() => new THREE.Vector3(-0.45, 0.14, -0.88).normalize(), []);
+  const amazonThreeQuarterCam = (target: [number, number, number], dist: number): [number, number, number] => [
+    target[0] + AMZ_THREE_QUARTER_DIR.x * dist,
+    target[1] + AMZ_THREE_QUARTER_DIR.y * dist,
+    target[2] + AMZ_THREE_QUARTER_DIR.z * dist,
+  ];
   const pickAnimal = (s: Species) => {
-    setAnimal(s); setPlant(null);
+    setAnimal(s); setPlant(null); setCharacter(null);
     const spot = AMAZON_SPOTS[s.id] ?? [0, 0, 0, 0];
     const size = animalSizes.current.get(s.id);
     const cy = size ? size.y / 2 : 0.6;
     const fallbackDist = s.kind === 'snake' ? 3.4 : s.kind === 'jaguar' || s.kind === 'capybara' ? 6.5 : s.kind === 'anteater' || s.kind === 'tapir' ? 7 : 5;
     const dist = fitDistance(s.id, fallbackDist);
-    // AMAZON_SPOTS Y is ground-relative; the GLB contains the full environment.
-    const canopyFocus = s.kind === 'toucan' || s.kind === 'macaw';
-    const baseY = canopyFocus ? spot[1] : spot[1];
-    focusOn([spot[0], baseY + cy, spot[2]], dist);
+    const target: [number, number, number] = [spot[0], spot[1] + cy, spot[2]];
+    focusOn(target, dist, amazonThreeQuarterCam(target, dist));
   };
-  const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number; cam?: [number, number, number] }> = {
+  const pickCharacter = (ch: AmazonCharacter) => {
+    setCharacter(ch); setAnimal(null); setPlant(null);
+    const spot = AMAZON_SPOTS[ch.id] ?? [0, 0, 0, 0];
+    const dist = fitDistance(ch.id, ch.dist);
+    const target: [number, number, number] = [spot[0], spot[1], spot[2]];
+    focusOn(target, dist, amazonThreeQuarterCam(target, dist));
+  };
+  const AMZ_PLANT_FOCUS: Record<string, { x: number; z: number; yOff: number; dist: number }> = {
     // Kapok (Ceiba pentandra): Blender (-6.12, -110.48, 29.69) → Three.js (-6.12, 29.69, 110.48)
-    kapok: { x: -6.12, z: 110.48, yOff: 29.69, dist: 50, cam: [-6.12, 35, 110.48] },
+    kapok: { x: -6.12, z: 110.48, yOff: 29.69, dist: 50 },
     // Mahogany (Swietenia macrophylla): Blender (-26.52, 23.51, 20.24) → Three.js (-26.52, 20.24, -23.51)
-    mahogany: { x: -26.52, z: -23.51, yOff: 20.24, dist: 35, cam: [-26.52, 25, -23.51] },
+    mahogany: { x: -26.52, z: -23.51, yOff: 20.24, dist: 35 },
   };
-  const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8, cam?: [number, number, number]) => {
-    setPlant(p); setAnimal(null);
-    if (at) focusOn(at, dist, cam);
-    else {
+  const pickPlant = (p: PlantInfo, at?: [number, number, number], dist = 8) => {
+    setPlant(p); setAnimal(null); setCharacter(null);
+    if (at) {
+      focusOn(at, dist, amazonThreeQuarterCam(at, dist));
+    } else {
       const f = AMZ_PLANT_FOCUS[p.id];
       if (f) {
-        focusOn([f.x, f.yOff, f.z], f.dist, f.cam);
+        const target: [number, number, number] = [f.x, f.yOff, f.z];
+        focusOn(target, f.dist, amazonThreeQuarterCam(target, f.dist));
       }
     }
   };
@@ -1572,16 +1745,6 @@ export function AmazonExplorer() {
     setIsLoaded(false);
     setLoadKey(k => k + 1);
   }, []);
-
-  /* Error boundary for Canvas - catches synchronous render errors */
-  class CanvasErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
-    state = { err: false };
-    static getDerivedStateFromError() { return { err: true }; }
-    componentDidCatch(error: Error) {
-      console.error('[SOLARIS] Amazon Canvas failed:', error);
-    }
-    render() { return this.state.err ? this.props.fallback : this.props.children; }
-  }
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
@@ -1628,6 +1791,11 @@ export function AmazonExplorer() {
               loadKey={loadKey}
             />
           </React.Suspense>
+          <React.Suspense fallback={null}>
+            {AMAZON_CHARACTERS.map(ch => (
+              <AmazonCharacterModel key={ch.id} glbPath={ch.glbPath} />
+            ))}
+          </React.Suspense>
         {/* Amazon animal hit boxes for interaction (animals embedded in GLB) */}
         {ALL_AMAZON_ANIMALS.map(sp => {
           const spot = AMAZON_SPOTS[sp.id] ?? [0, 0, 0, 0];
@@ -1649,6 +1817,18 @@ export function AmazonExplorer() {
             <group key={p.id} position={[focus.x, focus.yOff * 0.3, focus.z]}>
               <mesh onClick={() => pickPlant(p)} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
                 <cylinderGeometry args={[3, 3, focus.yOff * 0.6, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            </group>
+          );
+        })}
+        {/* Amazon character hit boxes */}
+        {AMAZON_CHARACTERS.map(ch => {
+          const spot = AMAZON_SPOTS[ch.id] ?? [0, 0, 0, 0];
+          return (
+            <group key={ch.id} position={[spot[0], spot[1], spot[2]]} rotation={[0, spot[3], 0]}>
+              <mesh onClick={() => pickCharacter(ch)} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+                <sphereGeometry args={[1.5, 8, 8]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
             </group>
@@ -1686,6 +1866,18 @@ export function AmazonExplorer() {
         className={`absolute top-4 right-4 z-20 glass-soft rounded-full px-4 py-2 text-xs flex items-center gap-2 text-emerald-100 hover:border-emerald-300/50 transition ${exploreMode ? 'bg-emerald-500/20 border-emerald-300/50' : ''}`}
         title={exploreMode ? 'Exit free exploration (E)' : 'Enter free exploration (WASD + mouse)'}
       >
+        {/* Amazon character hit boxes */}
+        {AMAZON_CHARACTERS.map(ch => {
+          const spot = AMAZON_SPOTS[ch.id] ?? [0, 0, 0, 0];
+          return (
+            <group key={ch.id} position={[spot[0], spot[1], spot[2]]} rotation={[0, spot[3], 0]}>
+              <mesh onClick={() => pickCharacter(ch)} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+                <sphereGeometry args={[1.5, 8, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            </group>
+          );
+        })}
         {exploreMode ? (
           <>
             <MousePointer2 size={14} /> Free Explore
@@ -1696,7 +1888,7 @@ export function AmazonExplorer() {
           </>
         )}
       </button>
-      {showOptions && <Picker animals={ALL_AMAZON_ANIMALS} plants={AMAZON_PLANTS} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="amazon" />}
+      {showOptions && <Picker animals={ALL_AMAZON_ANIMALS} plants={AMAZON_PLANTS} characters={AMAZON_CHARACTERS} selA={animal} selP={plant} selC={character} onA={pickAnimal} onP={pickPlant} onC={pickCharacter} kind="amazon" />}
       {showOptions && <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
         {[...ALL_AMAZON_ANIMALS.map(a => a.common), ...AMAZON_PLANTS.map(p => p.common)].map(label => {
           const a = ALL_AMAZON_ANIMALS.find(x => x.common === label);
@@ -1705,6 +1897,7 @@ export function AmazonExplorer() {
         })}
       </div>}
       <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
+      {character && !animal && !plant && <CharacterPanel ch={character} onClose={goHome} onExplore={(ch) => openExplore(characterSubject(ch, <AmazonCharacterModel glbPath={ch.glbPath} />))} />}
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, <LODModel asset={sketchfabAssetForPlant(p.id)}><React.Fragment /></LODModel>, 'amazon'))} />}
       <AnimatePresence mode="popLayout">
