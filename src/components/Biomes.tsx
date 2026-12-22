@@ -1151,7 +1151,7 @@ export function SaharaExplorer() {
       <ViewControls onReset={goHome} optionsOpen={showOptions} onToggleOptions={() => setShowOptions(v => !v)} />
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'sahara'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, p.id === 'datepalm' ? <Palm pos={[0, 0, 0]} s={1.15} assetKey="datepalm" /> : p.id === 'acacia' ? <Acacia pos={[0, 0, 0]} s={1.2} /> : p.id === 'tamarisk' ? <Tamarisk pos={[0, 0, 0]} assetKey="tamarisk" /> : <GrassMarker />, 'sahara'))} />}
-      <AnimatePresence mode="popLayout">
+      <AnimatePresence>
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
       </AnimatePresence>
     </div>
@@ -1900,7 +1900,7 @@ export function AmazonExplorer() {
       {character && !animal && !plant && <CharacterPanel ch={character} onClose={goHome} onExplore={(ch) => openExplore(characterSubject(ch, <AmazonCharacterModel glbPath={ch.glbPath} />))} />}
       {animal && <SpeciesPanel sp={animal} onClose={goHome} onExplore={(s) => openExplore(speciesSubject(s, <AnimalModel sp={s} />, 'amazon'))} />}
       {plant && !animal && <PlantPanel pl={plant} onClose={goHome} onExplore={(p) => openExplore(plantSubject(p, <LODModel asset={sketchfabAssetForPlant(p.id)}><React.Fragment /></LODModel>, 'amazon'))} />}
-      <AnimatePresence mode="popLayout">
+      <AnimatePresence>
         {explore && <ImmersiveExplorer key={explore.id} subject={explore} onClose={closeExplore} />}
       </AnimatePresence>
     </div>
