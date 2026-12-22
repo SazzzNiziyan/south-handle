@@ -1,7 +1,8 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
-import { useLoader } from '@react-three/fiber';
+import { useLoader, useThree } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as THREE from 'three';
 import type { SketchfabAsset } from '../data/sketchfabAssets';
@@ -73,11 +74,16 @@ function relightUnlit(scene: THREE.Object3D) {
   });
 }
 
+const sharedKtx2Loader = new KTX2Loader().setTranscoderPath('https://cdn.jsdelivr.net/npm/three@0.179.0/examples/jsm/libs/basis/');
+
 function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAsset; onSize?: (size: THREE.Vector3) => void; onLoad?: (assetKey: string) => void; onProgress?: (progress: number, assetKey: string) => void }) {
+  const gl = useThree(s => s.gl);
   const gltf = useLoader(
     GLTFLoader,
     asset.glbPath,
     (loader: GLTFLoader) => {
+      sharedKtx2Loader.detectSupport(gl);
+      loader.setKTX2Loader(sharedKtx2Loader);
       loader.setMeshoptDecoder(MeshoptDecoder);
     },
     (event: ProgressEvent<EventTarget>) => {

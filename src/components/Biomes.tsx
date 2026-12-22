@@ -869,7 +869,7 @@ function GrassMarker() {
 const SAHARA_SPOTS: Record<string, [number, number, number]> = {
   // monitor moved (2026-12-15): was [12,8], inside the tamarisk at
   // [12.8,8.6] — focus views landed inside its foliage. Now on open sand.
-  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-14, 2.2, -8], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6], wolf: [8, 1.2, -10],
+  camel: [-6, 1.8, 4], fennec: [6, 1.2, -4], addax: [-8, 0, -6], gazelle: [2, 1.6, 10], monitor: [13.5, 0.6, 13.5], scorpion: [-2, 0.9, -6], wolf: [8, 1.2, -10],
 };
 
 /* Sahara animal wrapper: uses GLB via LODModel when available, falls back to procedural AnimalModel. */
@@ -893,7 +893,7 @@ function SaharaAnimal({ sp, onSelect, active, groundY, pickAnimal, focusOn }: {
 
   // Lift offsets for GLB-based animals (models normalized to sit on ground)
   const glbLiftById: Record<string, number> = {
-    addax: 0,
+    addax: 0.55,
     gazelle: 0,
   };
   const glbLift = glbLiftById[sp.id] ?? (sp.kind === 'camel' ? 1.15 : sp.kind === 'antelope' || sp.kind === 'gazelle' ? 0.85 : 0.55);
@@ -1140,9 +1140,9 @@ export function SaharaExplorer() {
       <button onClick={() => setNight(n => !n)} className="absolute top-4 right-4 z-30 glass-soft rounded-full px-4 py-2 text-xs flex items-center gap-2 text-amber-100 hover:border-amber-300/50">
         {night ? <Sun size={14} /> : <Moon size={14} />} {night ? 'Desert day' : 'Desert night'}
       </button>
-      {showOptions && <Picker animals={SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id))} plants={SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id))} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />}
+      {showOptions && <Picker animals={SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id))} plants={SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id === 'acacia' ? 'umbrella-acacia' : p.id))} selA={animal} selP={plant} onA={pickAnimal} onP={pickPlant} kind="sahara" />}
       {showOptions && <div className="md:hidden absolute top-16 inset-x-3 z-20 flex gap-1.5 overflow-x-auto pb-1">
-        {[...SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id)).map(a => a.common), ...SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id)).map(p => p.common)].map(label => {
+        {[...SAHARA_ANIMALS.filter(a => sketchfabAssetForSpecies(a.id)).map(a => a.common), ...SAHARA_PLANTS.filter(p => sketchfabAssetForPlant(p.id === 'acacia' ? 'umbrella-acacia' : p.id)).map(p => p.common)].map(label => {
           const a = SAHARA_ANIMALS.find(x => x.common === label);
           const p = SAHARA_PLANTS.find(x => x.common === label);
           return <button key={label} onClick={() => { if (a) pickAnimal(a); else if (p) pickPlant(p); }} className="shrink-0 px-3 py-1.5 rounded-full text-[11px] glass-soft text-slate-100">{label}</button>;
