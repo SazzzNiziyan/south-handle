@@ -84,7 +84,7 @@ export default function App(){
             <span className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-200 via-amber-500 to-orange-700 flex items-center justify-center text-black shadow-[0_0_22px_rgba(255,180,80,.5)]"><Orbit size={20}/></span>
             <span className="text-left leading-none"><span className="font-display text-lg tracking-[0.28em] block">SOLARIS</span><span className="text-[9px] tracking-[0.3em] text-slate-400 uppercase">3D Solar System Explorer</span></span>
           </button>
-          <nav className="flex items-center overflow-x-auto">
+          <nav className="flex items-center min-w-0 overflow-x-auto overflow-y-hidden gap-0.5">
             {navBtn('Explore',view==='solar',()=>{go('solar');})}
             {navBtn('Planets',false,()=>goSolarSection('planets'))}
             {navBtn('Earth',view==='earth',openEarth)}

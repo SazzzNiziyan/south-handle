@@ -3,6 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Stars, Html, useTexture } from '@react-three/drei'
 import * as THREE from 'three'
 import { CONTINENTS, CITIES, MONUMENTS, GEO_FEATURES, latLonToVec3, type City, type Monument, type Continent } from '../data/earth'
+import { sketchfabAssetForMonument, type SketchfabAsset } from '../data/sketchfabAssets'
+import LODModel from './LODModel'
+import ImmersiveExplorer, { type ExplorationSubject } from './ImmersiveExplorer'
 import { Search, MapPin, Landmark, Globe2, X, ExternalLink, Mountain, Waves, RotateCw, ChevronRight, Building2, Camera } from 'lucide-react'
 import FilmPass from '../film/FilmPass'
 import { useWikiImage } from './useWikiImage'
@@ -95,6 +98,25 @@ function Scene({target,auto,showCities,showMonuments,showFeatures,selCity,selMon
   );
 }
 
+const EARTH_MONUMENT_ASSET_ID: Record<string, string> = {
+  'Eiffel Tower': 'eiffel-tower',
+  'Statue of Liberty': 'statue-of-liberty',
+  'Big Ben (Elizabeth Tower)': 'big-ben',
+  'Christ the Redeemer': 'christ-the-redeemer',
+  'Sydney Opera House': 'sydney-opera-house',
+  'Burj Khalifa': 'burj-khalifa',
+  'Mount Fuji': 'mount-fuji',
+  'Machu Picchu': 'machu-picchu',
+  'Taj Mahal': 'taj-mahal',
+  'Red Fort (Lal Qila)': 'red-fort',
+  'Qutub Minar': 'qutub-minar',
+};
+
+function earthMonumentAsset(m: Monument): SketchfabAsset | undefined {
+  const id = EARTH_MONUMENT_ASSET_ID[m.name];
+  return id ? sketchfabAssetForMonument(id) : undefined;
+}
+
 export default function EarthExplorer(){
   const [continent,setContinent]=useState<Continent|null>(null);
   const [city,setCity]=useState<City|null>(null);
@@ -105,6 +127,7 @@ export default function EarthExplorer(){
   const [showCities,setShowCities]=useState(true);
   const [showMons,setShowMons]=useState(true);
   const [showFeats,setShowFeats]=useState(true);
+  const [exploreMon,setExploreMon]=useState<ExplorationSubject | null>(null);
   const [query,setQuery]=useState('');
   const [resultsOpen,setResultsOpen]=useState(false);
   const keyRef=useRef(0);
@@ -130,6 +153,9 @@ export default function EarthExplorer(){
     else { const f=GEO_FEATURES.find(x=>x.name===r.id)!; selectFeature(f.name,f.lat,f.lon); }
   };
   const wiki=useWikiImage(mon?.wiki ?? null);
+  const wikiFeat=useWikiImage(feature ?? null);
+  const wikiCity=useWikiImage(city ? city.name : null);
+  const wikiCont=useWikiImage(continent ? continent.name : null);
   const citiesInContinent = continent? CITIES.filter(c=>c.continent===continent.id): CITIES;
   const monumentsNear = mon? MONUMENTS.filter(m=>m.city===mon.city || CITIES.find(c=>c.name===mon.city)) : [];
 
@@ -190,6 +216,12 @@ export default function EarthExplorer(){
           ))}
         </div>
 
+        <h3 className="eyebrow mt-5 mb-2 flex items-center gap-1.5"><Landmark size={12}/> 3D Monument Models</h3>
+        <div className="flex flex-wrap gap-1.5">
+          {MONUMENTS.filter(m => earthMonumentAsset(m)).map(m => (
+            <button key={m.name} onClick={() => selectMon(m)} className={`px-2.5 py-1 rounded-full text-[11px] border ${mon?.name === m.name ? 'border-amber-300 bg-amber-300/20 text-amber-100' : 'border-emerald-400/30 text-emerald-200 hover:bg-white/10'}`}>{m.name}</button>
+          ))}
+        </div>
         <h3 className="eyebrow mt-5 mb-2 flex items-center gap-1.5"><Landmark size={12}/> Famous monuments</h3>
         <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
           {MONUMENTS.map(m=>(
@@ -226,6 +258,35 @@ export default function EarthExplorer(){
             <div className="flex flex-wrap gap-2 mt-5">
               <a href={`https://en.wikipedia.org/wiki/${mon.wiki}`} target="_blank" rel="noreferrer" className="px-4 py-2 rounded-full bg-amber-300 text-black text-sm font-medium flex items-center gap-1.5 hover:bg-amber-200"><ExternalLink size={14}/> Wikipedia</a>
               <button onClick={()=>{ const c=CITIES.find(x=>x.name===mon.city); if(c) selectCity(c); }} className="px-4 py-2 rounded-full border border-white/20 text-sm hover:bg-white/10">Go to {mon.city}</button>
+              {(() => {
+                const asset = earthMonumentAsset(mon);
+                if (!asset) return null;
+                return (
+                  <button
+                    onClick={() => setExploreMon({
+                      id: asset.key,
+                      asset,
+                      fallback: <LODModel asset={asset}><React.Fragment /></LODModel>,
+                      accent: 'amber',
+                      environmentPreset: 'city',
+                      info: {
+                        name: mon.name,
+                        latin: `${mon.city}, ${mon.country}`,
+                        category: 'World Monument',
+                        location: `${mon.city}, ${mon.country}`,
+                        characteristics: [mon.year, `${asset.creator} (${asset.license})`],
+                        sections: [
+                          { title: 'Architecture', body: mon.architecture },
+                          { title: 'History', body: mon.history },
+                        ],
+                      },
+                    })}
+                    className="px-4 py-2 rounded-full bg-emerald-400 text-black text-sm font-medium hover:bg-emerald-300"
+                  >
+                    Open 3D Model
+                  </button>
+                );
+              })()}
             </div>
             <p className="text-[11px] text-slate-500 mt-4">Photograph via Wikimedia Commons / Wikipedia ({mon.wiki.replace(/_/g,' ')}).</p>
           </div>
@@ -236,6 +297,7 @@ export default function EarthExplorer(){
               <p className="text-sm text-slate-400 flex items-center gap-1 mt-0.5"><MapPin size={13}/>{city.country}</p></div>
               <button onClick={()=>setCity(null)} className="text-slate-400 hover:text-white"><X size={18}/></button>
             </div>
+            {wikiCity.url && <div className="mt-4 rounded-xl overflow-hidden border border-white/10 bg-black/40"><img src={wikiCity.url} alt={city.name} className="w-full h-44 object-cover" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}}/></div>}
             <p className="text-sm leading-relaxed text-slate-300 mt-4">{city.description}</p>
             <dl className="grid grid-cols-2 gap-3 mt-4 text-sm">
               <div className="bg-white/[0.04] rounded-lg p-3"><dt className="text-slate-400 text-[11px] uppercase tracking-widest">Coordinates</dt><dd className="mt-1">{Math.abs(city.lat).toFixed(4)}°{city.lat>=0?'N':'S'}, {Math.abs(city.lon).toFixed(4)}°{city.lon>=0?'E':'W'}</dd></div>
@@ -255,6 +317,7 @@ export default function EarthExplorer(){
               <div><p className="eyebrow">Geographical feature</p><h3 className="font-display text-2xl mt-1">{feature}</h3></div>
               <button onClick={()=>setFeature(null)} className="text-slate-400 hover:text-white"><X size={18}/></button>
             </div>
+            {wikiFeat.url && <div className="mt-4 rounded-xl overflow-hidden border border-white/10 bg-black/40"><img src={wikiFeat.url} alt={feature} className="w-full h-44 object-cover" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}}/></div>}
             {(()=>{ const f=GEO_FEATURES.find(x=>x.name===feature)!; return <>
               <p className="text-sm leading-relaxed text-slate-300 mt-4">{f.detail}</p>
               <p className="text-xs text-slate-400 mt-3 flex items-center gap-1.5">{f.kind==='Mountain'?<Mountain size={13}/>:<Waves size={13}/>} {f.kind} · {Math.abs(f.lat).toFixed(2)}°{f.lat>=0?'N':'S'}, {Math.abs(f.lon).toFixed(2)}°{f.lon>=0?'E':'W'}</p>
@@ -266,6 +329,7 @@ export default function EarthExplorer(){
               <div><p className="eyebrow">Continent</p><h3 className="font-display text-2xl mt-1">{continent.name}</h3></div>
               <button onClick={()=>setContinent(null)} className="text-slate-400 hover:text-white"><X size={18}/></button>
             </div>
+            {wikiCont.url && <div className="mt-4 rounded-xl overflow-hidden border border-white/10 bg-black/40"><img src={wikiCont.url} alt={continent.name} className="w-full h-44 object-cover" onError={(e)=>{(e.target as HTMLImageElement).style.display='none';}}/></div>}
             <p className="text-sm leading-relaxed text-slate-300 mt-3">{continent.description}</p>
             <dl className="grid grid-cols-2 gap-3 mt-4 text-sm">
               {[['Land area',continent.area],['Population',continent.population],['Highest point',continent.highest],['Countries',continent.countries]].map(([k,v])=>(
@@ -292,6 +356,7 @@ export default function EarthExplorer(){
           </div>
         )}
       </aside>
+      {exploreMon && <ImmersiveExplorer key={exploreMon.id} subject={exploreMon} onClose={() => setExploreMon(null)} />}
     </div>
   );
 }
