@@ -1770,6 +1770,8 @@ export function AmazonExplorer() {
               onError={handleLoadError}
               loadKey={loadKey}
             />
+          </React.Suspense>
+          <React.Suspense fallback={null}>
             {AMAZON_CHARACTERS.map(ch => (
               <AmazonCharacterModel key={ch.id} glbPath={ch.glbPath} />
             ))}
