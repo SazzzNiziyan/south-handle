@@ -1651,8 +1651,8 @@ export function AmazonExplorer() {
   const [showOptions, setShowOptions] = useState(false);
   const [character, setCharacter] = useState<AmazonCharacter | null>(null);
   const [exploreMode, setExploreMode] = useState(false);
-  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(18, 13, 22), []);
-  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(0, 1.5, 0), []);
+  const AMZ_HOME_POS = useMemo(() => new THREE.Vector3(108.7, 14.5, 70.6), []);
+  const AMZ_HOME_TGT = useMemo(() => new THREE.Vector3(97.5, 9.0, 98.0), []);
   const goHome = useCallback(() => {
     setAnimal(null); setPlant(null); setCharacter(null);
     focusEpoch.current++;
@@ -1766,7 +1766,7 @@ export function AmazonExplorer() {
       }
       >
         <Canvas
-          camera={{ position: [18, 13, 22], fov: 50, near: 0.1, far: 400 }}
+          camera={{ position: [108.7, 14.5, 70.6], fov: 50, near: 0.1, far: 400 }}
           dpr={[1, 1.75]}
           shadows="soft"
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
@@ -1838,7 +1838,7 @@ export function AmazonExplorer() {
           <FirstPersonControls enabled={exploreMode} onToggle={() => setExploreMode(false)} />
         ) : (
           <>
-            <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={[0, 1.5, 0]} />
+            <OrbitControls makeDefault enableDamping dampingFactor={0.08} maxPolarAngle={Math.PI / 2.05} minDistance={0.05} maxDistance={75} target={AMZ_HOME_TGT} />
             <FocusRig focus={focus} homePos={AMZ_HOME_POS} homeTarget={AMZ_HOME_TGT} />
             <OrbitKeyboardControls />
           </>
