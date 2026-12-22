@@ -81,8 +81,9 @@ function GLBContent({ asset, onSize, onLoad, onProgress }: { asset: SketchfabAss
       loader.setMeshoptDecoder(MeshoptDecoder);
     },
     (event: ProgressEvent<EventTarget>) => {
-      if (onProgress && event.lengthComputable && event.total > 0) {
-        onProgress(Math.round((event.loaded / event.total) * 100), asset.key);
+      const total = event.total > 0 ? event.total : asset.sizeBytes;
+      if (onProgress && total > 0 && event.loaded > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / total) * 100)), asset.key);
       }
     }
   );
