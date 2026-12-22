@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import { PLANETS, PLUTO, type Planet } from '../data/planets'
 import { ShipModel, ISSModel, HubbleModel, GenericSat, JWSTModel } from './Spacecraft'
 import FilmPass from '../film/FilmPass'
+import LODModel from './LODModel'
+import { sketchfabAsset } from '../data/sketchfabAssets'
 
 const TEX = 'https://raw.githubusercontent.com/jeromeetienne/threex.planets/master/images/';
 
@@ -614,6 +616,55 @@ function NebulaDust({ era }: { era?: string }) {
   );
 }
 
+function FutureGlbInstance({ assetKey, position, rotation = [0, 0, 0], scale = 1 }: { assetKey: string; position: [number, number, number]; rotation?: [number, number, number]; scale?: number }) {
+  const asset = sketchfabAsset(assetKey);
+  if (!asset) return null;
+  return (
+    <group position={position} rotation={rotation} scale={scale}>
+      <LODModel asset={asset}><React.Fragment /></LODModel>
+    </group>
+  );
+}
+
+function FutureExplorationScene({ bodies }: { bodies: Map<string, THREE.Object3D> }) {
+  const marsSettlementRef = useRef<THREE.Group>(null);
+  const dysonRef = useRef<THREE.Group>(null);
+
+  useFrame((_, dt) => {
+    if (dysonRef.current) {
+      dysonRef.current.rotation.y += dt * 0.04;
+    }
+    const mars = bodies.get('mars');
+    if (mars && marsSettlementRef.current) {
+      marsSettlementRef.current.position.copy(mars.position);
+      marsSettlementRef.current.position.y += 1.05;
+    }
+  });
+
+  return (
+    <group>
+      {/* Dyson Sphere enclosing the Sun */}
+      <group ref={dysonRef} position={[0, -8, 0]}>
+        <FutureGlbInstance assetKey="future:dyson-sphere" position={[0, 0, 0]} />
+      </group>
+
+      {/* Six Spacecraft Fleet distributed across the Solar System */}
+      <FutureGlbInstance assetKey="future:drop-ship" position={[18, 2.5, 14]} rotation={[0, 0.7, 0]} />
+      <FutureGlbInstance assetKey="future:drop-ship" position={[-26, -1.5, -20]} rotation={[0, -1.2, 0]} />
+      <FutureGlbInstance assetKey="future:aurora-g9-walker" position={[34, 1.2, -18]} rotation={[0, 2.1, 0]} />
+      <FutureGlbInstance assetKey="future:aurora-g9-walker" position={[-42, 3.0, 28]} rotation={[0, -0.5, 0]} />
+      <FutureGlbInstance assetKey="future:spacex-falcon-heavy" position={[14, -2.0, -32]} rotation={[0.15, 0.4, 0]} />
+      <FutureGlbInstance assetKey="future:spacex-falcon-heavy" position={[-18, 4.0, 36]} rotation={[-0.1, 1.8, 0]} />
+
+      {/* Mars Settlement */}
+      <group ref={marsSettlementRef}>
+        <FutureGlbInstance assetKey="future:scifi-simple-dome" position={[0, 0, 0]} />
+        <FutureGlbInstance assetKey="future:scifi-tower" position={[0.75, 0, 0.45]} rotation={[0, 0.5, 0]} />
+      </group>
+    </group>
+  );
+}
+
 export default function SolarCanvas(props:SolarProps){
   const bodies=useRef(new Map<string,THREE.Object3D>());
   const shipObj=useRef<THREE.Object3D|null>(null);
@@ -633,6 +684,11 @@ export default function SolarCanvas(props:SolarProps){
       {props.era==='early' && <ProtoDisc/>}
       {props.era==='early' && <Comet/>}
       {props.era==='future' && <FutureStation bodies={bodies.current}/>}
+      {props.era==='future' && (
+        <Suspense fallback={null}>
+          <FutureExplorationScene bodies={bodies.current}/>
+        </Suspense>
+      )}
       {props.era!=='early' && <AsteroidBelt/>}
       {props.showOrbits && [...PLANETS,PLUTO].map(p=> <OrbitPath key={p.id} radius={p.orbitRadius} selected={props.selectedId===p.id} dwarf={p.id==='pluto'}/>)}
       {[...PLANETS,PLUTO].map(p=>(
