@@ -166,6 +166,17 @@ function Picker({ animals, plants, characters, selA, selP, selC, onA, onP, onC, 
    Subjects always render their one registered GLB (no distance tiers);
    `focus.cam`, when given, is an explicit viewpoint — used where the
    inherited camera direction would land inside foliage/trunks. ---- */
+/* Shared Error boundary for Biome Canvases — catches synchronous render & useLoader errors */
+class CanvasErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode; onError?: (error: Error) => void }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidCatch(error: Error) {
+    console.error('[SOLARIS] Biome Canvas failed:', error);
+    this.props.onError?.(error);
+  }
+  render() { return this.state.err ? this.props.fallback : this.props.children; }
+}
+
 export interface FocusTarget { pos: [number, number, number]; dist: number; epoch: number; cam?: [number, number, number] }
 function FocusRig({ focus, homePos, homeTarget }: { focus: FocusTarget | null; homePos: THREE.Vector3; homeTarget: THREE.Vector3 }) {
   const camera = useThree(s => s.camera);
@@ -1029,6 +1040,24 @@ export function SaharaExplorer() {
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden" style={{ background: night ? '#0a1226' : '#f2c884' }}>
+      <CanvasErrorBoundary
+        fallback={
+          <div className="absolute inset-0 z-30 bg-[#0a1226] flex flex-col items-center justify-center gap-4 pointer-events-auto px-6">
+            <AlertTriangle className="text-red-300" size={48} />
+            <h3 className="font-display text-xl text-red-200">Failed to load Sahara</h3>
+            <p className="text-sm text-slate-300 max-w-md text-center leading-relaxed">
+              {loadError || 'An unexpected error occurred while loading the Sahara environment.'}
+            </p>
+            <button
+              onClick={retryLoad}
+              className="mt-4 px-4 py-2 rounded-full bg-red-300/20 text-red-200 text-sm font-semibold hover:bg-red-300/30 border border-red-300/30 flex items-center gap-2 mx-auto"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        }
+        onError={handleLoadError}
+      >
       <Canvas
         frameloop={explore ? 'never' : 'always'}
         camera={{ position: [16, 12, 20], fov: 50, near: 0.1, far: 400 }}
@@ -1094,6 +1123,7 @@ export function SaharaExplorer() {
         <FocusRig focus={focus} homePos={SAH_HOME_POS} homeTarget={SAH_HOME_TGT} />
         <FilmPass/>
       </Canvas>
+      </CanvasErrorBoundary>
       {!isLoaded && (
         <SaharaLoadingScreen
           label="Loading Sahara Desert"
@@ -1715,16 +1745,6 @@ export function AmazonExplorer() {
     setIsLoaded(false);
     setLoadKey(k => k + 1);
   }, []);
-
-  /* Error boundary for Canvas - catches synchronous render errors */
-  class CanvasErrorBoundary extends React.Component<{ children: React.ReactNode; fallback: React.ReactNode }, { err: boolean }> {
-    state = { err: false };
-    static getDerivedStateFromError() { return { err: true }; }
-    componentDidCatch(error: Error) {
-      console.error('[SOLARIS] Amazon Canvas failed:', error);
-    }
-    render() { return this.state.err ? this.props.fallback : this.props.children; }
-  }
 
   return (
     <div className="relative h-[calc(100vh-65px)] min-h-[540px] overflow-hidden bg-[#12291a]">
